@@ -1,17 +1,32 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
+import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
 import './index.css';
+
+try {
+  registerSW({ immediate: true });
+} catch {
+  // Ignore SW registration issues in restricted environments
+}
 
 // Transparently adapt API fetches if VITE_API_URL is configured (helpful for Netlify, Vercel, etc.)
 let apiBase = (import.meta as any).env?.VITE_API_URL;
 
-if (!apiBase) {
-  apiBase = '';
-}
-
+// Auto-detect Netlify/Vercel/Github Pages deployment and auto-fallback to the correct Cloud Run backend
 if (typeof window !== 'undefined') {
-  (window as any).__apiBase = apiBase;
+  const hostname = window.location.hostname;
+  const isInternalHost = hostname === 'localhost' || 
+                         hostname === '127.0.0.1' || 
+                         hostname.includes('run.app') || 
+                         hostname.includes('aistudio') || 
+                         hostname.includes('google');
+  if (isInternalHost) {
+    // Force using the relative route on the current host (same origin) to prevent cross-origin Failed to fetch errors
+    apiBase = '';
+  } else if (!apiBase) {
+    apiBase = 'https://ais-pre-spzib3qzfguwlwgxh2tq47-894627415149.asia-southeast1.run.app';
+  }
 }
 
 // Universal zero-config fetch indicator for progress overlays and transitions
@@ -41,9 +56,6 @@ const updateProgress = () => {
 };
 
 const originalFetch = window.fetch;
-if (typeof window !== 'undefined') {
-  (window as any).__originalFetch = originalFetch;
-}
 const customFetch = async function (input: any, init?: any) {
   activeFetchesCount++;
   updateProgress();

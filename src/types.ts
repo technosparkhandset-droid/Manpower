@@ -1,92 +1,303 @@
-/**
- * Domain Models for Manpower Hub
- */
-
-export type UserRole = 'worker' | 'employer' | 'business' | 'doctor' | 'dentist' | 'contractor' | 'admin';
+export type UserRole = 'worker' | 'doctor' | 'dentist' | 'business' | 'contractor' | 'admin' | 'customer' | 'employer';
 
 export interface User {
   id: string;
-  email: string;
+  email?: string;
+  phone?: string;
+  fullName?: string;
   role: UserRole;
-  isActive: boolean;
-  createdAt: string;
+  isVerified?: boolean;
+  isPremium?: boolean;
+  createdAt?: string;
 }
 
-export interface SocialLinks {
-  facebook?: string;
-  linkedin?: string;
-  website?: string;
-}
-
-export interface VerificationStatus {
-  nidVerified: boolean;
-  skillVerified: boolean;
-  trustedWorker: boolean;
-  premiumUser: boolean;
-  approved: boolean;
-  phoneVerified: boolean;
-  approvedAt?: string | null;
-}
-
-export interface ShareCount {
-  facebook: number;
-  whatsapp: number;
-  messenger: number;
-  native: number;
-  total: number;
-}
-
-export interface Profile {
+export interface CmsTestimonial {
   id: string;
-  user: string; // Linked User ID
-  fullName: string;
-  phone: string;
-  age?: number;
-  gender?: 'male' | 'female' | 'other';
-  locationIndex: number | null; // index into LOCATIONS array
-  division?: string;
-  district?: string;
-  thana?: string; // Upazila/Thana Name
-  union?: string; // Union Council Name
-  serviceArea?: string;
-  serviceAreasList?: string[]; // Multiple service villages/upazilas e.g. ["ভেড়ামারা সকল এরিয়া", "মেহেরপুর সকল এরিয়া"]
-  nidNumber?: string; // NID Card Number
-  nidPhotoFront?: string; // Base64 or URL
-  nidPhotoBack?: string; // Base64 or URL
-  adminFeedback?: string;
-  fullAddress?: string;
-  role: UserRole;
-  primaryCategory?: string; // e.g. 'electrician'
-  specialties: string[]; // List of other categories
-  experienceYears: number;
-  rating: number;
-  jobsCompleted: number;
-  bio: string;
-  socialLinks: SocialLinks;
-  profilePhoto: string;
-  slug: string;
-  verification: VerificationStatus;
-  profileViews: number;
-  shareCount: ShareCount;
-  isPublic: boolean;
-  isActive: boolean;
-  isPremium: boolean;
-  createdAt: string;
-  reviews?: Review[];
+  quote: string;
+  customer: string;
+  category: string;
+  artisan: string;
+  query: string;
 }
+
+export interface CmsNavLink {
+  id: string;
+  to: string;
+  labelBN: string;
+  labelEN: string;
+  visible: boolean;
+}
+
+export type CategoryGroupKey =
+  | 'trades'
+  | 'home_logistics'
+  | 'specialists_emergency'
+  | 'merchants_b2b';
+
+export interface CmsCategoryItem {
+  key: string;
+  group?: CategoryGroupKey;
+  labelBN: string;
+  labelEN: string;
+  subCategoriesBN: string[];
+  subCategoriesEN: string[];
+  badgeCount?: number;
+  featuredOnHero?: boolean;
+}
+
+export interface CmsAreaItem {
+  id: string;
+  nameBN: string;
+  nameEN: string;
+  district: string;
+  thana?: string;
+  query?: string;
+  featured?: boolean;
+}
+
+export interface SiteSectionsVisibility {
+  hero: boolean;
+  mission: boolean;
+  featuredArtisans: boolean;
+  howItWorks: boolean;
+  testimonials: boolean;
+  coverageMap: boolean;
+  recruitment: boolean;
+  liveStats: boolean;
+  categories: boolean;
+  specialists: boolean;
+  merchants: boolean;
+  contact: boolean;
+}
+
+export interface BroadcastBannerConfig {
+  active: boolean;
+  messageBN: string;
+  messageEN: string;
+  linkTo?: string;
+  updatedAt?: string;
+}
+
+export interface CommissionConfig {
+  b2bRatePercent: number;
+  escrowRatePercent: number;
+  minContractWorkers: number;
+  contractingNoteBN: string;
+  contractingNoteEN: string;
+  updatedAt?: string;
+}
+
+export interface PluginsConfig {
+  enableInAppChat: boolean;
+  maskPhoneNumbers: boolean;
+  allowGuestJobs: boolean;
+  enableOfflinePwa: boolean;
+  enableReviews: boolean;
+}
+
+export interface SiteSettings {
+  brandNameBN: string;
+  brandNameEN: string;
+  brandTaglineBN?: string;
+  brandTaglineEN?: string;
+  platformBadgeBN?: string;
+  platformBadgeEN?: string;
+  heroTitleBN: string;
+  heroTitleEN: string;
+  heroSubtitleBN: string;
+  heroSubtitleEN: string;
+  heroSubDescBN: string;
+  heroSubDescEN: string;
+  missionKickerBN: string;
+  missionKickerEN: string;
+  missionTitleBN: string;
+  missionTitleEN: string;
+  missionBodyBN: string;
+  missionBodyEN: string;
+  featuredTitleBN: string;
+  featuredTitleEN: string;
+  featuredSubtitleBN: string;
+  featuredSubtitleEN: string;
+  featuredProfileSlugs: string[];
+  showCardPricing: boolean;
+  showProfilePricing: boolean;
+  contactPhone: string;
+  whatsappNumber: string;
+  supportEmail: string;
+  hqAddressBN: string;
+  hqAddressEN: string;
+  footerTaglineBN: string;
+  footerTaglineEN: string;
+  footerDisclaimerBN: string;
+  footerDisclaimerEN: string;
+  b2bTitleBN?: string;
+  b2bTitleEN?: string;
+  b2bDescBN?: string;
+  b2bDescEN?: string;
+  broadcastBanner?: BroadcastBannerConfig;
+  commissionConfig?: CommissionConfig;
+  pluginsConfig?: PluginsConfig;
+  navLinks?: CmsNavLink[];
+  dynamicCategories?: CmsCategoryItem[];
+  popularAreas?: CmsAreaItem[];
+  sectionsVisibility: SiteSectionsVisibility;
+  testimonials: CmsTestimonial[];
+  updatedAt?: string;
+}
+
+export type RoleType = 'worker' | 'doctor' | 'dentist' | 'business' | 'contractor' | 'admin' | 'customer';
+
+export type JobCategory =
+  | 'electrician'
+  | 'fridge_ac'
+  | 'ac_technician'
+  | 'plumber'
+  | 'washing_machine'
+  | 'computer'
+  | 'tv_repair'
+  | 'cctv'
+  | 'painter'
+  | 'thai_glass'
+  | 'carpenter'
+  | 'mason'
+  | 'welder'
+  | 'driver'
+  | 'cleaner'
+  | 'cook'
+  | 'security_guard'
+  | 'gardener'
+  | 'delivery'
+  | 'digital_service'
+  | 'technical_repair'
+  | 'office_support'
+  | 'emergency_services'
+  | 'tailor'
+  | 'tailoring'
+  | 'business_owner'
+  | 'medical_doctor'
+  | 'training_development'
+  | 'contractor';
 
 export interface Review {
   id: string;
-  reviewerName: string;
+  customerName?: string;
+  reviewerName?: string;
   reviewerPhone?: string;
+  customerInitials?: string;
   rating: number;
+  qualityRating?: number;
+  pricingRating?: number;
+  punctualityRating?: number;
+  behaviorRating?: number;
+  subRatings?: {
+    quality: number;
+    pricing: number;
+    punctuality: number;
+    behavior: number;
+  };
+  jobTag?: string;
   comment: string;
   createdAt: string;
 }
 
+export interface Profile {
+  id: string;
+  user?: string;
+  slug: string;
+  fullName: string;
+  phone: string;
+  age?: number;
+  gender?: 'male' | 'female' | 'other';
+  locationIndex?: number | null;
+  division: string;
+  district: string;
+  thana?: string;
+  union?: string;
+  serviceArea: string;
+  fullAddress?: string;
+  nidNumber?: string;
+  nidPhotoFront?: string;
+  nidPhotoBack?: string;
+  role: RoleType | string;
+  primaryCategory?: JobCategory | string;
+  specialties: string[];
+  experienceYears: number;
+  rating: number;
+  jobsCompleted: number;
+  bio: string;
+  profilePhoto: string;
+  verification: {
+    nidVerified: boolean;
+    skillVerified: boolean;
+    trustedWorker: boolean;
+    premiumUser: boolean;
+    approved?: boolean;
+    phoneVerified?: boolean;
+    approvedAt?: string;
+  };
+  profileViews: number;
+  shareCount?: {
+    facebook: number;
+    whatsapp: number;
+    messenger: number;
+    native: number;
+    total: number;
+  };
+  socialLinks?: Record<string, string>;
+  isPublic: boolean;
+  isActive: boolean;
+  isPremium?: boolean;
+  createdAt?: string;
+  lastActiveAt?: string;
+  startingPrice?: number;
+  visitFee?: number;
+  priceNote?: string;
+  responseTimeText?: string;
+  workMode?: 'home' | 'shop' | 'both';
+  serviceAreasList?: string[];
+  coverageRadiusKm?: number;
+  mapLink?: string;
+  workingHours?: string;
+  availableToday?: boolean;
+  paymentMethods?: string[];
+  warrantyText?: string;
+  warrantyTerms?: string;
+  supportedBrands?: string[];
+  priceList?: { service: string; priceFrom: number }[];
+  serviceDetails?: { categoryKey: string; title: string; items: string[] }[];
+  workPhotos?: string[];
+  trainingCert?: string;
+  adminFeedback?: string;
+  reports?: {
+    id: string;
+    reason: string;
+    details: string;
+    reporterContact?: string;
+    status?: 'pending' | 'resolved';
+    adminNote?: string;
+    resolvedAt?: string;
+    createdAt: string;
+  }[];
+  reviews?: Review[];
+  distanceKm?: number;
+  verified?: boolean;
+}
+
+export interface AuthState {
+  isAuthenticated: boolean;
+  user: {
+    id: string;
+    email?: string;
+    phone?: string;
+    role: string;
+    fullName?: string;
+  } | null;
+  token: string | null;
+}
+
 export interface Job {
   id: string;
-  userId: string;
+  userId?: string;
   title: string;
   description: string;
   category: string;
@@ -94,17 +305,127 @@ export interface Job {
   district: string;
   thana?: string;
   union?: string;
-  serviceArea?: string;
-  budget: string | number;
+  serviceArea: string;
+  budget: string;
+  postedByName: string;
   contactPhone: string;
   contactEmail?: string;
-  postedByName: string; // Name of shop/user posting
-  createdAt: string;
   status: 'open' | 'closed';
+  createdAt: string;
+  postedBy?: string;
+  isGuest?: boolean;
 }
 
-export interface LocationData {
-  locationIndex: number;
-  bn: string;
-  en: string;
+export interface OutreachLead {
+  id: string;
+  brandName: string;
+  officialWebsite: string;
+  professionalEmail: string;
+  contactPage: string;
+  notes: string;
+  status: 'pending' | 'researched' | 'valid_email' | 'invalid_email' | 'sent' | 'replied' | 'bounce';
+  domainTrustRange: number;
+  sentAt?: string;
+  error?: string;
+  history?: { timestamp: string; status: string; note: string }[];
+}
+
+export interface OutreachCampaign {
+  id: string;
+  name: string;
+  subject: string;
+  emailTemplate: string;
+  status: 'draft' | 'running' | 'paused' | 'completed';
+  smtpHost: string;
+  smtpPort: number;
+  smtpUser: string;
+  smtpPass: string;
+  antiSpamDelay: number;
+  createdAt: string;
+}
+
+export interface ChatParticipant {
+  id: string;
+  name: string;
+  role: string;
+  slug?: string;
+  profileSlug?: string;
+  phone?: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  senderName: string;
+  senderRole: string;
+  text: string;
+  messageType?: 'text' | 'call_request' | 'booking_notice';
+  createdAt: string;
+  readBy?: string[];
+}
+
+export interface ChatConversation {
+  id: string;
+  participantIds: string[];
+  participants: ChatParticipant[];
+  artisanProfileId?: string;
+  artisanSlug?: string;
+  artisanName?: string;
+  jobId?: string;
+  lastMessage?: string;
+  lastMessageAt: string;
+  createdAt: string;
+  unreadCount?: Record<string, number>;
+  callRequested?: boolean;
+  callRequestedAt?: string;
+  callRequestedBy?: string;
+  callPermissionGranted?: boolean;
+  callGrantedAt?: string;
+}
+
+export type OrderStatus = 'pending' | 'ongoing' | 'completed' | 'cancelled';
+export type EscrowStatus = 'unpaid' | 'escrow_held' | 'released' | 'refunded';
+export type PaymentMethod = 'bkash' | 'nagad' | 'rocket' | 'card' | 'cash';
+
+export interface ServiceOrder {
+  id: string;
+  customerId: string;
+  customerName: string;
+  customerPhone: string;
+  artisanProfileId: string;
+  artisanUserId?: string;
+  artisanName: string;
+  artisanSlug: string;
+  serviceTitle: string;
+  category?: string;
+  district: string;
+  serviceArea: string;
+  notes?: string;
+  amount: number;
+  platformFee?: number;
+  paymentMethod: PaymentMethod;
+  transactionId?: string;
+  senderWalletNumber?: string;
+  status: OrderStatus;
+  escrowStatus: EscrowStatus;
+  adminNotes?: string;
+  createdAt: string;
+  updatedAt: string;
+  completedAt?: string;
+}
+
+export interface B2BManpowerRequest {
+  id: string;
+  companyName: string;
+  contactPerson: string;
+  phone: string;
+  district: string;
+  workerCategory: string;
+  workerCount: string;
+  engagementType: 'bulk_manpower_supply' | 'sub_contracting' | 'merchant_partner' | 'annual_maintenance';
+  projectDuration?: string;
+  notes?: string;
+  status: 'pending' | 'contacted' | 'active_contract' | 'closed';
+  createdAt: string;
 }

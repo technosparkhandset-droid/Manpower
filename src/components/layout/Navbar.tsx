@@ -1,69 +1,120 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, X, Globe, User, LogOut } from 'lucide-react';
+import {
+  Menu,
+  X,
+  Globe,
+  User,
+  LogOut,
+  MessageSquare,
+  Megaphone,
+} from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useSiteSettings } from '../../context/SiteSettingsContext';
+import { useRealtime } from '../../context/RealtimeContext';
 import ThemeToggle from '../common/ThemeToggle';
 
 const Navbar: React.FC = () => {
   const { t, lang, toggleLang, isBN } = useLanguage();
+  const { settings } = useSiteSettings();
+  const { unreadChatCount } = useRealtime();
+
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
   useEffect(() => {
-    const token = localStorage.getItem('authToken');
-    setIsLoggedIn(!!token);
-    setMobileOpen(false); // Close mobile drawer when route changes
+    const syncAuth = () => {
+      setIsLoggedIn(Boolean(localStorage.getItem('authToken')));
+    };
+    syncAuth();
+    setMobileOpen(false);
+    window.addEventListener('auth-changed', syncAuth);
+    return () => window.removeEventListener('auth-changed', syncAuth);
   }, [location]);
 
   const handleLogout = () => {
     localStorage.removeItem('authToken');
     setIsLoggedIn(false);
+    window.dispatchEvent(new Event('auth-changed'));
     navigate('/');
   };
 
-  const navLinks = [
-    { to: '/', label: t('nav.home') },
-    { to: '/workers', label: t('nav.workerList') },
-    { to: '/jobs', label: t('nav.jobSearch') },
-    { to: '/register', label: isBN ? 'মার্চেন্ট জোন' : 'Merchant Hub' }
+  const defaultNavLinks = [
+    { id: 'nav-workers', to: '/workers', labelBN: 'কর্মী খুঁজুন', labelEN: 'Find Workers', visible: true },
+    { id: 'nav-jobs', to: '/jobs', labelBN: 'কাজ ও জব বোর্ড', labelEN: 'Job Board', visible: true },
+    { id: 'nav-merchant', to: '/register', labelBN: 'মার্চেন্ট ও ঠিকাদার হাব', labelEN: 'Merchant & Contractor', visible: true },
+    { id: 'nav-outreach', to: '/outreach', labelBN: 'আউটরিচ', labelEN: 'Outreach', visible: true },
+    { id: 'nav-orders', to: '/profile?tab=orders', labelBN: 'অর্ডার ও পেমেন্ট', labelEN: 'Orders', visible: true },
   ];
 
+  const dynamicLinks =
+    Array.isArray(settings.navLinks) && settings.navLinks.length > 0
+      ? settings.navLinks.filter((l) => l.visible !== false)
+      : defaultNavLinks;
+
+  const navLinks = dynamicLinks.map((l) => ({
+    to: l.to,
+    label: isBN ? l.labelBN : l.labelEN,
+  }));
+
+  const broadcast = settings.broadcastBanner;
+  const broadcastMsg = isBN ? broadcast?.messageBN : broadcast?.messageEN;
+
   return (
-    <header className="sticky top-0 z-50 w-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b-2 border-gradient-to-r border-slate-100 dark:border-slate-800/80 transition-colors duration-300">
+    <header className="sticky top-0 z-50 w-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 transition-colors duration-200">
+      {broadcast?.active && broadcastMsg && (
+        <div className="bg-teal-800 text-white text-xs py-1.5 px-4 text-center font-bangla flex items-center justify-center gap-2">
+          <Megaphone className="w-3.5 h-3.5 shrink-0 text-amber-300" />
+          {broadcast.linkTo ? (
+            broadcast.linkTo.startsWith('/') ? (
+              <Link to={broadcast.linkTo} className="font-semibold hover:underline">
+                {broadcastMsg}
+              </Link>
+            ) : (
+              <a href={broadcast.linkTo} className="font-semibold hover:underline">
+                {broadcastMsg}
+              </a>
+            )
+          ) : (
+            <span className="font-semibold">{broadcastMsg}</span>
+          )}
+        </div>
+      )}
       <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
-          
-          {/* VIBRANT BRAND GRADIENT LOGO */}
-          <Link to="/" className="flex items-center gap-2.5 group" id="navbar-logo">
-            <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-emerald-500 rounded-2xl flex items-center justify-center group-hover:rotate-6 group-hover:scale-105 transition-all duration-300 shadow-md shadow-blue-500/20 dark:shadow-none">
-              <span className="text-white font-black text-sm tracking-wider">MH</span>
+        <div className="flex items-center justify-between gap-4 sm:gap-6 h-16">
+          {/* Brand Wordmark */}
+          <Link
+            to="/"
+            className="flex items-center gap-2.5 whitespace-nowrap shrink-0"
+            id="navbar-logo"
+          >
+            <div className="w-9 h-9 bg-teal-700 rounded-xl flex items-center justify-center shrink-0">
+              <span className="text-white font-bold text-xs tracking-wider">MH</span>
             </div>
-            <div className="flex flex-col leading-none">
-              <span className="font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-emerald-600 dark:from-blue-400 dark:to-emerald-400 text-base font-bangla tracking-tight">
-                {t('nav.siteName')}
-              </span>
-              <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-extrabold tracking-wider uppercase mt-0.5">
-                কুষ্টিয়া ও খুলনা • Verified Hub
-              </span>
-            </div>
+            <span className="font-bold text-slate-950 dark:text-white text-base sm:text-lg font-bangla tracking-tight">
+              {isBN ? settings.brandNameBN : settings.brandNameEN}
+            </span>
           </Link>
 
-          {/* DESKTOP NAV LINKS */}
-          <div className="hidden md:flex items-center gap-1">
+          {/* Desktop Navigation Links */}
+          <div className="hidden lg:flex items-center gap-5">
             {navLinks.map((link) => {
-              const active = location.pathname === link.to;
+              const baseRoute = link.to.split('?')[0];
+              const active =
+                link.to.includes('?')
+                  ? location.pathname + location.search === link.to
+                  : location.pathname === baseRoute;
               return (
                 <Link
                   key={link.to}
                   to={link.to}
-                  className={`px-3 py-2 rounded-lg text-sm font-semibold transition-all duration-200
-                    ${active
-                      ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400'
-                      : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 hover:text-gray-950 dark:hover:text-white'
-                    }
-                  `}
+                  className={`text-sm font-medium transition-colors whitespace-nowrap shrink-0 font-bangla hover:underline underline-offset-4 ${
+                    active
+                      ? 'text-teal-700 dark:text-teal-400 font-semibold'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
+                  }`}
                 >
                   {link.label}
                 </Link>
@@ -71,104 +122,129 @@ const Navbar: React.FC = () => {
             })}
           </div>
 
-          {/* RIGHT SIDE ACTIONS */}
-          <div className="flex items-center gap-2.5">
-            {/* Theme Toggle */}
+          {/* Right Actions */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Inbox Chat Shortcut */}
+            <Link
+              to="/profile?tab=inbox"
+              className="relative p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              title={isBN ? 'ইনবক্স মেসেজ' : 'Inbox Messages'}
+              aria-label={isBN ? 'ইনবক্স মেসেজ' : 'Inbox Messages'}
+            >
+              <MessageSquare className="w-4 h-4" />
+              {unreadChatCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-teal-600 text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                  {unreadChatCount}
+                </span>
+              )}
+            </Link>
+
             <ThemeToggle compact />
 
-            {/* Language Toggle */}
             <button
+              type="button"
               onClick={toggleLang}
               id="nav-lang-toggle"
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-750 transition-colors"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Globe className="w-3.5 h-3.5" />
-              <span>{t('nav.toggleLang')}</span>
+              <span>{lang === 'BN' ? 'EN' : 'বাংলা'}</span>
             </button>
 
-            {/* Auth Buttons */}
             {isLoggedIn ? (
-              <div className="hidden sm:flex items-center gap-2">
+              <div className="hidden sm:flex items-center gap-2 shrink-0">
                 <Link
                   to="/profile"
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-full text-xs font-bold transition-all shadow-sm shadow-blue-100 dark:shadow-none"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
                 >
                   <User className="w-3.5 h-3.5" />
                   <span>{t('nav.myProfile')}</span>
                 </Link>
                 <button
+                  type="button"
                   onClick={handleLogout}
-                  className="p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors"
+                  className="p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
                   title={t('nav.logout')}
+                  aria-label={t('nav.logout')}
                 >
                   <LogOut className="w-4 h-4" />
                 </button>
               </div>
             ) : (
-              <div className="hidden sm:flex items-center gap-2">
+              <div className="hidden sm:flex items-center gap-2 shrink-0">
                 <Link
                   to="/auth?mode=login"
-                  className="px-3.5 py-1.5 rounded-full text-xs font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-850 transition-colors"
+                  className="px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 font-bangla"
                 >
                   {t('nav.login')}
                 </Link>
                 <Link
                   to="/auth?mode=register"
-                  className="px-4 py-1.5 rounded-full text-xs font-black bg-blue-600 text-white hover:bg-blue-700 transition-colors shadow-sm shadow-blue-100 dark:shadow-none"
+                  className="px-4 py-2 rounded-lg text-xs font-semibold bg-teal-700 hover:bg-teal-800 text-white transition-colors whitespace-nowrap shrink-0 font-bangla"
                 >
-                  {t('nav.register')}
+                  {isBN ? 'সাইন আপ' : 'Sign Up'}
                 </Link>
               </div>
             )}
 
-            {/* Mobile Menu Trigger */}
             <button
+              type="button"
               onClick={() => setMobileOpen(!mobileOpen)}
-              className="md:hidden p-1.5 rounded-lg text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors focus:outline-none"
-              aria-label="Toggle mobile drawer"
+              className="lg:hidden p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              aria-label="Toggle navigation menu"
             >
               {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>
-
         </div>
       </nav>
 
-      {/* MOBILE DRAWER */}
+      {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="md:hidden border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 animate-slide-up space-y-3 shadow-inner">
-          <div className="flex flex-col gap-1.5">
+        <div className="lg:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 animate-slide-up space-y-3">
+          <div className="flex flex-col gap-1">
             {navLinks.map((link) => {
-              const active = location.pathname === link.to;
+              const active = location.pathname === link.to.split('?')[0];
               return (
                 <Link
                   key={link.to}
                   to={link.to}
-                  className={`px-4 py-2.5 rounded-xl text-sm font-bold transition-colors
-                    ${active
-                      ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400'
-                      : 'text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
-                    }
-                  `}
+                  className={`px-3.5 py-2.5 rounded-xl text-sm font-semibold font-bangla transition-colors ${
+                    active
+                      ? 'bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-400'
+                      : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                  }`}
                 >
                   {link.label}
                 </Link>
               );
             })}
+            <Link
+              to="/profile?tab=inbox"
+              className="px-3.5 py-2.5 rounded-xl text-sm font-semibold font-bangla text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-between"
+            >
+              <span>{isBN ? 'ইনবক্স মেসেজ' : 'Inbox Messages'}</span>
+              {unreadChatCount > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-teal-600 text-white text-xs font-bold">
+                  {unreadChatCount}
+                </span>
+              )}
+            </Link>
           </div>
 
-          <div className="border-t border-gray-100 dark:border-gray-800 pt-3 flex flex-col gap-2">
+          <div className="border-t border-slate-100 dark:border-slate-800 pt-3 flex flex-col gap-2">
             {isLoggedIn ? (
               <>
                 <Link
                   to="/profile"
-                  className="w-full text-center px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-sm"
+                  className="w-full text-center px-4 py-2.5 bg-teal-700 hover:bg-teal-800 text-white font-semibold rounded-xl text-sm"
                 >
                   {t('nav.myProfile')}
                 </Link>
                 <button
+                  type="button"
                   onClick={handleLogout}
-                  className="w-full text-center px-4 py-2.5 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-850 text-gray-700 dark:text-gray-300 font-bold rounded-xl text-sm transition-colors"
+                  className="w-full text-center px-4 py-2.5 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold rounded-xl text-sm"
                 >
                   {t('nav.logout')}
                 </button>
@@ -177,15 +253,15 @@ const Navbar: React.FC = () => {
               <div className="flex gap-2">
                 <Link
                   to="/auth?mode=login"
-                  className="flex-1 text-center px-4 py-2.5 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-bold rounded-xl text-xs transition-colors"
+                  className="flex-1 text-center px-4 py-2.5 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold rounded-xl text-xs"
                 >
                   {t('nav.login')}
                 </Link>
                 <Link
                   to="/auth?mode=register"
-                  className="flex-1 text-center px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs"
+                  className="flex-1 text-center px-4 py-2.5 bg-teal-700 hover:bg-teal-800 text-white font-semibold rounded-xl text-xs"
                 >
-                  {t('nav.register')}
+                  {isBN ? 'সাইন আপ' : 'Sign Up'}
                 </Link>
               </div>
             )}

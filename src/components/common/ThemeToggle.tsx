@@ -22,7 +22,7 @@ const ThemeToggle: React.FC<ThemeToggleProps> = ({ compact = false }) => {
         transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-blue-500
         ${compact
           ? 'p-2 hover:bg-gray-100 dark:hover:bg-gray-800'
-          : 'px-3.5 py-1.5 text-xs bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-750'
+          : 'px-3.5 py-1.5 text-xs bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700'
         }
         text-gray-700 dark:text-gray-300
       `}

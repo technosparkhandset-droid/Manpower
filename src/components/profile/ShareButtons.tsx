@@ -11,7 +11,7 @@ const ShareButtons: React.FC<ShareButtonsProps> = ({ slug, fullName }) => {
   const { t } = useLanguage();
   const [copied, setCopied] = useState(false);
 
-  const profileUrl = `${window.location.origin}/#/workers?profile=${slug}`;
+  const profileUrl = `${window.location.origin}/#/workers/${slug}`;
 
   const trackShare = async (platform: string) => {
     try {
@@ -20,7 +20,7 @@ const ShareButtons: React.FC<ShareButtonsProps> = ({ slug, fullName }) => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ platform })
       });
-    } catch (e) {
+    } catch {
       // silent catch
     }
   };
@@ -33,53 +33,53 @@ const ShareButtons: React.FC<ShareButtonsProps> = ({ slug, fullName }) => {
     });
   };
 
-  const shareFacebook = () => {
-    trackShare('facebook');
-    window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(profileUrl)}`, '_blank', 'width=600,height=400');
-  };
-
-  const shareWhatsApp = () => {
-    trackShare('whatsapp');
-    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(`${fullName} এর ডিজিটাল প্রোফাইল কার্ড দেখুন: ${profileUrl}`)}`, '_blank');
-  };
+  const shareUrlFacebook = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(profileUrl)}`;
+  const shareUrlWhatsApp = `https://api.whatsapp.com/send?text=${encodeURIComponent(`${fullName} এর ডিজিটাল প্রোফাইল কার্ড দেখুন: ${profileUrl}`)}`;
 
   return (
-    <div className="p-5 bg-gray-50 dark:bg-gray-850 rounded-2xl border border-gray-100 dark:border-gray-800" id="share-buttons-control">
-      <h3 className="text-xs font-black uppercase text-gray-400 dark:text-gray-500 tracking-wider mb-3 flex items-center gap-1.5 justify-center sm:justify-start">
-        <Share2 className="w-3.5 h-3.5 text-blue-500" />
+    <div className="p-4 sm:p-5 bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-slate-200 dark:border-slate-800" id="share-buttons-control">
+      <h3 className="text-xs font-extrabold uppercase text-slate-900 dark:text-slate-100 tracking-wider mb-3 flex items-center gap-1.5 justify-center sm:justify-start">
+        <Share2 className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
         <span>{t('share.label')}</span>
       </h3>
       
       <div className="flex flex-wrap gap-2 justify-center sm:justify-start">
         {/* Copy Link */}
         <button
+          type="button"
           onClick={handleCopy}
-          className={`px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer border
+          className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer border
             ${copied 
-              ? 'bg-emerald-500 text-white border-emerald-500' 
-              : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:bg-gray-50'
+              ? 'bg-emerald-700 text-white border-emerald-700' 
+              : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
             }
           `}
         >
-          {copied ? <Check className="w-3.5 h-3.5 animate-bounce" /> : <Copy className="w-3.5 h-3.5" />}
+          {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
           <span>{copied ? t('share.copied') : t('share.copyLink')}</span>
         </button>
 
         {/* Facebook */}
-        <button
-          onClick={shareFacebook}
-          className="px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 bg-[#1877F2]/10 hover:bg-[#1877F2]/15 text-[#1877F2] transition-colors border border-[#1877F2]/20 cursor-pointer"
+        <a
+          href={shareUrlFacebook}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => trackShare('facebook')}
+          className="px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 text-blue-900 dark:text-blue-300 transition-colors border border-blue-200 dark:border-blue-800 cursor-pointer"
         >
           <span>Facebook</span>
-        </button>
+        </a>
 
         {/* WhatsApp */}
-        <button
-          onClick={shareWhatsApp}
-          className="px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 bg-[#25D366]/10 hover:bg-[#25D366]/15 text-[#25D366] transition-colors border border-[#25D366]/20 cursor-pointer"
+        <a
+          href={shareUrlWhatsApp}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => trackShare('whatsapp')}
+          className="px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 text-emerald-900 dark:text-emerald-300 transition-colors border border-emerald-200 dark:border-emerald-800 cursor-pointer"
         >
           <span>WhatsApp</span>
-        </button>
+        </a>
       </div>
     </div>
   );

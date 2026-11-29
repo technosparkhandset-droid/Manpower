@@ -30,8 +30,8 @@ export const WorkerCardSkeleton: React.FC = () => {
             
             {/* Third line (Rating visual block) */}
             <div className="flex items-center gap-1.5 pt-0.5">
-              <div className="h-3 w-16 bg-gray-150 dark:bg-neutral-800 rounded-md" />
-              <div className="h-3 w-10 bg-gray-150 dark:bg-neutral-800 rounded-md" />
+              <div className="h-3 w-16 bg-gray-200 dark:bg-neutral-800 rounded-md" />
+              <div className="h-3 w-10 bg-gray-200 dark:bg-neutral-800 rounded-md" />
             </div>
           </div>
         </div>
@@ -41,7 +41,7 @@ export const WorkerCardSkeleton: React.FC = () => {
           {/* Bio line 1 */}
           <div className="h-3 bg-gray-200 dark:bg-neutral-800 rounded-md w-full" />
           {/* Bio line 2 */}
-          <div className="h-3 bg-gray-150 dark:bg-neutral-800/80 rounded-md w-11/12" />
+          <div className="h-3 bg-gray-200 dark:bg-neutral-800/80 rounded-md w-11/12" />
         </div>
       </div>
 
@@ -50,7 +50,7 @@ export const WorkerCardSkeleton: React.FC = () => {
         {/* Left footer status */}
         <div className="h-3.5 w-24 bg-gray-200 dark:bg-neutral-800 rounded-md" />
         {/* Right footer CTA button */}
-        <div className="h-8 w-24 bg-gray-250 dark:bg-neutral-750 rounded-xl" />
+        <div className="h-8 w-24 bg-gray-300 dark:bg-neutral-700 rounded-xl" />
       </div>
     </div>
   );
@@ -67,9 +67,9 @@ export const JobCardSkeleton: React.FC = () => {
           
           {/* Posted metadata line */}
           <div className="flex items-center gap-2 flex-wrap">
-            <div className="h-3 w-20 bg-gray-150 dark:bg-neutral-800 rounded-md" />
+            <div className="h-3 w-20 bg-gray-200 dark:bg-neutral-800 rounded-md" />
             <div className="h-3 w-3 bg-gray-100 dark:bg-neutral-800 rounded-full" />
-            <div className="h-3 w-28 bg-gray-150 dark:bg-neutral-800 rounded-md" />
+            <div className="h-3 w-28 bg-gray-200 dark:bg-neutral-800 rounded-md" />
           </div>
         </div>
         
@@ -80,19 +80,19 @@ export const JobCardSkeleton: React.FC = () => {
       {/* Main description section */}
       <div className="space-y-2 pt-2">
         <div className="h-3 bg-gray-200 dark:bg-neutral-800 rounded-md w-full" />
-        <div className="h-3 bg-gray-150 dark:bg-neutral-800/80 rounded-md w-10/12" />
+        <div className="h-3 bg-gray-200 dark:bg-neutral-800/80 rounded-md w-10/12" />
       </div>
 
       {/* Bottom control row */}
       <div className="pt-3 border-t border-gray-50 dark:border-gray-800/50 flex flex-wrap items-center justify-between gap-3">
         {/* Left tags or labels */}
         <div className="flex gap-2">
-          <div className="h-5 w-16 bg-gray-150 dark:bg-neutral-800 rounded-lg" />
-          <div className="h-5 w-20 bg-gray-150 dark:bg-neutral-800 rounded-lg" />
+          <div className="h-5 w-16 bg-gray-200 dark:bg-neutral-800 rounded-lg" />
+          <div className="h-5 w-20 bg-gray-200 dark:bg-neutral-800 rounded-lg" />
         </div>
         
         {/* Right CTA button */}
-        <div className="h-8 w-24 bg-gray-250 dark:bg-neutral-750 rounded-xl" />
+        <div className="h-8 w-24 bg-gray-300 dark:bg-neutral-700 rounded-xl" />
       </div>
     </div>
   );

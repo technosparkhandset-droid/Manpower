@@ -58,10 +58,64 @@
       "id": "usr_16",
       "email": "technosparkhandset@gmail.com",
       "role": "admin",
-      "passwordHash": "$2b$10$PzRuuaFVqPqS55Aj7mBCUOS4gPJfQlgu7FaRWgMGcFr2iRzc4DZ3y",
+      "passwordHash": "$2b$10$3WykswDiQHaq4xiTDKamteVZye8CGrNOTq5WesLa/R7tlhh6XXBwC",
       "plainPassword": "8815",
       "isActive": true,
-      "createdAt": "2026-06-03T18:23:30.794Z"
+      "createdAt": "2026-07-10T22:58:42.867Z"
+    },
+    "usr_6": {
+      "id": "usr_6",
+      "email": "acfridge@manpowerhub.com",
+      "role": "worker",
+      "passwordHash": "$2b$10$F2PXoVpC/uky14eIzvFAg.ZFjD0gDbNJMis4DyH2rv/W0RdrKAw8G",
+      "plainPassword": "password123",
+      "isActive": true,
+      "createdAt": "2026-08-06T08:30:00.000Z"
+    },
+    "usr_7": {
+      "id": "usr_7",
+      "email": "sahin.ac@manpowerhub.com",
+      "role": "worker",
+      "passwordHash": "$2b$10$F2PXoVpC/uky14eIzvFAg.ZFjD0gDbNJMis4DyH2rv/W0RdrKAw8G",
+      "plainPassword": "password123",
+      "isActive": true,
+      "createdAt": "2026-07-12T09:15:00.000Z"
+    },
+    "usr_8": {
+      "id": "usr_8",
+      "email": "tayub.tech@manpowerhub.com",
+      "role": "worker",
+      "passwordHash": "$2b$10$F2PXoVpC/uky14eIzvFAg.ZFjD0gDbNJMis4DyH2rv/W0RdrKAw8G",
+      "plainPassword": "password123",
+      "isActive": true,
+      "createdAt": "2026-09-01T11:20:00.000Z"
+    },
+    "usr_9": {
+      "id": "usr_9",
+      "email": "acrepairing.badda@manpowerhub.com",
+      "role": "worker",
+      "passwordHash": "$2b$10$F2PXoVpC/uky14eIzvFAg.ZFjD0gDbNJMis4DyH2rv/W0RdrKAw8G",
+      "plainPassword": "password123",
+      "isActive": true,
+      "createdAt": "2026-06-15T10:00:00.000Z"
+    },
+    "usr_10": {
+      "id": "usr_10",
+      "email": "shamim.ac@manpowerhub.com",
+      "role": "worker",
+      "passwordHash": "$2b$10$F2PXoVpC/uky14eIzvFAg.ZFjD0gDbNJMis4DyH2rv/W0RdrKAw8G",
+      "plainPassword": "password123",
+      "isActive": true,
+      "createdAt": "2026-06-28T14:00:00.000Z"
+    },
+    "usr_11": {
+      "id": "usr_11",
+      "email": "alamin.mirpur@manpowerhub.com",
+      "role": "worker",
+      "passwordHash": "$2b$10$F2PXoVpC/uky14eIzvFAg.ZFjD0gDbNJMis4DyH2rv/W0RdrKAw8G",
+      "plainPassword": "password123",
+      "isActive": true,
+      "createdAt": "2026-07-22T15:30:00.000Z"
     }
   },
   "profiles": {
@@ -99,7 +153,7 @@
         "phoneVerified": true,
         "approvedAt": "2026-06-02T17:33:10.524Z"
       },
-      "profileViews": 100,
+      "profileViews": 101,
       "shareCount": {
         "facebook": 10,
         "whatsapp": 10,
@@ -110,7 +164,16 @@
       "isPublic": true,
       "isActive": true,
       "isPremium": true,
-      "createdAt": "2026-06-02T17:33:10.524Z"
+      "createdAt": "2026-06-02T17:33:10.524Z",
+      "workMode": "both",
+      "workingHours": "প্রতিদিন · সকাল ৯টা – রাত ৯টা",
+      "availableToday": true,
+      "paymentMethods": [
+        "বিকাশ",
+        "নগদ",
+        "ক্যাশ"
+      ],
+      "lastActiveAt": "2026-11-26T09:00:00.000Z"
     },
     "prof_1": {
       "id": "prof_1",
@@ -160,7 +223,50 @@
       "isPublic": true,
       "isActive": true,
       "isPremium": true,
-      "createdAt": "2026-06-02T17:33:10.525Z"
+      "createdAt": "2026-06-02T17:33:10.525Z",
+      "thana": "কুষ্টিয়া সদর",
+      "serviceAreasList": [
+        "কুষ্টিয়া সদর (প্রধান)",
+        "মজমপুর",
+        "ভেড়ামারা",
+        "কুমারখালী"
+      ],
+      "workMode": "both",
+      "startingPrice": 500,
+      "visitFee": 500,
+      "responseTimeText": "সাধারণত ১৫ মিনিটে উত্তর দেন",
+      "coverageRadiusKm": 20,
+      "workingHours": "প্রতিদিন · বিকাল ৪টা – রাত ৯টা",
+      "availableToday": true,
+      "paymentMethods": [
+        "ক্যাশ",
+        "বিকাশ",
+        "নগদ"
+      ],
+      "trainingCert": "MBBS (DMC), BMDC Reg.",
+      "priceList": [
+        {
+          "service": "চেম্বার কনসাল্টেশন",
+          "priceFrom": 500
+        },
+        {
+          "service": "হোম ভিজিট চিকিৎসা",
+          "priceFrom": 1200
+        }
+      ],
+      "serviceDetails": [
+        {
+          "categoryKey": "general_physician",
+          "title": "মেডিসিন ও স্বাস্থ্যসেবা",
+          "items": [
+            "সাধারণ রোগ চিকিৎসা",
+            "প্রেসক্রিপশন ও ফলোআপ",
+            "হোম ভিজিট"
+          ]
+        }
+      ],
+      "lastActiveAt": "2026-11-25T10:00:00.000Z",
+      "reports": []
     },
     "prof_2": {
       "id": "prof_2",
@@ -208,7 +314,45 @@
       "isPublic": true,
       "isActive": true,
       "isPremium": false,
-      "createdAt": "2026-06-02T17:33:10.525Z"
+      "createdAt": "2026-06-02T17:33:10.525Z",
+      "thana": "ভেড়ামারা",
+      "serviceAreasList": [
+        "ভেড়ামারা",
+        "রথপাড়া",
+        "বাহাদুরপুর"
+      ],
+      "workMode": "shop",
+      "startingPrice": 350,
+      "coverageRadiusKm": 10,
+      "workingHours": "শনি–বৃহস্পতি · সকাল ১০টা – রাত ৮টা",
+      "availableToday": true,
+      "paymentMethods": [
+        "ক্যাশ",
+        "বিকাশ",
+        "নগদ"
+      ],
+      "priceList": [
+        {
+          "service": "থ্রি-পিস সেলাই",
+          "priceFrom": 450
+        },
+        {
+          "service": "ব্লাউজ ও কাস্টম ড্রেস",
+          "priceFrom": 350
+        }
+      ],
+      "serviceDetails": [
+        {
+          "categoryKey": "tailoring",
+          "title": "দর্জি ও বুটিক",
+          "items": [
+            "মেয়েদের থ্রি-পিস",
+            "ব্লাউজ ও গাউন",
+            "কাস্টম ইউনিফর্ম"
+          ]
+        }
+      ],
+      "lastActiveAt": "2026-11-24T17:00:00.000Z"
     },
     "prof_3": {
       "id": "prof_3",
@@ -255,7 +399,58 @@
       "isPublic": true,
       "isActive": true,
       "isPremium": false,
-      "createdAt": "2026-06-02T17:33:10.525Z"
+      "createdAt": "2026-06-02T17:33:10.525Z",
+      "thana": "খুলনা সদর",
+      "serviceAreasList": [
+        "খুলনা সদর",
+        "সোনাডাঙ্গা",
+        "খালিশপুর",
+        "দৌলতপুর"
+      ],
+      "workMode": "home",
+      "startingPrice": 300,
+      "visitFee": 200,
+      "responseTimeText": "সাধারণত ১০ মিনিটে উত্তর দেন",
+      "coverageRadiusKm": 20,
+      "workingHours": "প্রতিদিন · সকাল ৮টা – রাত ১০টা",
+      "availableToday": true,
+      "paymentMethods": [
+        "ক্যাশ",
+        "বিকাশ",
+        "নগদ"
+      ],
+      "warrantyText": "৭ দিন",
+      "workPhotos": [
+        "/src/assets/images/electrical_work_1795734827248.jpg",
+        "/src/assets/images/ac_repair_work_1795734826167.jpg",
+        "/src/assets/images/plumbing_work_1795734826827.jpg"
+      ],
+      "priceList": [
+        {
+          "service": "ফ্যান বা লাইট লাগানো",
+          "priceFrom": 300
+        },
+        {
+          "service": "সুইচ বা সকেট ঠিক করা",
+          "priceFrom": 300
+        },
+        {
+          "service": "আইপিএস সংযোগ ও মেরামত",
+          "priceFrom": 800
+        }
+      ],
+      "serviceDetails": [
+        {
+          "categoryKey": "electrician",
+          "title": "ইলেকট্রিক ওয়্যারিং",
+          "items": [
+            "হাউজ ওয়্যারিং",
+            "থ্রি-ফেজ লাইন",
+            "আইপিএস ও সাব-মিটার"
+          ]
+        }
+      ],
+      "lastActiveAt": "2026-11-24T12:00:00.000Z"
     },
     "prof_4": {
       "id": "prof_4",
@@ -305,7 +500,52 @@
       "isPublic": true,
       "isActive": true,
       "isPremium": true,
-      "createdAt": "2026-06-02T17:33:10.525Z"
+      "createdAt": "2026-06-02T17:33:10.525Z",
+      "thana": "মিরপুর",
+      "serviceAreasList": [
+        "মিরপুর",
+        "ভেড়ামারা",
+        "কুষ্টিয়া সদর"
+      ],
+      "workMode": "both",
+      "startingPrice": 2000,
+      "visitFee": 500,
+      "coverageRadiusKm": 40,
+      "workingHours": "প্রতিদিন · সকাল ৮টা – সন্ধ্যা ৭টা",
+      "availableToday": true,
+      "paymentMethods": [
+        "ক্যাশ",
+        "ব্যাংক ট্রান্সফার",
+        "বিকাশ"
+      ],
+      "trainingCert": "B.Sc in Civil Engineering",
+      "workPhotos": [
+        "/src/assets/images/carpentry_glass_work_1795734827580.jpg",
+        "/src/assets/images/electrical_work_1795734827248.jpg",
+        "/src/assets/images/plumbing_work_1795734826827.jpg"
+      ],
+      "priceList": [
+        {
+          "service": "বিল্ডিং ড্রয়িং ও সয়েল টেস্ট পরামর্শ",
+          "priceFrom": 2000
+        },
+        {
+          "service": "সাইট সুপারভিশন",
+          "priceFrom": 5000
+        }
+      ],
+      "serviceDetails": [
+        {
+          "categoryKey": "civil_engineer",
+          "title": "নির্মাণ ও ইঞ্জিনিয়ারিং",
+          "items": [
+            "ভবন নকশা ও প্ল্যান",
+            "সুপারভিশন",
+            "রেনোভেশন কন্ট্রাক্ট"
+          ]
+        }
+      ],
+      "lastActiveAt": "2026-11-25T09:00:00.000Z"
     },
     "prof_5": {
       "id": "prof_5",
@@ -354,12 +594,46 @@
       "isPublic": true,
       "isActive": true,
       "isPremium": true,
-      "createdAt": "2026-06-02T17:33:10.525Z"
+      "createdAt": "2026-06-02T17:33:10.525Z",
+      "thana": "কুষ্টিয়া সদর",
+      "serviceAreasList": [
+        "কুষ্টিয়া সদর",
+        "হাসপাতাল গেট",
+        "মজমপুর"
+      ],
+      "workMode": "both",
+      "startingPrice": 100,
+      "coverageRadiusKm": 15,
+      "workingHours": "প্রতিদিন · ২৪ ঘণ্টা খোলা",
+      "availableToday": true,
+      "paymentMethods": [
+        "ক্যাশ",
+        "বিকাশ",
+        "নগদ",
+        "রকেট"
+      ],
+      "priceList": [
+        {
+          "service": "জরুরি মেডিসিন হোম ডেলিভারি",
+          "priceFrom": 100
+        }
+      ],
+      "serviceDetails": [
+        {
+          "categoryKey": "pharmacy_medicine",
+          "title": "ফার্মেসি ও জরুরি সেবা",
+          "items": [
+            "প্রেসক্রিপশন মেডিসিন",
+            "অক্সিজেন ও ইনজেকশন সাপ্লাই"
+          ]
+        }
+      ],
+      "lastActiveAt": "2026-11-26T08:00:00.000Z"
     },
     "prof_16": {
       "id": "prof_16",
       "user": "usr_16",
-      "fullName": "Google User",
+      "fullName": "Techno Spark",
       "phone": "01644549105",
       "role": "admin",
       "specialties": [],
@@ -374,7 +648,7 @@
       "bio": "",
       "socialLinks": {},
       "profilePhoto": "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?q=80&w=200&auto=format&fit=crop",
-      "slug": "google-user",
+      "slug": "techno-spark",
       "verification": {
         "nidVerified": false,
         "skillVerified": false,
@@ -383,7 +657,7 @@
         "approved": true,
         "phoneVerified": false
       },
-      "profileViews": 0,
+      "profileViews": 2,
       "shareCount": {
         "facebook": 0,
         "whatsapp": 0,
@@ -394,7 +668,879 @@
       "isPublic": true,
       "isActive": true,
       "isPremium": false,
-      "createdAt": "2026-06-03T18:23:30.794Z"
+      "createdAt": "2026-07-10T22:58:42.867Z",
+      "age": null,
+      "gender": "male",
+      "thana": "",
+      "union": "",
+      "serviceAreasList": [
+        "কুষ্টিয়া সদর"
+      ],
+      "nidNumber": "",
+      "nidPhotoFront": "",
+      "nidPhotoBack": "",
+      "primaryCategory": "electrician",
+      "workMode": "both",
+      "workingHours": "",
+      "availableToday": true,
+      "responseTimeText": "",
+      "warrantyText": "",
+      "trainingCert": "",
+      "paymentMethods": [
+        "ক্যাশ",
+        "বিকাশ",
+        "নগদ"
+      ],
+      "supportedBrands": [],
+      "priceList": [],
+      "workPhotos": [],
+      "lastActiveAt": "2026-11-28T00:14:09.883Z"
+    },
+    "prof_6": {
+      "id": "prof_6",
+      "user": "usr_6",
+      "fullName": "এসি ফ্রিজ সার্ভিসিং সেন্টার",
+      "phone": "01717968098",
+      "age": 31,
+      "gender": "male",
+      "locationIndex": 0,
+      "division": "Dhaka",
+      "district": "Dhaka",
+      "thana": "শ্যামলী",
+      "serviceArea": "শ্যামলী",
+      "serviceAreasList": [
+        "শ্যামলী (প্রধান)",
+        "আদাবর",
+        "মোহাম্মদপুর",
+        "শেরেবাংলা নগর",
+        "দারুস সালাম",
+        "মিরপুর",
+        "গুলশান",
+        "ধানমন্ডি",
+        "ঢাকা"
+      ],
+      "fullAddress": "শ্যামলী, আদাবর রোড, ঢাকা-১২০৭",
+      "role": "worker",
+      "primaryCategory": "ac_technician",
+      "specialties": [
+        "fridge_repair",
+        "tv_repair",
+        "washing_machine"
+      ],
+      "experienceYears": 5,
+      "rating": 5,
+      "jobsCompleted": 1,
+      "bio": "এসি ও ফ্রিজ সকল ধরনের কাজ করি আমাদের সাথে যোগাযোগ করতে পারেন ঠিকানা\n\n🔧 এসি • ফ্রিজ • মাইক্রোওয়েভ ওভেন • ওয়াশিং মেশিন সার্ভিসিং সেন্টার\n\nআমাদের রয়েছে ৫ বছরের বাস্তব অভিজ্ঞতাসম্পন্ন দক্ষ টেকনিশিয়ান, যারা যত্নসহকারে ও আধুনিক যন্ত্রপাতির মাধ্যমে যেকোনো হোম অ্যাপ্লায়েন্স মেরামত ও সার্ভিসিং করে থাকেন।\n\nআমাদের সেবাসমূহ:\n• সকল ব্র্যান্ডের স্প্লিট ও উইন্ডো এসি সার্ভিসিং, ইন্সটলেশন ও গ্যাস রিফিল\n• ইনভার্টার ও নন-ইনভার্টার এসি এবং ফ্রিজ মেরামত\n• মাইক্রোওয়েভ ওভেন ও অটোমেটিক ওয়াশিং মেশিন সার্ভিসিং\n• জরুরি সময়ে দ্রুত হোম সার্ভিস সুবিধা\n\nকেন আমাদের বেছে নেবেন:\n✔ স্বচ্ছ ও ন্যায্য মূল্য (কাজ শুরুর আগে চূড়ান্ত দর নির্ধারণ)\n✔ নির্ধারিত সময়ে উপস্থিতি ও বিশ্বস্ত সেবা\n✔ প্রতিটি মেরামতে ৭ দিনের সার্ভিস ওয়ারেন্টি\n\nযেকোনো সমস্যায় সরাসরি কাজের অনুরোধ পাঠান বা মেসেজ করুন — দ্রুত ও নির্ভরযোগ্য সার্ভিস পেতে।",
+      "socialLinks": {
+        "facebook": "https://facebook.com/acfridgeshamoli"
+      },
+      "profilePhoto": "/src/assets/images/ac_repair_work_1795734826167.jpg",
+      "slug": "ac-fridge-servicing-center",
+      "verification": {
+        "nidVerified": true,
+        "skillVerified": true,
+        "trustedWorker": true,
+        "premiumUser": true,
+        "approved": true,
+        "phoneVerified": true,
+        "approvedAt": "2026-08-06T09:00:00.000Z"
+      },
+      "profileViews": 489,
+      "shareCount": {
+        "facebook": 14,
+        "whatsapp": 28,
+        "messenger": 8,
+        "native": 5,
+        "total": 55
+      },
+      "isPublic": true,
+      "isActive": true,
+      "isPremium": true,
+      "createdAt": "2026-08-06T08:30:00.000Z",
+      "lastActiveAt": "2026-10-18T11:30:00.000Z",
+      "workMode": "both",
+      "startingPrice": 800,
+      "visitFee": 300,
+      "responseTimeText": "সাধারণত ৫ মিনিটে উত্তর দেন",
+      "coverageRadiusKm": 25,
+      "workingHours": "প্রতিদিন · সকাল ৮টা – রাত ১০টা",
+      "availableToday": true,
+      "paymentMethods": [
+        "রকেট",
+        "নগদ",
+        "ক্যাশ",
+        "বিকাশ"
+      ],
+      "warrantyText": "৭ দিন",
+      "supportedBrands": [
+        "Gree",
+        "LG",
+        "General",
+        "Walton",
+        "Samsung",
+        "Midea",
+        "Singer",
+        "Carrier",
+        "Haier",
+        "Daikin",
+        "Panasonic",
+        "Hitachi",
+        "Chigo",
+        "Minister",
+        "Vision"
+      ],
+      "trainingCert": "RSC (২০২৪)",
+      "workPhotos": [
+        "/src/assets/images/ac_repair_work_1795734826167.jpg",
+        "/src/assets/images/electrical_work_1795734827248.jpg",
+        "/src/assets/images/plumbing_work_1795734826827.jpg",
+        "/src/assets/images/ac_repair_work_1795734826167.jpg",
+        "/src/assets/images/carpentry_glass_work_1795734827580.jpg"
+      ],
+      "priceList": [
+        {
+          "service": "এসি সার্ভিসিং",
+          "priceFrom": 800
+        },
+        {
+          "service": "এসি মেরামত (দেখা)",
+          "priceFrom": 1000
+        },
+        {
+          "service": "মাইক্রোওয়েভ মেরামত",
+          "priceFrom": 1000
+        },
+        {
+          "service": "এসি লাগানো",
+          "priceFrom": 2000
+        },
+        {
+          "service": "এসির গ্যাস রিফিল",
+          "priceFrom": 2000
+        },
+        {
+          "service": "এসি খুলে অন্য জায়গায় লাগানো",
+          "priceFrom": 2500
+        },
+        {
+          "service": "ফ্রিজের গ্যাস রিফিল",
+          "priceFrom": 2500
+        },
+        {
+          "service": "কম্প্রেসর বদল",
+          "priceFrom": 3000
+        }
+      ],
+      "serviceDetails": [
+        {
+          "categoryKey": "ac_technician",
+          "title": "এসি",
+          "items": [
+            "এসি",
+            "এসি সার্ভিসিং",
+            "ইনভার্টার এসি",
+            "স্প্লিট এসি",
+            "উইন্ডো এসি"
+          ]
+        },
+        {
+          "categoryKey": "fridge_repair",
+          "title": "ফ্রিজ",
+          "items": [
+            "ফ্রিজ",
+            "ইনভার্টার ফ্রিজ",
+            "ডিপ ফ্রিজ"
+          ]
+        },
+        {
+          "categoryKey": "tv_repair",
+          "title": "টিভি",
+          "items": [
+            "মাইক্রোওয়েভ",
+            "এলইডি টিভি"
+          ]
+        },
+        {
+          "categoryKey": "washing_machine",
+          "title": "ওয়াশিং মেশিন",
+          "items": [
+            "ওয়াশিং মেশিন",
+            "ফ্রন্ট লোড ও টপ লোড"
+          ]
+        }
+      ],
+      "reviews": [
+        {
+          "id": "rev_seed_sh",
+          "reviewerName": "Sifat Hossan",
+          "reviewerPhone": "01711002233",
+          "rating": 5,
+          "comment": "কাজের মান ভালোই ছিলো",
+          "createdAt": "2026-10-12T14:20:00.000Z",
+          "jobTag": "এসি",
+          "subRatings": {
+            "quality": 5,
+            "pricing": 5,
+            "punctuality": 5,
+            "behavior": 5
+          }
+        }
+      ]
+    },
+    "prof_7": {
+      "id": "prof_7",
+      "user": "usr_7",
+      "fullName": "Sahin Ahmed",
+      "phone": "01644549105",
+      "age": 34,
+      "gender": "male",
+      "locationIndex": 0,
+      "division": "Rangpur",
+      "district": "Gaibandha",
+      "thana": "সুন্দরগঞ্জ",
+      "serviceArea": "সুন্দরগঞ্জ",
+      "serviceAreasList": [
+        "সুন্দরগঞ্জ (প্রধান)",
+        "সাদুল্লাপুর",
+        "পীরগাছা",
+        "গাইবান্ধা সদর"
+      ],
+      "fullAddress": "বাইপাস মোড়, সুন্দরগঞ্জ বাজার, গাইবান্ধা",
+      "role": "worker",
+      "primaryCategory": "ac_technician",
+      "specialties": [
+        "fridge_repair",
+        "electrician"
+      ],
+      "experienceYears": 10,
+      "rating": 4.9,
+      "jobsCompleted": 18,
+      "bio": "১০ বছরের অভিজ্ঞতাসম্পন্ন এসি, ফ্রিজ এবং হাউজ ওয়্যারিং টেকনিশিয়ান। সুন্দরগঞ্জ ও আশপাশের এলাকায় বাসা ও দোকানে দ্রুত হোম সার্ভিস দেওয়া হয়।",
+      "socialLinks": {},
+      "profilePhoto": "/src/assets/images/electrical_work_1795734827248.jpg",
+      "slug": "sahin-ahmed",
+      "verification": {
+        "nidVerified": true,
+        "skillVerified": true,
+        "trustedWorker": true,
+        "premiumUser": true,
+        "approved": true,
+        "phoneVerified": true,
+        "approvedAt": "2026-07-12T09:15:00.000Z"
+      },
+      "profileViews": 245,
+      "shareCount": {
+        "facebook": 8,
+        "whatsapp": 14,
+        "messenger": 3,
+        "native": 2,
+        "total": 27
+      },
+      "isPublic": true,
+      "isActive": true,
+      "isPremium": true,
+      "createdAt": "2026-07-12T09:15:00.000Z",
+      "lastActiveAt": "2026-11-24T10:15:00.000Z",
+      "workMode": "both",
+      "startingPrice": 500,
+      "visitFee": 250,
+      "responseTimeText": "সাধারণত ১০ মিনিটে উত্তর দেন",
+      "coverageRadiusKm": 30,
+      "workingHours": "প্রতিদিন · সকাল ৮টা – রাত ৯টা",
+      "availableToday": true,
+      "paymentMethods": [
+        "ক্যাশ",
+        "বিকাশ",
+        "নগদ"
+      ],
+      "warrantyText": "৭ দিন",
+      "supportedBrands": [
+        "Walton",
+        "Gree",
+        "Samsung",
+        "LG",
+        "Singer",
+        "Minister",
+        "Vision"
+      ],
+      "trainingCert": "বিটিইবি টেকনিক্যাল সার্টিফিকেট",
+      "workPhotos": [
+        "/src/assets/images/electrical_work_1795734827248.jpg",
+        "/src/assets/images/ac_repair_work_1795734826167.jpg",
+        "/src/assets/images/carpentry_glass_work_1795734827580.jpg",
+        "/src/assets/images/plumbing_work_1795734826827.jpg"
+      ],
+      "priceList": [
+        {
+          "service": "ফ্যান বা লাইট লাগানো",
+          "priceFrom": 300
+        },
+        {
+          "service": "এসি সার্ভিসিং",
+          "priceFrom": 800
+        },
+        {
+          "service": "ফ্রিজের গ্যাস রিফিল",
+          "priceFrom": 2200
+        },
+        {
+          "service": "কম্প্রেসর পরিবর্তন",
+          "priceFrom": 2800
+        }
+      ],
+      "serviceDetails": [
+        {
+          "categoryKey": "ac_technician",
+          "title": "এসি",
+          "items": [
+            "এসি সার্ভিসিং",
+            "গ্যাস রিফিল",
+            "এসি ফিটিং"
+          ]
+        },
+        {
+          "categoryKey": "fridge_repair",
+          "title": "ফ্রিজ",
+          "items": [
+            "ডিপ ফ্রিজ",
+            "নন-ফ্রস্ট ফ্রিজ"
+          ]
+        },
+        {
+          "categoryKey": "electrician",
+          "title": "ইলেকট্রিক",
+          "items": [
+            "হাউজ ওয়্যারিং",
+            "সুইচ বোর্ড মেরামত",
+            "আইপিএস সংযোগ"
+          ]
+        }
+      ],
+      "reviews": []
+    },
+    "prof_8": {
+      "id": "prof_8",
+      "user": "usr_8",
+      "fullName": "MD Tayub Ali",
+      "phone": "01733777473",
+      "age": 27,
+      "gender": "male",
+      "locationIndex": 0,
+      "division": "Dhaka",
+      "district": "Dhaka",
+      "thana": "মিরপুর",
+      "serviceArea": "মিরপুর",
+      "serviceAreasList": [
+        "মিরপুর-১০",
+        "মিরপুর-১",
+        "মিরপুর-১২",
+        "পল্লবী",
+        "কাজীপাড়া",
+        "শ্যামলী"
+      ],
+      "fullAddress": "সেকশন-১০, মিরপুর, ঢাকা-১২১৬",
+      "role": "worker",
+      "primaryCategory": "fridge_repair",
+      "specialties": [
+        "tv_repair",
+        "plumber"
+      ],
+      "experienceYears": 3,
+      "rating": 4.8,
+      "jobsCompleted": 11,
+      "bio": "মিরপুর এলাকায় ৩ বছরের অভিজ্ঞতায় ফ্রিজ, স্মার্ট এলইডি টিভি ও প্লাম্বিং সার্ভিসিং কাজ করি। নির্ধারিত সময়ে নির্ভরযোগ্য ও সাশ্রয়ী সমাধান।",
+      "socialLinks": {},
+      "profilePhoto": "/src/assets/images/plumbing_work_1795734826827.jpg",
+      "slug": "md-tayub-ali",
+      "verification": {
+        "nidVerified": true,
+        "skillVerified": true,
+        "trustedWorker": true,
+        "premiumUser": false,
+        "approved": true,
+        "phoneVerified": true,
+        "approvedAt": "2026-09-01T11:20:00.000Z"
+      },
+      "profileViews": 192,
+      "shareCount": {
+        "facebook": 5,
+        "whatsapp": 11,
+        "messenger": 2,
+        "native": 3,
+        "total": 21
+      },
+      "isPublic": true,
+      "isActive": true,
+      "isPremium": true,
+      "createdAt": "2026-09-01T11:20:00.000Z",
+      "lastActiveAt": "2026-11-25T16:45:00.000Z",
+      "workMode": "home",
+      "startingPrice": 500,
+      "visitFee": 200,
+      "responseTimeText": "সাধারণত ১৫ মিনিটে উত্তর দেন",
+      "coverageRadiusKm": 15,
+      "workingHours": "শনি–বৃহস্পতি · সকাল ৯টা – রাত ৯টা",
+      "availableToday": true,
+      "paymentMethods": [
+        "ক্যাশ",
+        "বিকাশ",
+        "নগদ"
+      ],
+      "warrantyText": "৭ দিন",
+      "supportedBrands": [
+        "Samsung",
+        "Walton",
+        "Sony",
+        "LG",
+        "Singer",
+        "Vision"
+      ],
+      "workPhotos": [
+        "/src/assets/images/plumbing_work_1795734826827.jpg",
+        "/src/assets/images/carpentry_glass_work_1795734827580.jpg",
+        "/src/assets/images/ac_repair_work_1795734826167.jpg",
+        "/src/assets/images/electrical_work_1795734827248.jpg"
+      ],
+      "priceList": [
+        {
+          "service": "ফ্রিজ চেকআপ ও মেরামত",
+          "priceFrom": 500
+        },
+        {
+          "service": "ফ্রিজের গ্যাস রিফিল",
+          "priceFrom": 2400
+        },
+        {
+          "service": "টিভি পাওয়ার বোর্ড মেরামত",
+          "priceFrom": 900
+        },
+        {
+          "service": "কল বা বেসিন ঠিক করা",
+          "priceFrom": 500
+        }
+      ],
+      "serviceDetails": [
+        {
+          "categoryKey": "fridge_repair",
+          "title": "ফ্রিজ",
+          "items": [
+            "ফ্রিজ সার্ভিসিং",
+            "থার্মোস্ট্যাট পরিবর্তন",
+            "গ্যাস রিফিল"
+          ]
+        },
+        {
+          "categoryKey": "tv_repair",
+          "title": "টিভি",
+          "items": [
+            "স্মার্ট টিভি",
+            "এলইডি টিভি ব্যাকলাইট"
+          ]
+        },
+        {
+          "categoryKey": "plumber",
+          "title": "প্লাম্বিং",
+          "items": [
+            "কল ও বেসিন",
+            "পাইপ লিকেজ মেরামত"
+          ]
+        }
+      ],
+      "reviews": []
+    },
+    "prof_9": {
+      "id": "prof_9",
+      "user": "usr_9",
+      "fullName": "Ac repairing centre",
+      "phone": "01717968098",
+      "age": 37,
+      "gender": "male",
+      "locationIndex": 0,
+      "division": "Dhaka",
+      "district": "Dhaka",
+      "thana": "বাড্ডা",
+      "serviceArea": "বাড্ডা",
+      "serviceAreasList": [
+        "বাড্ডা (প্রধান)",
+        "গুলশান",
+        "বনানী",
+        "রামপুরা",
+        "বারিধারা"
+      ],
+      "fullAddress": "মধ্য বাড্ডা, প্রগতি সরণি, ঢাকা",
+      "role": "worker",
+      "primaryCategory": "ac_technician",
+      "specialties": [
+        "fridge_repair"
+      ],
+      "experienceYears": 14,
+      "rating": 5,
+      "jobsCompleted": 1,
+      "bio": "১৪ বছরের অভিজ্ঞতাসম্পন্ন বাড্ডা ও গুলশান এলাকার নির্ভরযোগ্য এসি ও ফ্রিজ মেরামত কেন্দ্র। কমার্শিয়াল ও আবাসিক উভয় ধরনের এসির সার্ভিস দেওয়া হয়।",
+      "socialLinks": {},
+      "profilePhoto": "/src/assets/images/ac_repair_work_1795734826167.jpg",
+      "slug": "ac-repairing-centre",
+      "verification": {
+        "nidVerified": true,
+        "skillVerified": true,
+        "trustedWorker": true,
+        "premiumUser": false,
+        "approved": true,
+        "phoneVerified": true,
+        "approvedAt": "2026-06-15T10:00:00.000Z"
+      },
+      "profileViews": 178,
+      "shareCount": {
+        "facebook": 4,
+        "whatsapp": 9,
+        "messenger": 1,
+        "native": 1,
+        "total": 15
+      },
+      "isPublic": true,
+      "isActive": true,
+      "isPremium": false,
+      "createdAt": "2026-06-15T10:00:00.000Z",
+      "lastActiveAt": "2026-11-22T12:00:00.000Z",
+      "workMode": "both",
+      "startingPrice": 800,
+      "visitFee": 300,
+      "responseTimeText": "সাধারণত ১০ মিনিটে উত্তর দেন",
+      "coverageRadiusKm": 20,
+      "workingHours": "প্রতিদিন · সকাল ৮টা – রাত ১০টা",
+      "availableToday": true,
+      "paymentMethods": [
+        "ক্যাশ",
+        "বিকাশ",
+        "নগদ"
+      ],
+      "warrantyText": "১০ দিন",
+      "supportedBrands": [
+        "Gree",
+        "General",
+        "Daikin",
+        "LG",
+        "Walton",
+        "Carrier",
+        "Midea"
+      ],
+      "workPhotos": [
+        "/src/assets/images/ac_repair_work_1795734826167.jpg",
+        "/src/assets/images/electrical_work_1795734827248.jpg",
+        "/src/assets/images/plumbing_work_1795734826827.jpg"
+      ],
+      "priceList": [
+        {
+          "service": "এসি সার্ভিসিং",
+          "priceFrom": 800
+        },
+        {
+          "service": "এসি লাগানো",
+          "priceFrom": 2000
+        },
+        {
+          "service": "এসির গ্যাস রিফিল",
+          "priceFrom": 2200
+        }
+      ],
+      "serviceDetails": [
+        {
+          "categoryKey": "ac_technician",
+          "title": "এসি",
+          "items": [
+            "স্প্লিট এসি",
+            "ক্যাসট এসি",
+            "ইনভার্টার এসি"
+          ]
+        },
+        {
+          "categoryKey": "fridge_repair",
+          "title": "ফ্রিজ",
+          "items": [
+            "ফ্রিজ মেরামত",
+            "গ্যাস চার্জিং"
+          ]
+        }
+      ],
+      "reviews": [
+        {
+          "id": "rev_seed_badda",
+          "reviewerName": "Tariqul Islam",
+          "rating": 5,
+          "comment": "সময়মতো এসে এসি সুন্দরভাবে সার্ভিসিং করে দিয়েছেন।",
+          "createdAt": "2026-09-18T11:00:00.000Z",
+          "jobTag": "এসি",
+          "subRatings": {
+            "quality": 5,
+            "pricing": 5,
+            "punctuality": 5,
+            "behavior": 5
+          }
+        }
+      ]
+    },
+    "prof_10": {
+      "id": "prof_10",
+      "user": "usr_10",
+      "fullName": "Mohammad Shamim",
+      "phone": "01644549105",
+      "age": 35,
+      "gender": "male",
+      "locationIndex": 0,
+      "division": "Dhaka",
+      "district": "Dhaka",
+      "thana": "খিলগাঁও",
+      "serviceArea": "খিলগাঁও",
+      "serviceAreasList": [
+        "খিলগাঁও (প্রধান)",
+        "রামপুরা",
+        "মালিবাগ",
+        "মগবাজার",
+        "মতিঝিল",
+        "ধানমন্ডি"
+      ],
+      "fullAddress": "তালতলা, খিলগাঁও, ঢাকা-১২১৯",
+      "role": "worker",
+      "primaryCategory": "ac_technician",
+      "specialties": [
+        "fridge_repair",
+        "electrician"
+      ],
+      "experienceYears": 12,
+      "rating": 5,
+      "jobsCompleted": 2,
+      "bio": "১২ বছরের অভিজ্ঞতায় খিলগাঁও ও ঢাকা সিটির ভেতর দ্রুত এসি সার্ভিসিং, ওয়্যারিং ও ফ্রিজ মেরামত কাজ করে থাকি।",
+      "socialLinks": {},
+      "profilePhoto": "/src/assets/images/electrical_work_1795734827248.jpg",
+      "slug": "mohammad-shamim",
+      "verification": {
+        "nidVerified": true,
+        "skillVerified": true,
+        "trustedWorker": true,
+        "premiumUser": false,
+        "approved": true,
+        "phoneVerified": true,
+        "approvedAt": "2026-06-28T14:00:00.000Z"
+      },
+      "profileViews": 210,
+      "shareCount": {
+        "facebook": 6,
+        "whatsapp": 12,
+        "messenger": 2,
+        "native": 2,
+        "total": 22
+      },
+      "isPublic": true,
+      "isActive": true,
+      "isPremium": false,
+      "createdAt": "2026-06-28T14:00:00.000Z",
+      "lastActiveAt": "2026-11-23T18:00:00.000Z",
+      "workMode": "home",
+      "startingPrice": 700,
+      "visitFee": 300,
+      "responseTimeText": "সাধারণত ১০ মিনিটে উত্তর দেন",
+      "coverageRadiusKm": 20,
+      "workingHours": "প্রতিদিন · সকাল ৮টা – রাত ৯টা",
+      "availableToday": true,
+      "paymentMethods": [
+        "ক্যাশ",
+        "বিকাশ",
+        "রকেট"
+      ],
+      "warrantyText": "৭ দিন",
+      "supportedBrands": [
+        "Gree",
+        "Walton",
+        "LG",
+        "Samsung",
+        "General",
+        "Singer"
+      ],
+      "workPhotos": [
+        "/src/assets/images/ac_repair_work_1795734826167.jpg",
+        "/src/assets/images/electrical_work_1795734827248.jpg",
+        "/src/assets/images/carpentry_glass_work_1795734827580.jpg"
+      ],
+      "priceList": [
+        {
+          "service": "এসি সার্ভিসিং",
+          "priceFrom": 700
+        },
+        {
+          "service": "এসি লাগানো",
+          "priceFrom": 2000
+        },
+        {
+          "service": "ফ্যান বা লাইট লাগানো",
+          "priceFrom": 300
+        }
+      ],
+      "serviceDetails": [
+        {
+          "categoryKey": "ac_technician",
+          "title": "এসি",
+          "items": [
+            "এসি সার্ভিসিং",
+            "লিকেজ ফিক্স",
+            "গ্যাস চার্জিং"
+          ]
+        },
+        {
+          "categoryKey": "electrician",
+          "title": "ইলেকট্রিক",
+          "items": [
+            "সার্কিট ব্রেকার",
+            "ডিস্ট্রিবিউশন বোর্ড"
+          ]
+        }
+      ],
+      "reviews": [
+        {
+          "id": "rev_seed_shamim_1",
+          "reviewerName": "Mahmudul Hasan",
+          "rating": 5,
+          "comment": "খুব যত্ন নিয়ে কাজ করেন এবং খরচও সাশ্রয়ী।",
+          "createdAt": "2026-10-02T15:30:00.000Z",
+          "jobTag": "এসি",
+          "subRatings": {
+            "quality": 5,
+            "pricing": 5,
+            "punctuality": 5,
+            "behavior": 5
+          }
+        }
+      ]
+    },
+    "prof_11": {
+      "id": "prof_11",
+      "user": "usr_11",
+      "fullName": "MD Al Amin Sarker",
+      "phone": "01733777473",
+      "age": 29,
+      "gender": "male",
+      "locationIndex": 0,
+      "division": "Dhaka",
+      "district": "Dhaka",
+      "thana": "মিরপুর",
+      "serviceArea": "মিরপুর",
+      "serviceAreasList": [
+        "মিরপুর (প্রধান)",
+        "শ্যামলী",
+        "আদাবর",
+        "মোহাম্মদপুর",
+        "উত্তরা"
+      ],
+      "fullAddress": "মিরপুর-১, মাজার রোড, ঢাকা-১২১৬",
+      "role": "worker",
+      "primaryCategory": "ac_technician",
+      "specialties": [
+        "fridge_repair",
+        "washing_machine"
+      ],
+      "experienceYears": 5,
+      "rating": 5,
+      "jobsCompleted": 4,
+      "bio": "মিরপুর ও শ্যামলী অঞ্চলে এসি, ফ্রিজ ও ওয়াশিং মেশিন সার্ভিসিংয়ের নির্ভরযোগ্য টেকনিশিয়ান।",
+      "socialLinks": {},
+      "profilePhoto": "/src/assets/images/ac_repair_work_1795734826167.jpg",
+      "slug": "md-al-amin-sarker",
+      "verification": {
+        "nidVerified": true,
+        "skillVerified": true,
+        "trustedWorker": true,
+        "premiumUser": false,
+        "approved": true,
+        "phoneVerified": true,
+        "approvedAt": "2026-07-22T15:30:00.000Z"
+      },
+      "profileViews": 268,
+      "shareCount": {
+        "facebook": 9,
+        "whatsapp": 15,
+        "messenger": 3,
+        "native": 4,
+        "total": 31
+      },
+      "isPublic": true,
+      "isActive": true,
+      "isPremium": false,
+      "createdAt": "2026-07-22T15:30:00.000Z",
+      "lastActiveAt": "2026-11-25T14:20:00.000Z",
+      "workMode": "both",
+      "startingPrice": 600,
+      "visitFee": 250,
+      "responseTimeText": "সাধারণত ৮ মিনিটে উত্তর দেন",
+      "coverageRadiusKm": 18,
+      "workingHours": "প্রতিদিন · সকাল ৮টা – রাত ১০টা",
+      "availableToday": true,
+      "paymentMethods": [
+        "ক্যাশ",
+        "বিকাশ",
+        "নগদ"
+      ],
+      "warrantyText": "৭ দিন",
+      "supportedBrands": [
+        "Gree",
+        "LG",
+        "Walton",
+        "Samsung",
+        "Midea",
+        "Haier"
+      ],
+      "workPhotos": [
+        "/src/assets/images/ac_repair_work_1795734826167.jpg",
+        "/src/assets/images/plumbing_work_1795734826827.jpg",
+        "/src/assets/images/electrical_work_1795734827248.jpg"
+      ],
+      "priceList": [
+        {
+          "service": "এসি সার্ভিসিং",
+          "priceFrom": 600
+        },
+        {
+          "service": "ওয়াশিং মেশিন সার্ভিসিং",
+          "priceFrom": 800
+        },
+        {
+          "service": "ফ্রিজের গ্যাস রিফিল",
+          "priceFrom": 2400
+        }
+      ],
+      "serviceDetails": [
+        {
+          "categoryKey": "ac_technician",
+          "title": "এসি",
+          "items": [
+            "স্প্লিট এসি",
+            "ইনভার্টার এসি",
+            "গ্যাস রিফিল"
+          ]
+        },
+        {
+          "categoryKey": "washing_machine",
+          "title": "ওয়াশিং মেশিন",
+          "items": [
+            "ড্রাম ক্লিনিং",
+            "মোটর ও ড্রেন পাম্প"
+          ]
+        }
+      ],
+      "reviews": [
+        {
+          "id": "rev_seed_alamin_1",
+          "reviewerName": "Nadia Chowdhury",
+          "rating": 5,
+          "comment": "দ্রুত এসে ওয়াশিং মেশিনের সমস্যা ঠিক করে দিয়েছেন।",
+          "createdAt": "2026-10-08T10:15:00.000Z",
+          "jobTag": "ওয়াশিং মেশিন",
+          "subRatings": {
+            "quality": 5,
+            "pricing": 5,
+            "punctuality": 5,
+            "behavior": 5
+          }
+        }
+      ]
     }
   },
   "jobs": {
@@ -418,7 +1564,7 @@
       "id": "job_2",
       "userId": "usr_2",
       "title": "৫০ জন কর্মীর জন্য কাস্টম কারখানার ইউনিফর্ম",
-      "description": "আমাদের ভেড়ামারা ডেকোরেশন কারখানার জন্য ৫০ সেট নতুন কটন ইউনিফর্ম সেলাই করা আবশ্যক। ডিজাইন ও কাপড় আমরা সরবরাহ করব। গুণগত সেলাই সম্পন্ন কারিগর আবশ্যক।",
+      "description": "আমাদের ভেড়ামারা ডেকোরেশন কারখানার জন্য ৫০ সেট নতুন কটন ইউনিফর্ম সেলাই করা আবশ্যক। ডিজাইন ও কাপড় আমরা সরবরাহ করব। গুণগত সেলাই সম্পন্ন কর্মী আবশ্যক।",
       "category": "tailoring",
       "division": "Khulna",
       "district": "Kushtia",
@@ -440,8 +1586,22 @@
       "2026-05-31": 159,
       "2026-06-01": 187,
       "2026-06-02": 185,
-      "2026-06-03": 126,
-      "2026-06-04": 98
+      "2026-07-04": 137,
+      "2026-07-05": 99,
+      "2026-07-06": 126,
+      "2026-07-07": 122,
+      "2026-07-08": 139,
+      "2026-07-09": 116,
+      "2026-07-10": 126,
+      "2026-11-20": 143,
+      "2026-11-21": 101,
+      "2026-11-22": 86,
+      "2026-11-23": 144,
+      "2026-11-24": 95,
+      "2026-11-25": 151,
+      "2026-11-26": 105,
+      "2026-11-27": 137,
+      "2026-11-28": 18
     },
     "registrations": {
       "2026-05-27": 4,
@@ -451,8 +1611,856 @@
       "2026-05-31": 5,
       "2026-06-01": 5,
       "2026-06-02": 5,
-      "2026-06-03": 4,
-      "2026-06-04": 1
+      "2026-07-04": 3,
+      "2026-07-05": 2,
+      "2026-07-06": 3,
+      "2026-07-07": 2,
+      "2026-07-08": 3,
+      "2026-07-09": 3,
+      "2026-07-10": 3,
+      "2026-11-20": 3,
+      "2026-11-21": 2,
+      "2026-11-22": 1,
+      "2026-11-23": 1,
+      "2026-11-24": 2,
+      "2026-11-25": 2,
+      "2026-11-26": 2,
+      "2026-11-27": 2,
+      "2026-11-28": 0
+    },
+    "searchQueries": {},
+    "categorySearches": {
+      "land_services": 1
+    },
+    "dailyUniqueMap": {
+      "2026-11-28": [
+        "127.0.0.1_Mozilla/5.0 (Linux; Andr",
+        "127.0.0.1_curl/7.88.1",
+        "103.138.226.15_Mozilla/5.0 (Windows NT "
+      ]
+    },
+    "deviceBreakdown": {
+      "Mobile": 1,
+      "Desktop": 4
+    },
+    "browserBreakdown": {
+      "Chrome": 3,
+      "Other": 2
+    },
+    "countryBreakdown": {
+      "BD": 5
+    }
+  },
+  "outreachLeads": {},
+  "outreachCampaigns": {},
+  "siteSettings": {
+    "brandNameBN": "ম্যানপাওয়ার হাব",
+    "brandNameEN": "Manpower Hub",
+    "platformBadgeBN": "স্মার্ট ভেরিফায়েড জনবল প্ল্যাটফর্ম ২০২৬",
+    "platformBadgeEN": "Smart Verified Manpower Platform 2026",
+    "heroTitleBN": "দক্ষ ও স্মার্ট টিম — এখন আপনার এলাকাতেই",
+    "heroTitleEN": "Skilled & Smart Team — Right in Your Area",
+    "heroSubtitleBN": "বাংলাদেশের সর্বত্র সকল বিভাগ, জেলা, থানা ও ইউনিয়নের যাচাইকৃত পেশাদার কর্মী, বিশেষজ্ঞ ও ব্যবসায়ীদের সাথে সংযুক্ত হোন।",
+    "heroSubtitleEN": "Connect with verified professional artisans, specialists, and merchants across every division, district, upazila, and union of Bangladesh.",
+    "heroSubDescBN": "স্থানীয় দক্ষ জনবল, কন্ট্রাক্টর এবং সার্ভিস প্রদানকারীদের নিরাপদ ডিজিটাল সংযোগ ব্যবস্থা।",
+    "heroSubDescEN": "A safe digital connection hub for local skilled manpower, contractors, and service providers.",
+    "missionKickerBN": "আমাদের লক্ষ্য",
+    "missionKickerEN": "Our Mission",
+    "missionTitleBN": "দক্ষ জনশক্তি এবং সঠিক কাজের মধ্যে সেতুবন্ধন।",
+    "missionTitleEN": "Bridging Skilled Manpower With the Right Work.",
+    "missionBodyBN": "মানপাওয়ার হাব একটি উদ্ভাবনী ডিজিটাল প্ল্যাটফর্ম যেখানে আমরা ভেরিফায়েড দক্ষ কর্মী এবং নিয়োগকারীদের একই সুতোয় গাঁথি। আমরা বিশ্বাস করি আপনার অঞ্চলসহ সারা বাংলাদেশের জনশক্তির সঠিক ব্যবহার দেশের অর্থনৈতিক সমৃদ্ধি বয়ে আনবে। আমাদের লক্ষ্য হলো কর্মসংস্থানের প্রক্রিয়াকে সহজ, স্বচ্ছ এবং নিরাপদ করা।",
+    "missionBodyEN": "Manpower Hub is an innovative digital platform connecting verified skilled artisans and employers. We believe utilizing skilled local manpower across Bangladesh drives economic growth through simple, transparent, and secure hiring.",
+    "featuredTitleBN": "আপনার এলাকার দক্ষ কর্মী এখন ডিজিটাল প্ল্যাটফর্মে",
+    "featuredTitleEN": "Skilled Artisans in Your Area Are Now on Digital Platform",
+    "featuredSubtitleBN": "আমাদের প্ল্যাটফর্মে থাকা শীর্ষ দক্ষ এবং ভেরিফায়েড কর্মীদের প্রোফাইল দেখুন। সরাসরি যোগাযোগ করে নিয়োগ দিন।",
+    "featuredSubtitleEN": "Explore verified profiles of top skilled artisans on our platform. Contact directly and hire with confidence.",
+    "featuredProfileSlugs": [
+      "ac-fridge-servicing-center",
+      "sahin-ahmed",
+      "md-tayub-ali"
+    ],
+    "showCardPricing": false,
+    "showProfilePricing": true,
+    "contactPhone": "০১৭৩৩-৭৭৭৪৭৩",
+    "whatsappNumber": "8801717968098",
+    "supportEmail": "support@manpowerhub.com",
+    "hqAddressBN": "প্রধান কার্যালয়: রথপাড়া, ভেড়ামারা উপজেলা, কুষ্টিয়া জেলা।",
+    "hqAddressEN": "HQ Office: Rathpara Ward-4, Bheramara, Kushtia, Bangladesh.",
+    "footerTaglineBN": "বাংলাদেশের সর্বত্র সকল বিভাগ, জেলা, থানা ও ইউনিয়নের যাচাইকৃত পেশাদার কর্মী, বিশেষজ্ঞ ও ব্যবসায়ীদের সাথে সংযুক্ত হওয়ার স্মার্ট ডিজিটাল প্ল্যাটফর্ম।",
+    "footerTaglineEN": "Smart Verified Manpower Platform 2026 connecting verified artisans, specialists, and merchants across all divisions, districts, upazilas, and unions of Bangladesh.",
+    "footerDisclaimerBN": "এই প্ল্যাটফর্মটি শুধু আপনাকে স্বাধীন কর্মী ও পেশাদারদের সঙ্গে যুক্ত করে। কাজ শুরুর আগে প্রোফাইল ব্যাজ, রিভিউ দেখুন এবং কাজের শর্ত সরাসরি ঠিক করে নিন।",
+    "footerDisclaimerEN": "This platform connects you directly with independent artisans and specialists. Please review verification badges, feedback, and work terms before starting.",
+    "b2bTitleBN": "ব্যবসায়িক পার্টনারশিপ, মার্চেন্ট ও ঠিকাদারি (বাল্ককর্মী সাপ্লাই)",
+    "b2bTitleEN": "Business Partnership, Merchant Hub & Bulk Manpower Contracting (Bulk Workers)",
+    "b2bDescBN": "ঠিকাদারি প্রতিষ্ঠান, ফ্যাক্টরি, কনস্ট্রাকশন ফার্ম বা মার্চেন্ট হিসেবে আমাদের সাথে যুক্ত হোন। আপনার প্রজেক্টের জন্য নির্দিষ্ট দক্ষতার বাল্ক কর্মী সাপ্লাই অথবা কমিশন-ভিত্তিক সাব-কন্ট্রাক্ট নিন।",
+    "b2bDescEN": "Partner with us as a contractor, factory, or merchant. Request Bulk specialized skilled workers or launch commission-based subcontracting.",
+    "broadcastBanner": {
+      "active": false,
+      "messageBN": "স্বাগতম! লগইন ছাড়াই কাজ পোস্ট করুন এবং নিরাপদ ইন-অ্যাপ চ্যাটে যাচাইকৃত কর্মীর সাথে যোগাযোগ করুন।",
+      "messageEN": "Welcome! Post a job without login and connect with verified workers via protected in-app chat.",
+      "linkTo": "/jobs"
+    },
+    "commissionConfig": {
+      "b2bRatePercent": 8,
+      "escrowRatePercent": 5,
+      "minContractWorkers": 10,
+      "contractingNoteBN": "সাধারণ গ্রাহকদের জন্য ফ্রি ও অলাভজনক। বাণিজ্যিক B2B ঠিকাদারি ও এসক্রো প্রজেক্টের ক্ষেত্রে কমিশন কাঠামো প্রযোজ্য।",
+      "contractingNoteEN": "Free & non-profit for everyday citizens; structured commission tiers apply to B2B contracting and escrow projects."
+    },
+    "pluginsConfig": {
+      "enableInAppChat": true,
+      "maskPhoneNumbers": true,
+      "allowGuestJobs": true,
+      "enableOfflinePwa": true,
+      "enableReviews": true
+    },
+    "navLinks": [
+      {
+        "id": "nav_home",
+        "to": "/",
+        "labelBN": "হোম",
+        "labelEN": "Home",
+        "visible": true
+      },
+      {
+        "id": "nav_workers",
+        "to": "/workers",
+        "labelBN": "কর্মী খুঁজুন",
+        "labelEN": "Find Workers",
+        "visible": true
+      },
+      {
+        "id": "nav_jobs",
+        "to": "/jobs",
+        "labelBN": "লাইভ কাজের বোর্ড",
+        "labelEN": "Live Job Board",
+        "visible": true
+      },
+      {
+        "id": "nav_register",
+        "to": "/register",
+        "labelBN": "মার্চেন্ট ও ঠিকাদারি",
+        "labelEN": "Merchant & Contracting",
+        "visible": true
+      },
+      {
+        "id": "nav_outreach",
+        "to": "/outreach",
+        "labelBN": "কর্পোরেট হাব",
+        "labelEN": "Corporate Hub",
+        "visible": true
+      }
+    ],
+    "dynamicCategories": [
+      {
+        "key": "mason",
+        "labelBN": "নির্মাণ কাজ",
+        "labelEN": "Construction",
+        "subCategoriesBN": [
+          "রাজমিস্ত্রি",
+          "লেবার",
+          "হেল্পার"
+        ],
+        "subCategoriesEN": [
+          "Mason",
+          "Labor",
+          "Helper"
+        ],
+        "featuredOnHero": true,
+        "group": "trades"
+      },
+      {
+        "key": "electrician",
+        "labelBN": "ইলেকট্রিক্যাল",
+        "labelEN": "Electrical",
+        "subCategoriesBN": [
+          "ওয়ারিং",
+          "রিপেয়ার",
+          "হাউজ বোর্ড"
+        ],
+        "subCategoriesEN": [
+          "Wiring",
+          "Repair",
+          "Panel Setup"
+        ],
+        "featuredOnHero": true,
+        "group": "trades"
+      },
+      {
+        "key": "plumber",
+        "labelBN": "প্লাম্বিং",
+        "labelEN": "Plumbing",
+        "subCategoriesBN": [
+          "পাইপ ফিটিং",
+          "স্যানিটারি",
+          "মোটর সেটআপ"
+        ],
+        "subCategoriesEN": [
+          "Pipe Fitting",
+          "Sanitary",
+          "Pump"
+        ],
+        "featuredOnHero": true,
+        "group": "trades"
+      },
+      {
+        "key": "welder",
+        "labelBN": "ওয়েল্ডিং",
+        "labelEN": "Welding",
+        "subCategoriesBN": [
+          "লোহার গেট",
+          "গ্রিল",
+          "টিনশেড ও স্টীল"
+        ],
+        "subCategoriesEN": [
+          "Iron Gate",
+          "Grill",
+          "Steel Work"
+        ],
+        "featuredOnHero": true,
+        "group": "trades"
+      },
+      {
+        "key": "digital_service",
+        "labelBN": "ডিজিটাল সার্ভিস",
+        "labelEN": "Digital Service",
+        "subCategoriesBN": [
+          "কম্পিউটার",
+          "সিসিটিভি",
+          "অ্যাপ ও নেটওয়ার্ক"
+        ],
+        "subCategoriesEN": [
+          "Computer",
+          "CCTV",
+          "IT Support"
+        ],
+        "featuredOnHero": true,
+        "group": "trades"
+      },
+      {
+        "key": "technical_repair",
+        "labelBN": "টেকনিক্যাল রিপেয়ার",
+        "labelEN": "Technical Repair",
+        "subCategoriesBN": [
+          "এসি",
+          "ফ্রিজ",
+          "টিভি ও ওয়াশিং মেশিন"
+        ],
+        "subCategoriesEN": [
+          "AC",
+          "Fridge",
+          "TV & Washer"
+        ],
+        "featuredOnHero": true,
+        "group": "trades"
+      },
+      {
+        "key": "cleaner",
+        "labelBN": "গৃহস্থালি কাজ",
+        "labelEN": "Household Work",
+        "subCategoriesBN": [
+          "রান্না",
+          "ক্লিনিং",
+          "হোম কেয়ার"
+        ],
+        "subCategoriesEN": [
+          "Cooking",
+          "Cleaning",
+          "Home Care"
+        ],
+        "featuredOnHero": true,
+        "group": "home_logistics"
+      },
+      {
+        "key": "driver",
+        "labelBN": "ড্রাইভার",
+        "labelEN": "Driver",
+        "subCategoriesBN": [
+          "কার",
+          "পিকআপ",
+          "ট্রাক ও ডেলিভারি ভ্যান"
+        ],
+        "subCategoriesEN": [
+          "Car",
+          "Pickup",
+          "Truck"
+        ],
+        "featuredOnHero": true,
+        "group": "home_logistics"
+      },
+      {
+        "key": "painter",
+        "labelBN": "পেন্টিং ও ডেকোরেশন",
+        "labelEN": "Painting & Decor",
+        "subCategoriesBN": [
+          "রং মিস্ত্রি",
+          "থাই গ্লাস",
+          "ইন্টেরিয়র"
+        ],
+        "subCategoriesEN": [
+          "Painter",
+          "Thai Glass",
+          "Interior"
+        ],
+        "featuredOnHero": true,
+        "group": "trades"
+      },
+      {
+        "key": "security_guard",
+        "labelBN": "নিরাপত্তা কর্মী",
+        "labelEN": "Security Staff",
+        "subCategoriesBN": [
+          "গার্ড",
+          "কনস্টেবল",
+          "ফ্যাক্টরি সিকিউরিটি"
+        ],
+        "subCategoriesEN": [
+          "Guard",
+          "Patrol",
+          "Site Security"
+        ],
+        "featuredOnHero": true,
+        "group": "home_logistics"
+      },
+      {
+        "key": "gardener",
+        "labelBN": "কৃষি ও বাগান",
+        "labelEN": "Agro & Gardening",
+        "subCategoriesBN": [
+          "মালী",
+          "কৃষি শ্রমিক",
+          "খামার সহায়তা"
+        ],
+        "subCategoriesEN": [
+          "Gardener",
+          "Agro Worker",
+          "Farm Help"
+        ],
+        "featuredOnHero": true,
+        "group": "home_logistics"
+      },
+      {
+        "key": "delivery",
+        "labelBN": "ডেলিভারি ম্যান",
+        "labelEN": "Delivery Staff",
+        "subCategoriesBN": [
+          "রাইডার",
+          "কুরিয়ার",
+          "পণ্য পরিবহন"
+        ],
+        "subCategoriesEN": [
+          "Rider",
+          "Courier",
+          "Logistics"
+        ],
+        "featuredOnHero": true,
+        "group": "home_logistics"
+      },
+      {
+        "key": "office_support",
+        "labelBN": "অফিস সাপোর্ট",
+        "labelEN": "Office Support",
+        "subCategoriesBN": [
+          "আইটি",
+          "অফিস অ্যাসিস্ট্যান্ট",
+          "সিকিউরিটি"
+        ],
+        "subCategoriesEN": [
+          "IT",
+          "Office Admin",
+          "Support"
+        ],
+        "featuredOnHero": false,
+        "group": "home_logistics"
+      },
+      {
+        "key": "emergency_services",
+        "labelBN": "জরুরী সেবা",
+        "labelEN": "Emergency Services",
+        "subCategoriesBN": [
+          "রক্ত সহায়তা",
+          "অক্সিজেন",
+          "দ্রুত অ্যাম্বুলেন্স"
+        ],
+        "subCategoriesEN": [
+          "Blood Help",
+          "Oxygen",
+          "Ambulance"
+        ],
+        "featuredOnHero": false,
+        "group": "specialists_emergency"
+      },
+      {
+        "key": "training_development",
+        "labelBN": "প্রশিক্ষণ ও উন্নয়ন",
+        "labelEN": "Training & Skills",
+        "subCategoriesBN": [
+          "ট্রেনিং সেন্টার",
+          "দক্ষতা উন্নয়ন",
+          "ওয়েল্ডিং/ইলেকট্রিক কোর্স"
+        ],
+        "subCategoriesEN": [
+          "Training Center",
+          "Skill Workshop",
+          "Vocational"
+        ],
+        "featuredOnHero": false,
+        "group": "specialists_emergency"
+      },
+      {
+        "key": "contractor",
+        "labelBN": "ঠিকাদার ও বাল্ক টিম",
+        "labelEN": "Contractors & Bulk Supply",
+        "subCategoriesBN": [
+          "বাল্ক কর্মী সাপ্লাই",
+          "কমিশন কন্ট্রাক্টিং",
+          "প্রজেক্ট টিম"
+        ],
+        "subCategoriesEN": [
+          "Bulk Manpower",
+          "Commission Contract",
+          "Project Team"
+        ],
+        "featuredOnHero": false,
+        "group": "merchants_b2b"
+      },
+      {
+        "key": "carpenter",
+        "group": "trades",
+        "labelBN": "কাঠমিস্ত্রি ও ফার্নিচার",
+        "labelEN": "Carpentry & Furniture",
+        "subCategoriesBN": [
+          "আসবাবপত্র",
+          "দরজা-জানালা",
+          "মিস্ত্রি কাজ"
+        ],
+        "subCategoriesEN": [
+          "Furniture",
+          "Doors & Windows",
+          "Woodwork"
+        ],
+        "featuredOnHero": true
+      },
+      {
+        "key": "general_physician",
+        "group": "specialists_emergency",
+        "labelBN": "ডাক্তার (জেনারেল ফিজিশিয়ান)",
+        "labelEN": "Doctor (General Physician)",
+        "subCategoriesBN": [
+          "স্বাস্থ্য পরামর্শ",
+          "প্রাথমিক চিকিৎসা",
+          "হোম ভিজিট"
+        ],
+        "subCategoriesEN": [
+          "Consultation",
+          "Primary Care",
+          "Home Visit"
+        ],
+        "featuredOnHero": false
+      },
+      {
+        "key": "dentist_specialist",
+        "group": "specialists_emergency",
+        "labelBN": "ডেন্টিস্ট (দাঁত বিশেষজ্ঞ)",
+        "labelEN": "Dentist (Dental Specialist)",
+        "subCategoriesBN": [
+          "দাঁতের চিকিৎসা",
+          "স্কেলিং",
+          "ডেন্টাল কেয়ার"
+        ],
+        "subCategoriesEN": [
+          "Dental Care",
+          "Scaling",
+          "Checkup"
+        ],
+        "featuredOnHero": false
+      },
+      {
+        "key": "civil_engineer",
+        "group": "specialists_emergency",
+        "labelBN": "সিভিল ইঞ্জিনিয়ার ও ভূমি সেবা",
+        "labelEN": "Civil Engineer & Land Survey",
+        "subCategoriesBN": [
+          "ভবন নকশা",
+          "প্রজেক্ট সুপারভিশন",
+          "জমি জরিপ"
+        ],
+        "subCategoriesEN": [
+          "Building Design",
+          "Supervision",
+          "Land Survey"
+        ],
+        "featuredOnHero": false
+      },
+      {
+        "key": "hardware_service_center",
+        "group": "merchants_b2b",
+        "labelBN": "বাণিজ্যিক হাব ও সার্ভিস সেন্টার",
+        "labelEN": "Commercial Hub & Service Center",
+        "subCategoriesBN": [
+          "হার্ডওয়্যার দোকান",
+          "ওয়ার্কশপ",
+          "যন্ত্রাংশ সরবরাহ"
+        ],
+        "subCategoriesEN": [
+          "Hardware Shop",
+          "Workshop",
+          "Parts Supply"
+        ],
+        "featuredOnHero": false
+      },
+      {
+        "key": "grocery_retail",
+        "group": "merchants_b2b",
+        "labelBN": "মুদি ও নিত্যপণ্য",
+        "labelEN": "Grocery & Daily Essentials",
+        "subCategoriesBN": [
+          "মুদি দোকান",
+          "নিত্যপণ্য সরবরাহ",
+          "হোম ডেলিভারি"
+        ],
+        "subCategoriesEN": [
+          "Grocery Store",
+          "Daily Goods",
+          "Home Delivery"
+        ],
+        "featuredOnHero": false
+      },
+      {
+        "key": "pharmacy_medicine",
+        "group": "merchants_b2b",
+        "labelBN": "ফার্মেসী ও মেডিসিন",
+        "labelEN": "Pharmacy & Medicine",
+        "subCategoriesBN": [
+          "ঔষধ সরবরাহ",
+          "হেলথ কেয়ার",
+          "মেডিকেল স্টোর"
+        ],
+        "subCategoriesEN": [
+          "Medicine Supply",
+          "Healthcare",
+          "Medical Store"
+        ],
+        "featuredOnHero": false
+      },
+      {
+        "key": "business_partnership",
+        "group": "merchants_b2b",
+        "labelBN": "ব্যবসায়িক পার্টনারশিপ",
+        "labelEN": "Business Partnership",
+        "subCategoriesBN": [
+          "মার্চেন্ট পার্টনার",
+          "সাব-কন্ট্রাক্ট",
+          "কর্পোরেট সাপ্লাই"
+        ],
+        "subCategoriesEN": [
+          "Merchant Partner",
+          "Sub-Contract",
+          "Corporate Supply"
+        ],
+        "featuredOnHero": false
+      }
+    ],
+    "popularAreas": [
+      {
+        "id": "area_k_sadar",
+        "nameBN": "কুষ্টিয়া সদর",
+        "nameEN": "Kushtia Sadar",
+        "district": "Kushtia",
+        "thana": "Kushtia Sadar",
+        "featured": true
+      },
+      {
+        "id": "area_k_bheramara",
+        "nameBN": "ভেড়ামারা",
+        "nameEN": "Bheramara",
+        "district": "Kushtia",
+        "thana": "Bheramara",
+        "featured": true
+      },
+      {
+        "id": "area_k_kumarkhali",
+        "nameBN": "কুমারখালী",
+        "nameEN": "Kumarkhali",
+        "district": "Kushtia",
+        "thana": "Kumarkhali",
+        "featured": true
+      },
+      {
+        "id": "area_k_khoksa",
+        "nameBN": "খোকসা",
+        "nameEN": "Khoksa",
+        "district": "Kushtia",
+        "thana": "Khoksa",
+        "featured": true
+      },
+      {
+        "id": "area_k_mirpur",
+        "nameBN": "মিরপুর (কুষ্টিয়া)",
+        "nameEN": "Mirpur (Kushtia)",
+        "district": "Kushtia",
+        "thana": "Mirpur",
+        "featured": true
+      },
+      {
+        "id": "area_k_daulatpur",
+        "nameBN": "দৌলতপুর",
+        "nameEN": "Daulatpur",
+        "district": "Kushtia",
+        "thana": "Daulatpur",
+        "featured": true
+      },
+      {
+        "id": "area_d_mirpur",
+        "nameBN": "মিরপুর (ঢাকা)",
+        "nameEN": "Mirpur (Dhaka)",
+        "district": "Dhaka",
+        "thana": "Mirpur",
+        "featured": true
+      },
+      {
+        "id": "area_d_uttara",
+        "nameBN": "উত্তরা",
+        "nameEN": "Uttara",
+        "district": "Dhaka",
+        "thana": "Uttara",
+        "featured": true
+      },
+      {
+        "id": "area_khulna",
+        "nameBN": "খুলনা সদর",
+        "nameEN": "Khulna Sadar",
+        "district": "Khulna",
+        "thana": "Khulna Sadar",
+        "featured": true
+      },
+      {
+        "id": "area_ctg",
+        "nameBN": "চট্টগ্রাম",
+        "nameEN": "Chattogram",
+        "district": "Chattogram",
+        "featured": false
+      }
+    ],
+    "sectionsVisibility": {
+      "hero": true,
+      "mission": true,
+      "featuredArtisans": true,
+      "howItWorks": true,
+      "testimonials": true,
+      "coverageMap": true,
+      "recruitment": true,
+      "liveStats": true,
+      "categories": true,
+      "specialists": true,
+      "merchants": true,
+      "contact": true
+    },
+    "testimonials": [
+      {
+        "id": "t_1",
+        "quote": "“খুবিই ভালো কাজ করছেন”",
+        "customer": "Rubel Choiyal",
+        "category": "ইলেকট্রিক",
+        "artisan": "Nahid Choiyal",
+        "query": "category=electrician"
+      },
+      {
+        "id": "t_2",
+        "quote": "“হাতের কাজ সুন্দর”",
+        "customer": "Rafi",
+        "category": "এসি",
+        "artisan": "MD.Ismail",
+        "query": "category=ac_technician"
+      },
+      {
+        "id": "t_3",
+        "quote": "“আলহামদুলিল্লাহ, সব কিছু ঠিক মত এবং সময় মত পেয়েছি, ধন্যবাদ টেকনিশিয়ান ভাইকে, ধন্যবাদ আমাদের প্ল্যাটফর্মকে”",
+        "customer": "Mis jahan",
+        "category": "ইলেকট্রিক",
+        "artisan": "Nazmul Suzan Biswas",
+        "query": "category=electrician"
+      },
+      {
+        "id": "t_4",
+        "quote": "“আলহামদুলিল্লাহ টেকনিশিয়ান ভাই খুব ভালো তার কাজে আমি ১০০% খুশি”",
+        "customer": "Maruf Hossain",
+        "category": "সিসিটিভি ও নিরাপত্তা",
+        "artisan": "HT technology",
+        "query": "category=security_guard"
+      },
+      {
+        "id": "t_5",
+        "quote": "“বলার আগেই কাজ ঠিকঠাক ভাবে করে দিয়েছে সবকিছু তার মতো মানুষ হয় না অত্যন্ত ভদ্রলোক”",
+        "customer": "Anamul Hasan",
+        "category": "ইলেকট্রিক",
+        "artisan": "Md Ridoy",
+        "query": "category=electrician"
+      },
+      {
+        "id": "t_6",
+        "quote": "“হাতের কাজ খুব ভালো তার ব্যবহার খুব ভালো এবং কাজও ছিল একদম নিখুঁত”",
+        "customer": "Rana",
+        "category": "ইলেকট্রিক",
+        "artisan": "ইলেকট্রিশিয়ান রবিন মন্ডল",
+        "query": "category=electrician"
+      }
+    ],
+    "updatedAt": "2026-11-28T02:32:22.248Z"
+  },
+  "conversations": {
+    "conv_1795825802115_100": {
+      "id": "conv_1795825802115_100",
+      "participantIds": [
+        "guest_1795825802114_126",
+        "usr_admin"
+      ],
+      "participants": [
+        {
+          "id": "guest_1795825802114_126",
+          "name": "অতিথি গ্রাহক (Guest)",
+          "role": "guest",
+          "phone": ""
+        },
+        {
+          "id": "usr_admin",
+          "name": "সিস্টেম এডমিন (System Admin)",
+          "role": "admin",
+          "phone": "01717968098",
+          "slug": "system-admin"
+        }
+      ],
+      "artisanProfileId": "prof_admin",
+      "artisanSlug": "system-admin",
+      "artisanName": "সিস্টেম এডমিন (System Admin)",
+      "lastMessage": "",
+      "lastMessageAt": "2026-11-28T00:30:02.115Z",
+      "createdAt": "2026-11-28T00:30:02.115Z",
+      "unreadCount": {},
+      "callRequested": false,
+      "callPermissionGranted": true,
+      "callGrantedAt": "2026-11-28T00:30:02.280Z"
+    },
+    "conv_1795825828607_873": {
+      "id": "conv_1795825828607_873",
+      "participantIds": [
+        "guest_verify_1795825828599",
+        "usr_6"
+      ],
+      "participants": [
+        {
+          "id": "guest_verify_1795825828599",
+          "name": "Verify Guest",
+          "role": "guest",
+          "phone": ""
+        },
+        {
+          "id": "usr_6",
+          "name": "এসি ফ্রিজ সার্ভিসিং সেন্টার",
+          "role": "worker",
+          "phone": "01717968098",
+          "slug": "ac-fridge-servicing-center"
+        }
+      ],
+      "artisanProfileId": "prof_6",
+      "artisanSlug": "ac-fridge-servicing-center",
+      "artisanName": "এসি ফ্রিজ সার্ভিসিং সেন্টার",
+      "lastMessage": "📞 কল রিকোয়েস্ট: Verify Guest সরাসরি কথা বলার জন্য নম্বর দেখার অনুমতি চেয়েছেন।",
+      "lastMessageAt": "2026-11-28T00:30:28.625Z",
+      "createdAt": "2026-11-28T00:30:28.607Z",
+      "unreadCount": {
+        "usr_6": 2,
+        "guest_verify_1795825828599": 0
+      },
+      "callRequested": true,
+      "callPermissionGranted": true,
+      "callRequestedAt": "2026-11-28T00:30:28.625Z",
+      "callRequestedBy": "guest_verify_1795825828599",
+      "callGrantedAt": "2026-11-28T00:30:28.734Z"
+    }
+  },
+  "chatMessages": {
+    "conv_1795740322710_15": [
+      {
+        "id": "msg_1795740322718_587",
+        "conversationId": "conv_1795740322710_15",
+        "senderId": "guest_smoke_1",
+        "senderName": "Guest Smoke",
+        "senderRole": "guest",
+        "text": "Hello artisan, smoke test message",
+        "messageType": "text",
+        "createdAt": "2026-11-27T00:45:22.718Z",
+        "readBy": [
+          "guest_smoke_1"
+        ]
+      }
+    ],
+    "conv_1795825802115_100": [],
+    "conv_1795825828607_873": [
+      {
+        "id": "msg_1795825828618_224",
+        "conversationId": "conv_1795825828607_873",
+        "senderId": "guest_verify_1795825828599",
+        "senderName": "Verify Guest",
+        "senderRole": "guest",
+        "text": "হ্যালো কাজ আছে কুষ্টিয়ায়",
+        "messageType": "text",
+        "createdAt": "2026-11-28T00:30:28.618Z",
+        "readBy": [
+          "guest_verify_1795825828599"
+        ]
+      },
+      {
+        "id": "msg_1795825828625_929",
+        "conversationId": "conv_1795825828607_873",
+        "senderId": "guest_verify_1795825828599",
+        "senderName": "Verify Guest",
+        "senderRole": "guest",
+        "text": "📞 কল রিকোয়েস্ট: Verify Guest সরাসরি কথা বলার জন্য নম্বর দেখার অনুমতি চেয়েছেন।",
+        "messageType": "call_request",
+        "createdAt": "2026-11-28T00:30:28.625Z",
+        "readBy": [
+          "guest_verify_1795825828599"
+        ]
+      }
+    ]
+  },
+  "orders": {},
+  "notifications": {
+    "notif_1795740322719_366": {
+      "recipientUserId": "usr_admin",
+      "type": "chat_message",
+      "titleBN": "নতুন মেসেজ — Guest Smoke",
+      "titleEN": "New Message from Guest Smoke",
+      "bodyBN": "Hello artisan, smoke test message",
+      "bodyEN": "Hello artisan, smoke test message",
+      "link": "/profile?tab=inbox",
+      "id": "notif_1795740322719_366",
+      "read": false,
+      "createdAt": "2026-11-27T00:45:22.719Z"
+    }
+  },
+  "smsLogs": [
+    null,
+    null,
+    null,
+    null,
+    null
+  ],
+  "b2bRequests": {
+    "b2b_1795830686578_165": {
+      "companyName": "Verification Builders",
+      "contactPerson": "Tester",
+      "phone": "01700000099",
+      "district": "Kushtia",
+      "workerCategory": "mason",
+      "workerCount": "45 জন",
+      "engagementType": "bulk_manpower_supply",
+      "projectDuration": "3 months",
+      "notes": "automated test",
+      "id": "b2b_1795830686578_165",
+      "status": "pending",
+      "createdAt": "2026-11-28T01:51:26.578Z"
     }
   }
 }

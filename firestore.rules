@@ -1,28 +1,206 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // Global security fallback net (Pillar 4)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable, hardened security primitives (Pillar 3)
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (
+          (request.auth.token.email == 'technosparkhandset@gmail.com' ||
+           request.auth.token.email == 'admin@manpowerhub.com') &&
+          request.auth.token.email_verified == true
+        ) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUser(user) {
+      return user.id is string && user.id.size() <= 128
+        && user.email is string && user.email.size() <= 200
+        && user.role is string && user.role.size() <= 50;
+    }
+
+    function isValidProfile(profile) {
+      return profile.id is string && profile.id.size() <= 128
+        && profile.fullName is string && profile.fullName.size() <= 200
+        && profile.phone is string && profile.phone.size() <= 50
+        && profile.role is string && profile.role.size() <= 50;
+    }
+
+    function isValidJob(job) {
+      return job.id is string && job.id.size() <= 128
+        && job.title is string && job.title.size() <= 200
+        && job.description is string && job.description.size() <= 2000
+        && job.category is string && job.category.size() <= 100
+        && (job.budget is string || job.budget is number);
+    }
+
+    function isValidConversation(conv) {
+      return conv.id is string && conv.id.size() <= 128
+        && conv.participantIds is list
+        && conv.participantIds.size() >= 1 && conv.participantIds.size() <= 5
+        && conv.createdAt is string;
+    }
+
+    function isValidMessage(msg) {
+      return msg.id is string && msg.id.size() <= 128
+        && msg.senderId is string && msg.senderId.size() <= 128
+        && msg.text is string && msg.text.size() >= 1 && msg.text.size() <= 4000
+        && msg.createdAt is string;
+    }
+
+    function isValidOrder(order) {
+      return order.id is string && order.id.size() <= 128
+        && order.customerId is string && order.customerId.size() <= 128
+        && order.artisanProfileId is string && order.artisanProfileId.size() <= 128
+        && order.serviceTitle is string && order.serviceTitle.size() <= 200
+        && order.amount is number && order.amount >= 0
+        && order.status in ['pending', 'ongoing', 'completed', 'cancelled']
+        && order.escrowStatus in ['unpaid', 'escrow_held', 'released', 'refunded'];
+    }
+
+    // Users Collection (strict PII isolation + immutable role)
     match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidId(userId)
+        && isValidUser(request.resource.data)
+        && request.resource.data.role != 'admin';
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) && (
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'isActive']) || isAdmin()
+      );
+      allow delete: if isAdmin();
     }
 
+    // Profiles Collection
     match /profiles/{profileId} {
-      allow read: if true;
-      allow write: if request.auth != null;
+      allow read: if isAdmin() || (
+        resource != null && (resource.data.isPublic == true || isOwner(resource.data.user))
+      );
+
+      allow create: if isSignedIn() && isValidId(profileId)
+        && isValidProfile(request.resource.data)
+        && request.resource.data.user == request.auth.uid;
+
+      allow update: if isSignedIn() && (
+        isAdmin() || (
+          isOwner(resource.data.user)
+          && isValidProfile(request.resource.data)
+          && request.resource.data.user == resource.data.user
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['verification', 'rating', 'isPremium', 'jobsCompleted'])
+        )
+      );
+
+      allow delete: if isAdmin() || (resource != null && isOwner(resource.data.user));
     }
 
+    // Jobs Collection Board
     match /jobs/{jobId} {
       allow read: if true;
-      allow write: if request.auth != null;
+      allow create: if isValidId(jobId) && isValidJob(request.resource.data)
+        && (
+          (isSignedIn() && request.resource.data.userId == request.auth.uid) ||
+          (!isSignedIn() && request.resource.data.userId.matches('^guest_.*$'))
+        );
+      allow update: if isSignedIn() && (
+        isAdmin() || (
+          isOwner(resource.data.userId)
+          && isValidJob(request.resource.data)
+          && request.resource.data.userId == resource.data.userId
+        )
+      );
+      allow delete: if isAdmin() || (resource != null && isOwner(resource.data.userId));
     }
 
-    // Public analytics counters access
+    // Two-way Chat Conversations & Messages + Admin Audit Access
+    match /conversations/{conversationId} {
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid in resource.data.participantIds);
+      allow create: if isSignedIn() && isValidId(conversationId)
+        && isValidConversation(request.resource.data)
+        && request.auth.uid in request.resource.data.participantIds;
+      allow update: if isAdmin() || (
+        isSignedIn()
+        && request.auth.uid in resource.data.participantIds
+        && request.resource.data.participantIds == resource.data.participantIds
+      );
+      allow delete: if isAdmin();
+
+      match /messages/{messageId} {
+        allow read: if isAdmin() || (
+          isSignedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds
+        );
+        allow create: if isSignedIn() && isValidId(messageId)
+          && isValidMessage(request.resource.data)
+          && request.resource.data.senderId == request.auth.uid
+          && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
+        allow update, delete: if isAdmin();
+      }
+    }
+
+    // Service Orders & Escrow Records
+    match /orders/{orderId} {
+      allow read: if isAdmin() || (
+        isSignedIn() && (resource.data.customerId == request.auth.uid || resource.data.artisanUserId == request.auth.uid)
+      );
+      allow create: if isSignedIn() && isValidId(orderId)
+        && isValidOrder(request.resource.data)
+        && request.resource.data.customerId == request.auth.uid
+        && request.resource.data.status == 'pending';
+      allow update: if isAdmin() || (
+        isSignedIn()
+        && (resource.data.customerId == request.auth.uid || resource.data.artisanUserId == request.auth.uid)
+        && isValidOrder(request.resource.data)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['escrowStatus', 'amount', 'platformFee'])
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Real-time Notifications
+    match /notifications/{notificationId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.recipientUserId == request.auth.uid);
+      allow create: if isAdmin();
+      allow update: if isAdmin() || (
+        isSignedIn()
+        && resource.data.recipientUserId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Admin & Analytics
     match /analytics/{analyticsId} {
-      allow read, write: if true;
+      allow read: if isAdmin();
+      allow write: if isAdmin();
     }
 
     match /admins/{adminId} {
-      allow read: if request.auth != null;
-      allow write: if false;
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /siteSettings/{settingId} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.brandNameBN is string
+        && request.resource.data.brandNameEN is string;
+      allow delete: if isAdmin();
     }
   }
 }

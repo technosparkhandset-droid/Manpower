@@ -9,9 +9,7 @@
         "email": { "type": "string" },
         "role": { "type": "string" },
         "isActive": { "type": "boolean" },
-        "createdAt": { "type": "string" },
-        "passwordHash": { "type": "string" },
-        "plainPassword": { "type": "string" }
+        "createdAt": { "type": "string" }
       },
       "required": ["id", "email", "role", "isActive", "createdAt"]
     },
@@ -47,7 +45,7 @@
     },
     "Job": {
       "title": "Job",
-      "description": "Available vacancy and contract requests posted by employers.",
+      "description": "Available vacancy and service requests posted by customers or guests.",
       "type": "object",
       "properties": {
         "id": { "type": "string" },
@@ -64,6 +62,92 @@
         "status": { "type": "string" }
       },
       "required": ["id", "userId", "title", "description", "category", "division", "district", "budget", "contactPhone"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Two-way real-time inbox thread between customer/guest and artisan.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "participantIds": { "type": "array" },
+        "artisanProfileId": { "type": "string" },
+        "artisanName": { "type": "string" },
+        "lastMessage": { "type": "string" },
+        "lastMessageAt": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "participantIds", "createdAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message within a conversation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "conversationId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderRole": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "conversationId", "senderId", "text", "createdAt"]
+    },
+    "ServiceOrder": {
+      "title": "ServiceOrder",
+      "description": "Online service booking, escrow payment record, and job progress tracker.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "artisanProfileId": { "type": "string" },
+        "artisanUserId": { "type": "string" },
+        "artisanName": { "type": "string" },
+        "serviceTitle": { "type": "string" },
+        "amount": { "type": "number" },
+        "paymentMethod": { "type": "string" },
+        "escrowStatus": { "type": "string" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "customerId", "artisanProfileId", "serviceTitle", "amount", "paymentMethod", "escrowStatus", "status", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app and push notification dispatch log.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "recipientUserId": { "type": "string" },
+        "type": { "type": "string" },
+        "titleBN": { "type": "string" },
+        "bodyBN": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "recipientUserId", "type", "titleBN", "createdAt"]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Dynamic website CMS content, visibility flags, featured artisan selections, and testimonials.",
+      "type": "object",
+      "properties": {
+        "brandNameBN": { "type": "string" },
+        "brandNameEN": { "type": "string" },
+        "platformBadgeBN": { "type": "string" },
+        "platformBadgeEN": { "type": "string" },
+        "heroTitleBN": { "type": "string" },
+        "heroTitleEN": { "type": "string" },
+        "missionTitleBN": { "type": "string" },
+        "missionTitleEN": { "type": "string" },
+        "featuredProfileSlugs": { "type": "array" },
+        "showCardPricing": { "type": "boolean" },
+        "showProfilePricing": { "type": "boolean" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["brandNameBN", "brandNameEN", "updatedAt"]
     }
   },
   "firestore": {
@@ -73,11 +157,31 @@
     },
     "profiles/{profileId}": {
       "schema": "Profile",
-      "description": "Bilingual specialist and workers/employers directory listings"
+      "description": "Bilingual specialist and artisans/employers directory listings"
     },
     "jobs/{jobId}": {
       "schema": "Job",
       "description": "Active job board listing entities"
+    },
+    "conversations/{conversationId}": {
+      "schema": "Conversation",
+      "description": "Two-way real-time chat conversations"
+    },
+    "conversations/{conversationId}/messages/{messageId}": {
+      "schema": "ChatMessage",
+      "description": "Chat messages subcollection"
+    },
+    "orders/{orderId}": {
+      "schema": "ServiceOrder",
+      "description": "Online service bookings and escrow status records"
+    },
+    "notifications/{notificationId}": {
+      "schema": "Notification",
+      "description": "Real-time notifications"
+    },
+    "siteSettings/{settingId}": {
+      "schema": "SiteSettings",
+      "description": "Dynamic website CMS settings managed by admin"
     },
     "analytics/{analyticsId}": {
       "schema": "string",

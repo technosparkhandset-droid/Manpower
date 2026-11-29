@@ -1,118 +1,133 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
-import { 
-  Building, 
-  User, 
-  Phone, 
-  Mail, 
-  Lock, 
-  MapPin, 
-  Briefcase, 
-  FileText, 
-  Loader2, 
-  AlertCircle, 
+import {
+  Building,
+  User,
+  Phone,
+  Mail,
+  Lock,
+  MapPin,
+  Briefcase,
+  Loader2,
+  AlertCircle,
   CheckCircle,
-  HelpCircle,
   ArrowLeft,
-  ChevronRight,
   ShieldCheck,
   Smartphone,
-  Info
+  Info,
+  Users,
+  Handshake,
 } from 'lucide-react';
+import { BANGLADESH_LOCATIONS, DIVISIONS_LIST } from '../data/bangladeshData';
+import { useSiteSettings } from '../context/SiteSettingsContext';
+import { groupCategories } from '../data/categoryCatalog';
+import { fallbackWorkerPhoto } from '../utils/imageCompress';
 
 const MerchantJoin: React.FC = () => {
-  const { t, isBN } = useLanguage();
+  const { isBN } = useLanguage();
+  const { settings } = useSiteSettings();
   const navigate = useNavigate();
 
-  // Form Field States
+  const groupedCats = groupCategories(settings.dynamicCategories);
+
+  const [activeMode, setActiveMode] = useState<'merchant' | 'b2b'>('merchant');
+
+  // Merchant Registration States
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [businessCategory, setBusinessCategory] = useState('tailoring');
+  const [businessCategory, setBusinessCategory] = useState('hardware_service_center');
   const [experienceYears, setExperienceYears] = useState('3');
-  const [fullAddress, setFullAddress] = useState('মধ্যবাজার, কর্মকার রোড, ভেড়ামারা, কুষ্টিয়া');
-  const [serviceArea, setServiceArea] = useState('ভেড়ামারা ও কুষ্টিয়া সংলগ্ন এলাকা');
+  const [division, setDivision] = useState('Khulna');
+  const [district, setDistrict] = useState('Kushtia');
+  const [fullAddress, setFullAddress] = useState('মধ্যবাজার / কুষ্টিয়া সদর, কুষ্টিয়া');
+  const [serviceArea, setServiceArea] = useState('কুষ্টিয়া সদর, ভেড়ামারা ও সারাদেশ');
   const [bio, setBio] = useState('');
-
-  // Status and Validation States
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
 
-  // Default professional covers based on selected merchant category
+  // B2B Contracting (Bulk Manpower Supply) States
+  const [b2bCompany, setB2bCompany] = useState('');
+  const [b2bPerson, setB2bPerson] = useState('');
+  const [b2bPhone, setB2bPhone] = useState('');
+  const [b2bDistrict, setB2bDistrict] = useState('কুষ্টিয়া');
+  const [b2bCategory, setB2bCategory] = useState('mason');
+  const [b2bWorkerCount, setB2bWorkerCount] = useState('25');
+  const [b2bEngagement, setB2bEngagement] = useState<'bulk_manpower_supply' | 'commission_contracting' | 'merchant_partner'>('bulk_manpower_supply');
+  const [b2bDuration, setB2bDuration] = useState('৬ মাস / দীর্ঘমেয়াদী প্রকল্প');
+  const [b2bNotes, setB2bNotes] = useState('');
+  const [b2bLoading, setB2bLoading] = useState(false);
+  const [b2bError, setB2bError] = useState('');
+  const [b2bSuccess, setB2bSuccess] = useState('');
+
   const getCategoryDefaults = (cat: string) => {
     switch (cat) {
+      case 'contractor':
+        return {
+          photo: fallbackWorkerPhoto,
+          bio: 'আমাদের অধীনে দক্ষ রাজমিস্ত্রি, হেল্পার, ইলেকট্রিশিয়ান ও ওয়েল্ডার টিম রয়েছে। কমিশন ও চুক্তিভিত্তিক ঠিকাদারি ও বাল্ক কর্মী সরবরাহের জন্য যোগাযোগ করুন।',
+        };
+      case 'hardware_service_center':
+        return {
+          photo: fallbackWorkerPhoto,
+          bio: 'হার্ডওয়্যার, স্যানিটারি, ইলেকট্রিক্যাল মালামাল ও দক্ষ কর্মী সরবরাহকারী বিশ্বস্ত প্রতিষ্ঠান।',
+        };
       case 'tailoring':
         return {
-          photo: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?q=80&w=200&auto=format&fit=crop',
-          bio: 'আমরা সঠিক পরিমাপে এবং আকর্ষণীয় ডিজাইনে আধুনিক পোষাক তৈরি করি। উৎসব ও বিশেষ অনুষ্ঠানের অর্ডারের জন্য যোগাযোগ করুন।'
+          photo: fallbackWorkerPhoto,
+          bio: 'আমরা সঠিক পরিমাপে এবং আকর্ষণীয় ডিজাইনে আধুনিক পোশাক তৈরি করি। উৎসব ও বাল্ক অর্ডারের জন্য যোগাযোগ করুন।',
         };
       case 'cooking_catering':
         return {
-          photo: 'https://images.unsplash.com/photo-1555244162-803834f70033?q=80&w=200&auto=format&fit=crop',
-          bio: 'যেকোনো বিবাহ, আকীকা বা পারিবারিক উৎসবের জন্য মানসম্মত ও সুস্বাদু খাবার জোগান দিয়ে থাকি। আমাদের নিজস্ব রাঁধুনী টিম ও নিরাপদ সেবা রয়েছে।'
+          photo: fallbackWorkerPhoto,
+          bio: 'যেকোনো অনুষ্ঠান, বিবাহ বা কর্পোরেট ইভেন্টের জন্য মানসম্মত খাবার ও দক্ষ বাবুর্চি টিম সরবরাহ করি।',
         };
       case 'pharmacy_medicine':
         return {
-          photo: 'https://images.unsplash.com/photo-1586015555751-63bb77f4322a?q=80&w=200&auto=format&fit=crop',
-          bio: 'আমাদের কাস্টমারদের বিশ্বস্ততার সাথে জীবন রক্ষাকারী সব ধরণের ওষুধ ও স্বাস্থ্যসেবা পরামর্শ প্রদান করে থাকি।'
+          photo: fallbackWorkerPhoto,
+          bio: 'আমাদের কাস্টমারদের বিশ্বস্ততার সাথে জীবন রক্ষাকারী সব ধরণের ওষুধ ও স্বাস্থ্যসেবা প্রদান করে থাকি।',
         };
-      case 'civil_engineer':
+      case 'digital_service':
         return {
-          photo: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?q=80&w=200&auto=format&fit=crop',
-          bio: 'বাণিজ্যিক ও আবাসিক ভবন নির্মাণ ও ড্রয়িং ডিজাইন কাজের দক্ষ সাব-কন্ট্রাক্টর। সঠিক সময়ে নির্ভুল কাজের গ্যারান্টি।'
-        };
-      case 'electrician':
-        return {
-          photo: 'https://images.unsplash.com/photo-1621905252507-b354bc25edac?q=80&w=200&auto=format&fit=crop',
-          bio: 'হাউজ ওয়্যারিং, এসি ফিটিং, থ্রি-ফেজ ব্যালেন্সিং ও যেকোনো ইলেকট্রিক ত্রুটি মেরামতের দক্ষ টেকনিশিয়ান।'
-        };
-      case 'grocery_retail':
-        return {
-          photo: 'https://images.unsplash.com/photo-1542838132-92c53300491e?q=80&w=200&auto=format&fit=crop',
-          bio: 'পাইকারি ও খুচরা মূল্যের মুদি সামগ্রী ও হোম ডেলিভারি সুবিধা সংবলিত জেনারেল ডিপার্টমেন্টাল ষ্টোর।'
+          photo: fallbackWorkerPhoto,
+          bio: 'কম্পিউটার, নেটওয়ার্কিং, সিসিটিভি, ওয়েবসাইট ও ডিজিটাল সার্ভিস সেন্টার।',
         };
       default:
         return {
-          photo: 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?q=80&w=200&auto=format&fit=crop',
-          bio: 'আমরা আন্তরিকতা ও সর্বোচ্চ সততার সাথে কুষ্টিয়া এলাকায় আমাদের ব্যবসায়িক সেবা পরিচালনা করে আসছি।'
+          photo: fallbackWorkerPhoto,
+          bio: 'আমরা আন্তরিকতা ও সর্বোচ্চ সততার সাথে কুষ্টিয়া ও সারাদেশে আমাদের ব্যবসায়িক সেবা ও জনবল সাপ্লাই পরিচালনা করছি।',
         };
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleMerchantSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    
-    // Validations
     if (!fullName.trim() || !phone.trim() || !email.trim() || !password.trim()) {
-      setError(isBN ? 'অনুগ্রহ করে সব তারকা (*) চিহ্নিত তথ্যগুলো সঠিকভাবে পূরণ করুন।' : 'Please fill all required (*) fields correctly.');
+      setError(isBN ? 'অনুগ্রহ করে সব তারকা (*) চিহ্নিত তথ্য সঠিকভাবে পূরণ করুন।' : 'Please fill all required (*) fields.');
       return;
     }
-
     if (password.length < 4) {
       setError(isBN ? 'পাসওয়ার্ডটি ন্যূনতম ৪ অক্ষরের হতে হবে।' : 'Password must be at least 4 characters.');
       return;
     }
 
     setLoading(true);
-
     try {
-      // Step 1: User Registration
       const regRes = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: email.trim(),
-          password: password,
-          role: 'business', // Default Merchant role
+          password,
+          role: businessCategory === 'contractor' ? 'contractor' : 'business',
           fullName: fullName.trim(),
-          phone: phone.trim()
-        })
+          phone: phone.trim(),
+        }),
       });
-
       const regData = await regRes.json();
       if (!regData.success) {
         throw new Error(regData.message || 'নিবন্ধন প্রক্রিয়া ব্যর্থ হয়েছে।');
@@ -120,30 +135,28 @@ const MerchantJoin: React.FC = () => {
 
       const token = regData.token;
       localStorage.setItem('authToken', token);
+      window.dispatchEvent(new Event('auth-changed'));
 
-      // Step 2: Immediately Update Profile details
       const defaults = getCategoryDefaults(businessCategory);
-      const updateData = {
-        primaryCategory: businessCategory,
-        experienceYears: Number(experienceYears) || 3,
-        fullAddress: fullAddress.trim(),
-        serviceArea: serviceArea.trim(),
-        bio: bio.trim() || defaults.bio,
-        profilePhoto: defaults.photo,
-        locationIndex: 0,
-        division: 'Khulna',
-        district: 'Kushtia',
-        isPublic: true,
-        isActive: true
-      };
-
       const profileRes = await fetch('/api/profiles/me', {
         method: 'PUT',
-        headers: { 
+        headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
+          Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify(updateData)
+        body: JSON.stringify({
+          primaryCategory: businessCategory,
+          experienceYears: Number(experienceYears) || 3,
+          fullAddress: fullAddress.trim(),
+          serviceArea: serviceArea.trim(),
+          bio: bio.trim() || defaults.bio,
+          profilePhoto: defaults.photo,
+          locationIndex: 0,
+          division: division || 'Khulna',
+          district: district || 'Kushtia',
+          isPublic: true,
+          isActive: true,
+        }),
       });
 
       const profileData = await profileRes.json();
@@ -152,12 +165,7 @@ const MerchantJoin: React.FC = () => {
       }
 
       setSuccess(true);
-      
-      // Delay navigation to let merchant see completion state
-      setTimeout(() => {
-        navigate('/profile');
-      }, 2000);
-
+      setTimeout(() => navigate('/profile'), 1800);
     } catch (err: any) {
       setError(err.message || 'কানেকশন সমস্যা হয়েছে। পুনরায় চেষ্টা করুন।');
     } finally {
@@ -165,372 +173,600 @@ const MerchantJoin: React.FC = () => {
     }
   };
 
+  const handleB2bSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setB2bError('');
+    setB2bSuccess('');
+    if (!b2bCompany.trim() || !b2bPerson.trim() || !b2bPhone.trim() || !String(b2bWorkerCount).trim()) {
+      setB2bError(isBN ? 'প্রতিষ্ঠানের নাম, যোগাযোগকারীর নাম, মোবাইল ও কর্মী সংখ্যা দিন।' : 'Company, contact person, phone, and worker count are required.');
+      return;
+    }
+
+    const numericCount = Math.max(1, Number(String(b2bWorkerCount).replace(/[^\d]/g, '')) || 1);
+    const formattedWorkerCount = isBN ? `${numericCount} জন` : `${numericCount} Workers`;
+
+    setB2bLoading(true);
+    try {
+      const res = await fetch('/api/b2b-requests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          companyName: b2bCompany.trim(),
+          contactPerson: b2bPerson.trim(),
+          phone: b2bPhone.trim(),
+          district: b2bDistrict.trim(),
+          workerCategory: b2bCategory,
+          workerCount: formattedWorkerCount,
+          engagementType: b2bEngagement,
+          projectDuration: b2bDuration.trim(),
+          notes: b2bNotes.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.message || 'Failed');
+      setB2bSuccess(data.message);
+      setB2bCompany('');
+      setB2bPerson('');
+      setB2bPhone('');
+      setB2bNotes('');
+    } catch (err: any) {
+      setB2bError(err.message || (isBN ? 'অনুরোধ জমা দিতে ব্যর্থ।' : 'Failed to submit request.'));
+    } finally {
+      setB2bLoading(false);
+    }
+  };
+
+  const districtsForSelectedDiv =
+    BANGLADESH_LOCATIONS[division.toLowerCase()]?.districts || [];
+
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-gray-900 transition-colors duration-300 py-12 px-4 sm:px-6 lg:px-8 font-sans" id="merchant-join-view">
-      <div className="max-w-4xl mx-auto">
-        
-        {/* Route Back and Title Section */}
-        <div className="flex items-center gap-3 mb-8">
-          <button
-            onClick={() => navigate('/')}
-            className="p-2.5 bg-white dark:bg-gray-850 border border-gray-150 dark:border-gray-800 rounded-xl text-slate-600 dark:text-gray-300 hover:text-indigo-600 transition-all cursor-pointer shadow-xs active:scale-95"
-            title="Back to Home"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          <div>
-            <span className="text-[10px] bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 font-black tracking-widest uppercase px-2.5 py-1 rounded-md mb-1 inline-block">
-              💼 Merchant Registration Program
-            </span>
-            <h1 className="text-xl sm:text-2xl font-black text-slate-905 dark:text-white font-bangla tracking-tight">
-              {isBN ? 'মার্চেন্ট বা ব্যবসায়ী হিশেবে যুক্ত হোন' : 'Join as an Ultimate Merchant Partner'}
-            </h1>
+    <div className="min-h-screen bg-slate-50 dark:bg-gray-900 transition-colors duration-300 py-10 px-4 sm:px-6 lg:px-8" id="merchant-join-view">
+      <div className="max-w-5xl mx-auto">
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              className="p-2.5 bg-white dark:bg-gray-850 border border-slate-200 dark:border-gray-800 rounded-xl text-slate-600 dark:text-gray-300 hover:text-teal-700 transition-all cursor-pointer shadow-xs"
+              title="Back to Home"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+            <div>
+              <span className="text-[10px] bg-teal-500/10 text-teal-700 dark:text-teal-400 font-black tracking-widest uppercase px-2.5 py-1 rounded-md mb-1 inline-block font-bangla">
+                {isBN ? 'মার্চেন্ট হাব ও ঠিকাদারি (B2B) প্রোগ্রাম' : 'Merchant & B2B Contracting Hub'}
+              </span>
+              <h1 className="text-xl sm:text-2xl font-black text-slate-950 dark:text-white font-bangla tracking-tight">
+                {isBN
+                  ? 'ব্যবসায়িক পার্টনারশিপ / মার্চেন্ট ও ঠিকাদার হিসেবে যুক্ত হোন'
+                  : 'Merchant Partner & Bulk Contracting Registration'}
+              </h1>
+            </div>
+          </div>
+
+          <div className="flex p-1 rounded-xl bg-white dark:bg-gray-850 border border-slate-200 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setActiveMode('merchant')}
+              className={`px-4 py-2 rounded-lg text-xs font-bold font-bangla cursor-pointer transition-colors ${
+                activeMode === 'merchant'
+                  ? 'bg-teal-700 text-white'
+                  : 'text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              {isBN ? 'মার্চেন্ট অ্যাকাউন্ট খুলুন' : 'Merchant Sign Up'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveMode('b2b')}
+              className={`px-4 py-2 rounded-lg text-xs font-bold font-bangla cursor-pointer transition-colors ${
+                activeMode === 'b2b'
+                  ? 'bg-teal-700 text-white'
+                  : 'text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              {isBN ? 'বাল্ক কর্মী অর্ডার' : 'B2B Bulk Manpower'}
+            </button>
           </div>
         </div>
 
-        {/* Master Box Layout */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          
-          {/* Left Column: Form Details (7 cols) */}
+          {/* Left Column */}
           <div className="lg:col-span-7 space-y-6">
-            
-            {success ? (
-              <div className="p-8 text-center bg-white dark:bg-gray-850 rounded-3xl border border-emerald-500/20 shadow-xl space-y-4 animate-fade-in">
+            {activeMode === 'b2b' ? (
+              <form
+                onSubmit={handleB2bSubmit}
+                className="bg-white dark:bg-gray-850 border border-slate-200 dark:border-gray-800 shadow-xl rounded-3xl p-6 sm:p-8 space-y-5"
+              >
+                <div className="border-b border-slate-100 dark:border-gray-800 pb-4">
+                  <h2 className="text-base font-black text-slate-900 dark:text-white font-bangla flex items-center gap-2">
+                    <Users className="w-5 h-5 text-teal-600" />
+                    <span>
+                      {isBN
+                        ? 'ঠিকাদারি ও বাল্ক কর্মী সরবরাহের আবেদন'
+                        : 'Contractor & Bulk Manpower Supply Request'}
+                    </span>
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 font-bangla mt-1">
+                    {isBN
+                      ? 'ছোট-বড় ঠিকাদারি প্রতিষ্ঠান, ফ্যাক্টরি বা নির্মাণ কোম্পানিগুলোর জন্য নির্দিষ্ট দক্ষতার চাহিদামতো যাচাইকৃত বাল্ক কর্মী কমিশনভিত্তিক চুক্তিতে সরবরাহ করা হয়।'
+                      : 'Request custom-sized teams of verified skilled workers for construction companies, factories, or commission-based contracting projects.'}
+                  </p>
+                </div>
+
+                {b2bError && (
+                  <div className="p-3 bg-red-50 dark:bg-red-950/20 border border-red-200 rounded-xl flex items-start gap-2 text-xs text-red-700 font-bangla">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{b2bError}</span>
+                  </div>
+                )}
+
+                {b2bSuccess && (
+                  <div className="p-4 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 rounded-xl flex items-start gap-2 text-xs font-bold text-emerald-700 dark:text-emerald-300 font-bangla">
+                    <CheckCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{b2bSuccess}</span>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 font-bangla">
+                      {isBN ? 'প্রতিষ্ঠান / ঠিকাদারি কোম্পানির নাম *' : 'Company / Contractor Name *'}
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={b2bCompany}
+                      onChange={(e) => setB2bCompany(e.target.value)}
+                      placeholder={isBN ? 'যেমন: পদ্মা কনস্ট্রাকশন লিমিটেড' : 'e.g. Padma Builders Ltd.'}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white font-bangla"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 font-bangla">
+                      {isBN ? 'যোগাযোগকারীর নাম *' : 'Contact Person *'}
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={b2bPerson}
+                      onChange={(e) => setB2bPerson(e.target.value)}
+                      placeholder={isBN ? 'প্রকল্প পরিচালক / ম্যানেজার' : 'Project Manager'}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white font-bangla"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 font-bangla">
+                      {isBN ? 'মোবাইল নম্বর *' : 'Mobile Number *'}
+                    </label>
+                    <input
+                      type="tel"
+                      required
+                      value={b2bPhone}
+                      onChange={(e) => setB2bPhone(e.target.value)}
+                      placeholder="017XXXXXXXX"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 font-bangla">
+                      {isBN ? 'চুক্তির ধরন' : 'Engagement Type'}
+                    </label>
+                    <select
+                      value={b2bEngagement}
+                      onChange={(e) => setB2bEngagement(e.target.value as any)}
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white font-bangla"
+                    >
+                      <option value="bulk_manpower_supply">{isBN ? 'বাল্ক ম্যানপাওয়ার সাপ্লাই' : 'Bulk Manpower Supply'}</option>
+                      <option value="commission_contracting">{isBN ? 'কমিশন ভিত্তিক ঠিকাদারি চুক্তি' : 'Commission-Based Contracting'}</option>
+                      <option value="merchant_partner">{isBN ? 'মার্চেন্ট / সার্ভিস সেন্টার পার্টনার' : 'Merchant / Service Center Partner'}</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 font-bangla">
+                      {isBN ? 'প্রয়োজনীয় কর্মী সংখ্যা (নিজে লিখুন) *' : 'Worker Count Needed *'}
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={b2bWorkerCount}
+                      onChange={(e) => setB2bWorkerCount(e.target.value)}
+                      placeholder={isBN ? 'যেমন: ২৫ বা ১৫০' : 'e.g. 25 or 150'}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white font-bangla tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 font-bangla">
+                      {isBN ? 'দক্ষতার ধরন (ট্রেড)' : 'Worker Trade Category'}
+                    </label>
+                    <select
+                      value={b2bCategory}
+                      onChange={(e) => setB2bCategory(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white font-bangla"
+                    >
+                      {groupedCats.map(({ group, items }) => (
+                        <optgroup key={group.key} label={isBN ? group.titleBN : group.titleEN}>
+                          {items.map((cat) => (
+                            <option key={cat.key} value={cat.key}>
+                              {isBN ? cat.labelBN : cat.labelEN}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 font-bangla">
+                      {isBN ? 'প্রকল্পের জেলা / এলাকা' : 'Project District / Area'}
+                    </label>
+                    <input
+                      type="text"
+                      value={b2bDistrict}
+                      onChange={(e) => setB2bDistrict(e.target.value)}
+                      placeholder="কুষ্টিয়া / ঢাকা / খুলনা"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white font-bangla"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 font-bangla">
+                      {isBN ? 'প্রকল্পের সময়কাল ও বিস্তারিত চাহিদা' : 'Duration & Requirements'}
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={b2bNotes}
+                      onChange={(e) => setB2bNotes(e.target.value)}
+                      placeholder={isBN ? 'প্রকল্পের সময়কাল, কাজের স্থান ও দৈনিক/মাসিক মজুরি বা কমিশন প্রস্তাব লিখুন...' : 'Describe project timeline and staffing requirements...'}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white font-bangla resize-none"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={b2bLoading}
+                  className="w-full py-3.5 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white text-xs sm:text-sm font-black flex items-center justify-center gap-2 cursor-pointer font-bangla disabled:opacity-50"
+                >
+                  {b2bLoading && <Loader2 className="w-4 h-4 animate-spin" />}
+                  <span>{isBN ? 'ঠিকাদারি / বাল্ক কর্মী অনুরোধ পাঠান' : 'Submit Bulk Manpower Request'}</span>
+                </button>
+              </form>
+            ) : success ? (
+              <div className="p-8 text-center bg-white dark:bg-gray-850 rounded-3xl border border-emerald-500/20 shadow-xl space-y-4">
                 <div className="inline-flex items-center justify-center w-16 h-16 bg-emerald-500/10 text-emerald-500 rounded-full mb-2">
                   <CheckCircle className="w-8 h-8 animate-bounce" />
                 </div>
                 <h3 className="text-xl font-black text-emerald-700 dark:text-emerald-400 font-bangla">
                   {isBN ? 'অভিনন্দন! আপনার মার্চেন্ট নিবন্ধন সফল হয়েছে' : 'Merchant Registration Successful!'}
                 </h3>
-                <p className="text-xs text-gray-500 dark:text-gray-400 leading-normal font-semibold">
-                  {isBN 
-                    ? 'আপনার ব্যবসায়ী অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে। আমরা আপনাকে কুষ্টিয়া ব্যবসায়ী ইন্টেলিজেন্স ড্যাশবোর্ডে নিয়ে যাচ্ছি...' 
-                    : 'Your business profile is created. We are redirecting you to your intelligent performance dashboard...'}
+                <p className="text-xs text-gray-500 dark:text-gray-400 leading-normal font-semibold font-bangla">
+                  {isBN
+                    ? 'আপনার ব্যবসায়ী / ঠিকাদার প্রোফাইল তৈরি হয়েছে। ড্যাশবোর্ডে নিয়ে যাওয়া হচ্ছে...'
+                    : 'Your partner profile is ready. Redirecting to dashboard...'}
                 </p>
-                <div className="flex justify-center pt-2">
-                  <Loader2 className="w-5 h-5 text-emerald-500 animate-spin" />
-                </div>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="bg-white dark:bg-gray-850 border border-gray-150/80 dark:border-gray-800 shadow-xl rounded-3xl p-6 sm:p-8 space-y-6">
-                
+              <form
+                onSubmit={handleMerchantSubmit}
+                className="bg-white dark:bg-gray-850 border border-slate-200 dark:border-gray-800 shadow-xl rounded-3xl p-6 sm:p-8 space-y-6"
+              >
                 <div className="border-b border-gray-100 dark:border-gray-800 pb-4">
-                  <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
-                    <Building className="w-4.5 h-4.5 text-indigo-500" />
-                    <span>{isBN ? 'ব্যবসা প্রোফাইল ও অ্যাকাউন্ট তথ্য' : 'Business Account Details'}</span>
-                  </h3>
-                  <p className="text-[11px] text-gray-500 dark:text-gray-400 font-medium leading-relaxed mt-1">
-                    {isBN 
-                      ? 'কুষ্টিয়া ও ভেড়ামারা বাজারে কাজের প্রস্তাব ও কাস্টমার রিভিউ পাওয়ার জন্য সঠিক তথ্য দিয়ে প্রোফাইল সম্পূর্ণ করুন।' 
-                      : 'Provide accurate information to build Trust Index, print verification cards, and gain priority local job contracts.'}
+                  <h2 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2 font-bangla">
+                    <Building className="w-4.5 h-4.5 text-teal-600" />
+                    <span>{isBN ? 'মার্চেন্ট / সার্ভিস সেন্টার / ঠিকাদার অ্যাকাউন্ট তথ্য' : 'Merchant & Contractor Details'}</span>
+                  </h2>
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400 font-medium leading-relaxed mt-1 font-bangla">
+                    {isBN
+                      ? 'কুষ্টিয়া ও সারাদেশের ৬৪ জেলায় গ্রাহকদের কাজের প্রস্তাব, ঠিকাদারি চুক্তি ও রিভিউ পেতে সঠিক তথ্য দিন।'
+                      : 'Register your shop, service center, or contracting business across Kushtia and 64 districts.'}
                   </p>
                 </div>
 
                 {error && (
-                  <div className="p-3 bg-red-50 dark:bg-red-950/20 border border-red-150 dark:border-red-900 rounded-xl flex items-start gap-2.5 animate-fade-in">
+                  <div className="p-3 bg-red-50 dark:bg-red-950/20 border border-red-200 rounded-xl flex items-start gap-2.5">
                     <AlertCircle className="w-4.5 h-4.5 text-red-500 shrink-0 mt-0.5" />
-                    <p className="text-xs font-bold text-red-700 dark:text-red-400 leading-snug">
-                      {error}
-                    </p>
+                    <p className="text-xs font-bold text-red-700 dark:text-red-400 font-bangla">{error}</p>
                   </div>
                 )}
 
-                {/* Form Inputs Grid */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  
-                  {/* Full Name */}
                   <div className="sm:col-span-2">
-                    <label className="block text-[10px] font-black uppercase text-gray-400 dark:text-gray-500 tracking-wider mb-1.5">
-                      {isBN ? 'আপনার সম্পূর্ণ নাম (Full Name) *' : 'Your Full Name *'}
+                    <label className="block text-[10px] font-black uppercase text-slate-800 dark:text-slate-200 tracking-wider mb-1.5 font-bangla">
+                      {isBN ? 'প্রতিষ্ঠান বা মার্চেন্টের নাম *' : 'Business / Partner Name *'}
                     </label>
                     <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                        <User className="w-4 h-4" />
-                      </div>
+                      <User className="w-4 h-4 text-slate-600 dark:text-slate-300 absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
                         type="text"
                         required
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
-                        placeholder="যেমন: মোঃ মনিরুজ্জামান (মনু)"
-                        className="w-full pl-9 pr-4 py-2.5 bg-gray-50 dark:bg-slate-900 border border-gray-150 dark:border-gray-750 text-xs text-slate-900 dark:text-gray-50 font-bold rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        placeholder={isBN ? 'যেমন: কুষ্টিয়া ইলেকট্রিক অ্যান্ড সার্ভিস সেন্টার' : 'e.g. Kushtia Hardware & Engineering'}
+                        className="w-full pl-9 pr-4 py-2.5 bg-gray-50 dark:bg-slate-900 border border-slate-200 dark:border-gray-700 text-xs text-slate-900 dark:text-gray-50 font-bold rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600 font-bangla"
                       />
                     </div>
                   </div>
 
-                  {/* Phone Number */}
                   <div>
-                    <label className="block text-[10px] font-black uppercase text-gray-400 dark:text-gray-500 tracking-wider mb-1.5">
-                      {isBN ? 'মোবাইল নম্বর (Phone Number) *' : 'Contact Phone *'}
+                    <label className="block text-[10px] font-black uppercase text-slate-800 dark:text-slate-200 tracking-wider mb-1.5 font-bangla">
+                      {isBN ? 'মোবাইল নম্বর *' : 'Contact Phone *'}
                     </label>
                     <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                        <Phone className="w-4 h-4" />
-                      </div>
+                      <Phone className="w-4 h-4 text-slate-600 dark:text-slate-300 absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
                         type="tel"
                         required
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
-                        placeholder="যেমন: ০১৭১৭৯৬৮০৯৮"
-                        className="w-full pl-9 pr-4 py-2.5 bg-gray-50 dark:bg-slate-900 border border-gray-150 dark:border-gray-750 text-xs text-slate-900 dark:text-gray-50 font-bold rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        placeholder="017XXXXXXXX"
+                        className="w-full pl-9 pr-4 py-2.5 bg-gray-50 dark:bg-slate-900 border border-slate-200 dark:border-gray-700 text-xs text-slate-900 dark:text-gray-50 font-bold rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"
                       />
                     </div>
                   </div>
 
-                  {/* Email */}
                   <div>
-                    <label className="block text-[10px] font-black uppercase text-gray-400 dark:text-gray-500 tracking-wider mb-1.5">
-                      {isBN ? 'ইমেইল বা জিমেইল ঠিকানা *' : 'Gmail/Email Address *'}
+                    <label className="block text-[10px] font-black uppercase text-slate-800 dark:text-slate-200 tracking-wider mb-1.5 font-bangla">
+                      {isBN ? 'ইমেইল ঠিকানা *' : 'Email Address *'}
                     </label>
                     <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                        <Mail className="w-4 h-4" />
-                      </div>
+                      <Mail className="w-4 h-4 text-slate-600 dark:text-slate-300 absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
                         type="email"
                         required
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="example@gmail.com"
-                        className="w-full pl-9 pr-4 py-2.5 bg-gray-50 dark:bg-slate-900 border border-gray-150 dark:border-gray-750 text-xs text-slate-900 dark:text-gray-50 font-bold rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="w-full pl-9 pr-4 py-2.5 bg-gray-50 dark:bg-slate-900 border border-slate-200 dark:border-gray-700 text-xs text-slate-900 dark:text-gray-50 font-bold rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"
                       />
                     </div>
                   </div>
 
-                  {/* Password */}
                   <div className="sm:col-span-2">
-                    <label className="block text-[10px] font-black uppercase text-gray-400 dark:text-gray-500 tracking-wider mb-1.5">
-                      {isBN ? 'নিরাপত্তা পাসওয়ার্ড / পিন (পিন বা পাসওয়ার্ড দিন) *' : 'Access Password/PIN *'}
+                    <label className="block text-[10px] font-black uppercase text-slate-800 dark:text-slate-200 tracking-wider mb-1.5 font-bangla">
+                      {isBN ? 'পাসওয়ার্ড / পিন *' : 'Password *'}
                     </label>
                     <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                        <Lock className="w-4 h-4" />
-                      </div>
+                      <Lock className="w-4 h-4 text-slate-600 dark:text-slate-300 absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
                         type="password"
                         required
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        placeholder="যেমন: password123 (ন্যূনতম ৪ অক্ষর)"
-                        className="w-full pl-9 pr-4 py-2.5 bg-gray-50 dark:bg-slate-900 border border-gray-150 dark:border-gray-750 text-xs text-slate-900 dark:text-gray-50 font-bold rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        placeholder="ন্যূনতম ৪ অক্ষর"
+                        className="w-full pl-9 pr-4 py-2.5 bg-gray-50 dark:bg-slate-900 border border-slate-200 dark:border-gray-700 text-xs text-slate-900 dark:text-gray-50 font-bold rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600"
                       />
                     </div>
                   </div>
 
-                  {/* Base Category Select */}
                   <div>
-                    <label className="block text-[10px] font-black uppercase text-gray-400 dark:text-gray-500 tracking-wider mb-1.5">
-                      {isBN ? 'ব্যবসার মূল ক্যাটাগরি (Business Type) *' : 'Business Category *'}
+                    <label className="block text-[10px] font-black uppercase text-slate-800 dark:text-slate-200 tracking-wider mb-1.5 font-bangla">
+                      {isBN ? 'ব্যবসা / ঠিকাদারি ক্যাটাগরি *' : 'Business Type *'}
                     </label>
                     <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                        <Briefcase className="w-4 h-4" />
-                      </div>
+                      <Briefcase className="w-4 h-4 text-slate-600 dark:text-slate-300 absolute left-3 top-1/2 -translate-y-1/2" />
                       <select
                         value={businessCategory}
                         onChange={(e) => setBusinessCategory(e.target.value)}
-                        className="w-full pl-9 pr-4 py-2.5 bg-gray-50 dark:bg-slate-900 border border-gray-150 dark:border-gray-750 text-xs text-slate-900 dark:text-gray-50 font-bold rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 appearance-none"
+                        className="w-full pl-9 pr-4 py-2.5 bg-gray-50 dark:bg-slate-900 border border-slate-200 dark:border-gray-700 text-xs text-slate-900 dark:text-gray-50 font-bold rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600 font-bangla"
                       >
-                        <option value="tailoring">{isBN ? 'দর্জি ও আলিশান পোষাক নির্মাতা' : 'Tailoring & Dressmaker'}</option>
-                        <option value="cooking_catering">{isBN ? 'রান্না ও ক্যাটারিং পরিবেশক' : 'Cooking & Catering'}</option>
-                        <option value="pharmacy_medicine">{isBN ? 'ওষুধ, মেডিকেল ও ফার্মেসী' : 'Pharmacy & Medical'}</option>
-                        <option value="civil_engineer">{isBN ? 'নির্মাণ ও প্রকৌশল কন্ট্রাক্টর' : 'Civil Contractor & Engineering'}</option>
-                        <option value="electrician">{isBN ? 'ইলেকট্রিক্যাল ও অন-কল সার্ভিস' : 'Electrical & Air Conditioning'}</option>
-                        <option value="grocery_retail">{isBN ? 'মুদি ও ডিপার্টমেন্টাল ষ্টোর' : 'Grocery Retail & Store'}</option>
+                        {groupedCats.map(({ group, items }) => (
+                          <optgroup key={group.key} label={isBN ? group.titleBN : group.titleEN}>
+                            {items.map((cat) => (
+                              <option key={cat.key} value={cat.key}>
+                                {isBN ? cat.labelBN : cat.labelEN}
+                              </option>
+                            ))}
+                          </optgroup>
+                        ))}
                       </select>
                     </div>
                   </div>
 
-                  {/* Experience Years */}
                   <div>
-                    <label className="block text-[10px] font-black uppercase text-gray-400 dark:text-gray-500 tracking-wider mb-1.5">
-                      {isBN ? 'কাজের অভিজ্ঞতা (অভিজ্ঞতার বছর) *' : 'Experience Years *'}
+                    <label className="block text-[10px] font-black uppercase text-slate-800 dark:text-slate-200 tracking-wider mb-1.5 font-bangla">
+                      {isBN ? 'অভিজ্ঞতা (বছর)' : 'Experience'}
                     </label>
                     <select
                       value={experienceYears}
                       onChange={(e) => setExperienceYears(e.target.value)}
-                      className="w-full px-4 py-2.5 bg-gray-50 dark:bg-slate-900 border border-gray-150 dark:border-gray-750 text-xs text-slate-900 dark:text-gray-50 font-bold rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full px-4 py-2.5 bg-gray-50 dark:bg-slate-900 border border-slate-200 dark:border-gray-700 text-xs text-slate-900 dark:text-gray-50 font-bold rounded-xl"
                     >
                       <option value="1">{isBN ? '১ বছর' : '1 Year'}</option>
-                      <option value="2">{isBN ? '২ বছর' : '2 Years'}</option>
                       <option value="3">{isBN ? '৩ বছর' : '3 Years'}</option>
                       <option value="5">{isBN ? '৫ বছর' : '5 Years'}</option>
-                      <option value="7">{isBN ? '৭ বছর' : '7 Years'}</option>
                       <option value="10">{isBN ? '১০+ বছর' : '10+ Years'}</option>
                     </select>
                   </div>
 
-                  {/* Service Area */}
+                  <div>
+                    <label className="block text-[10px] font-black uppercase text-slate-800 dark:text-slate-200 tracking-wider mb-1.5 font-bangla">
+                      {isBN ? 'বিভাগ' : 'Division'}
+                    </label>
+                    <select
+                      value={division}
+                      onChange={(e) => {
+                        setDivision(e.target.value);
+                        setDistrict('');
+                      }}
+                      className="w-full px-3 py-2.5 bg-gray-50 dark:bg-slate-900 border border-slate-200 dark:border-gray-700 text-xs text-slate-900 dark:text-gray-50 font-bold rounded-xl"
+                    >
+                      {DIVISIONS_LIST.map((d) => (
+                        <option key={d.key} value={d.en}>
+                          {d.bn} / {d.en}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-black uppercase text-slate-800 dark:text-slate-200 tracking-wider mb-1.5 font-bangla">
+                      {isBN ? 'জেলা' : 'District'}
+                    </label>
+                    <select
+                      value={district}
+                      onChange={(e) => setDistrict(e.target.value)}
+                      className="w-full px-3 py-2.5 bg-gray-50 dark:bg-slate-900 border border-slate-200 dark:border-gray-700 text-xs text-slate-900 dark:text-gray-50 font-bold rounded-xl"
+                    >
+                      <option value="">{isBN ? 'জেলা বেছে নিন' : 'Select District'}</option>
+                      {districtsForSelectedDiv.map((dist: any) => (
+                        <option key={dist.en} value={dist.en}>
+                          {dist.bn} / {dist.en}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
                   <div className="sm:col-span-2">
-                    <label className="block text-[10px] font-black uppercase text-gray-400 dark:text-gray-500 tracking-wider mb-1.5">
-                      {isBN ? 'সেবা দানের প্রধান এলাকা (Service Area) *' : 'Service Deliver Areas *'}
+                    <label className="block text-[10px] font-black uppercase text-slate-800 dark:text-slate-200 tracking-wider mb-1.5 font-bangla">
+                      {isBN ? 'সেবা দানের এলাকা (নিজে লিখুন) *' : 'Service Delivery Area *'}
                     </label>
                     <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                        <MapPin className="w-4 h-4" />
-                      </div>
+                      <MapPin className="w-4 h-4 text-slate-600 dark:text-slate-300 absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
                         type="text"
                         required
                         value={serviceArea}
                         onChange={(e) => setServiceArea(e.target.value)}
-                        placeholder="যেমন: ভেড়ামারা সকল এরিয়া ও কুষ্টিয়া সদর"
-                        className="w-full pl-9 pr-4 py-2.5 bg-gray-50 dark:bg-slate-900 border border-gray-150 dark:border-gray-750 text-xs text-slate-900 dark:text-gray-50 font-bold rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        placeholder="যেমন: কুষ্টিয়া সদর, ভেড়ামারা, কুমারখালী বা ঢাকা"
+                        className="w-full pl-9 pr-4 py-2.5 bg-gray-50 dark:bg-slate-900 border border-slate-200 dark:border-gray-700 text-xs text-slate-900 dark:text-gray-50 font-bold rounded-xl font-bangla"
                       />
                     </div>
                   </div>
 
-                  {/* Business Address */}
                   <div className="sm:col-span-2">
-                    <label className="block text-[10px] font-black uppercase text-gray-400 dark:text-gray-500 tracking-wider mb-1.5">
-                      {isBN ? 'ব্যবসার পূর্ণাঙ্গ বিশদ ঠিকানা (Office Address)' : 'Shop/Office Address'}
+                    <label className="block text-[10px] font-black uppercase text-slate-800 dark:text-slate-200 tracking-wider mb-1.5 font-bangla">
+                      {isBN ? 'দোকান / অফিসের পূর্ণাঙ্গ ঠিকানা' : 'Shop/Office Address'}
                     </label>
                     <input
                       type="text"
                       value={fullAddress}
                       onChange={(e) => setFullAddress(e.target.value)}
-                      placeholder="যেমন: মধ্যবাজার, কর্মকার রোড, ভেড়ামারা, কুষ্টিয়া"
-                      className="w-full px-4 py-2.5 bg-gray-50 dark:bg-slate-900 border border-gray-150 dark:border-gray-750 text-xs text-slate-900 dark:text-gray-50 font-bold rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full px-4 py-2.5 bg-gray-50 dark:bg-slate-900 border border-slate-200 dark:border-gray-700 text-xs text-slate-900 dark:text-gray-50 font-bold rounded-xl font-bangla"
                     />
                   </div>
 
-                  {/* Bio */}
                   <div className="sm:col-span-2">
-                    <label className="block text-[10px] font-black uppercase text-gray-400 dark:text-gray-500 tracking-wider mb-1.5">
-                      {isBN ? 'আপনার ব্যবসা বা সেবার সংক্ষিপ্ত বর্ণনা (Short Bio)' : 'Short Business Description'}
+                    <label className="block text-[10px] font-black uppercase text-slate-800 dark:text-slate-200 tracking-wider mb-1.5 font-bangla">
+                      {isBN ? 'ব্যবসা ও সেবার সংক্ষিপ্ত বিবরণ' : 'Business Description'}
                     </label>
                     <textarea
                       value={bio}
                       onChange={(e) => setBio(e.target.value)}
                       rows={3}
                       placeholder={
-                        isBN 
-                          ? "আপনার বিশেষ দক্ষতা, ছাড় ও কাজের বিবরণীর মাধ্যমে কাস্টমারদের আকর্ষণ করুন (যেমন: আমরা সুনিপুণ ডিজাইনে ট্র্যাডিশনাল এবং ওয়েস্টার্ন লেডিস পোষাক ডেলিভারি দিই...)"
-                          : "Briefly describe your services, specialized traits, warranties, and special discount highlights..."
+                        isBN
+                          ? 'আপনার সার্ভিস সেন্টার, যন্ত্রাংশ, বা ঠিকাদারি টিম সম্পর্কে সংক্ষেপে লিখুন...'
+                          : 'Briefly describe your services and capabilities...'
                       }
-                      className="w-full px-4 py-2.5 bg-gray-50 dark:bg-slate-900 border border-gray-150 dark:border-gray-750 text-xs text-slate-900 dark:text-gray-50 font-bold rounded-2xl focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+                      className="w-full px-4 py-2.5 bg-gray-50 dark:bg-slate-900 border border-slate-200 dark:border-gray-700 text-xs text-slate-900 dark:text-gray-50 font-bold rounded-2xl resize-none font-bangla"
                     />
                   </div>
-
                 </div>
 
-                {/* Submit button */}
                 <div className="pt-4 border-t border-gray-100 dark:border-gray-800">
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full py-4 bg-gradient-to-r from-indigo-600 via-blue-600 to-indigo-700 text-white rounded-2xl text-[11px] sm:text-xs font-black uppercase tracking-widest cursor-pointer transition-all hover:opacity-95 hover:scale-[1.01] active:scale-[0.98] flex items-center justify-center gap-2 disabled:opacity-50 shadow-lg shadow-indigo-600/10"
+                    className="w-full py-4 bg-teal-700 hover:bg-teal-800 text-white rounded-2xl text-xs font-black uppercase tracking-widest cursor-pointer transition-all flex items-center justify-center gap-2 disabled:opacity-50 font-bangla"
                   >
                     {loading ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>{isBN ? 'নিবন্ধন সফল করা হচ্ছে...' : 'Executing Registration...'}</span>
+                        <span>{isBN ? 'নিবন্ধন সম্পন্ন হচ্ছে...' : 'Processing...'}</span>
                       </>
                     ) : (
                       <>
-                        <ShieldCheck className="w-4 h-4 animate-pulse text-indigo-200" />
+                        <ShieldCheck className="w-4 h-4" />
                         <span>{isBN ? 'নিবন্ধন সম্পূর্ণ করুন ও ড্যাশবোর্ডে যান' : 'Complete Merchant Registration'}</span>
                       </>
                     )}
                   </button>
                 </div>
-
               </form>
             )}
-
           </div>
 
-          {/* Right Column: Exclusive Merchant Intelligence Panel (5 cols) */}
+          {/* Right Column: Clear Explanation of Business Partnership & Contracting */}
           <div className="lg:col-span-5 space-y-6">
-            
-            {/* Box 1: Why join as a merchant */}
-            <div className="bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-950 text-white border-2 border-amber-500/30 p-6 rounded-3xl shadow-xl space-y-5 relative overflow-hidden">
-              <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/5 to-white/10 pointer-events-none" />
-              
+            <div className="bg-slate-900 text-white border border-slate-800 p-6 rounded-3xl shadow-xl space-y-5">
               <div>
-                <span className="px-2.5 py-1 bg-amber-500/15 text-amber-500 border border-amber-500/20 text-[9px] font-black uppercase tracking-widest rounded-lg inline-block">
-                  ⭐ VIP Merchant Privileges
+                <span className="px-2.5 py-1 bg-amber-500/15 text-amber-400 border border-amber-500/20 text-[9px] font-black uppercase tracking-widest rounded-lg inline-block font-bangla">
+                  {isBN ? 'ব্যবসায়িক পার্টনারশিপ ও ভবিষ্যৎ পরিকল্পনা' : 'Partnership & Contracting Model'}
                 </span>
-                <h3 className="text-lg font-black font-bangla text-white leading-tight mt-2.5 select-none">
-                  {isBN ? 'মার্চেন্ট পার্টনার হিশেবে কী কী সুবিধা পাবেন?' : 'Exclusive VIP Merchant Benefits'}
+                <h3 className="text-lg font-black font-bangla text-white leading-tight mt-2.5">
+                  {isBN
+                    ? 'মার্চেন্ট ও ঠিকাদারি পার্টনার হিসেবে যুক্ত হলে কী কী সুবিধা পাবেন?'
+                    : 'Benefits for Merchants & B2B Contractors'}
                 </h3>
               </div>
 
               <div className="space-y-4 text-xs">
-                
-                {/* Point 1 */}
                 <div className="flex gap-3">
-                  <div className="p-2 bg-indigo-500/20 text-indigo-400 rounded-xl shrink-0 h-9 w-9 flex items-center justify-center border border-indigo-500/25">
+                  <div className="p-2 bg-teal-500/20 text-teal-400 rounded-xl shrink-0 h-9 w-9 flex items-center justify-center">
+                    <Handshake className="w-4.5 h-4.5" />
+                  </div>
+                  <div>
+                    <h4 className="font-extrabold text-slate-100 font-bangla mb-0.5">
+                      {isBN ? 'কমিশন ভিত্তিক ঠিকাদারি ও বাল্ক অর্ডার' : 'Commission-Based B2B Contracts'}
+                    </h4>
+                    <p className="text-[11px] text-slate-200 leading-relaxed font-bangla">
+                      {isBN
+                        ? 'বর্তমানে এটি সাধারণ মানুষের জন্য সম্পূর্ণ ফ্রি অলাভজনক জনসেবা। ভবিষ্যতে বড় কোম্পানি ও ঠিকাদারদের চাহিদামতো বাল্ক কর্মী সরবরাহের মাধ্যমে কমিশনভিত্তিক প্রকল্প পরিচালিত হবে।'
+                        : 'Non-profit for everyday citizens today, scaling into commission-based B2B supply of custom-sized Bulk Manpower teams for contractors and companies.'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex gap-3">
+                  <div className="p-2 bg-teal-500/20 text-teal-400 rounded-xl shrink-0 h-9 w-9 flex items-center justify-center">
                     <Smartphone className="w-4.5 h-4.5" />
                   </div>
                   <div>
-                    <h4 className="font-extrabold text-slate-100 font-bangla mb-0.5">{isBN ? 'স্মার্ট লাইভ মার্চেন্ট আইডি কার্ড' : 'Smart Digital Professional ID'}</h4>
-                    <p className="text-[11px] text-slate-400 font-medium leading-relaxed font-bangla">
-                      {isBN 
-                        ? 'আপনার নাম সংবলিত কিউআর-কোড যুক্ত ডিজিটাল শপ আইডি কার্ড পাবেন, যা সরাসরি প্রিন্ট করে দোকানের দেওয়ালে টাঙ্গিয়ে দেওয়া যাবে।' 
-                        : 'Printable QR identification cards allowing off-grid local trade clients to scan and rate instantly.'}
+                    <h4 className="font-extrabold text-slate-100 font-bangla mb-0.5">
+                      {isBN ? 'ডিজিটাল মার্চেন্ট আইডি ও ভেরিফিকেশন' : 'Smart Merchant ID & Verification'}
+                    </h4>
+                    <p className="text-[11px] text-slate-200 leading-relaxed font-bangla">
+                      {isBN
+                        ? 'প্রতিটি দোকান, সার্ভিস সেন্টার ও ঠিকাদারি প্রতিষ্ঠান যাচাইকৃত ব্যাজ ও প্রিন্টেবল প্রোফাইল কার্ড পাবেন।'
+                        : 'Verified profiles with QR-ready digital identity and service catalog.'}
                     </p>
                   </div>
                 </div>
 
-                {/* Point 2 */}
                 <div className="flex gap-3">
-                  <div className="p-2 bg-indigo-500/20 text-indigo-400 rounded-xl shrink-0 h-9 w-9 flex items-center justify-center border border-indigo-500/25">
-                    <Briefcase className="w-4.5 h-4.5" />
+                  <div className="p-2 bg-teal-500/20 text-teal-400 rounded-xl shrink-0 h-9 w-9 flex items-center justify-center">
+                    <CheckCircle className="w-4.5 h-4.5 text-amber-400" />
                   </div>
                   <div>
-                    <h4 className="font-extrabold text-slate-100 font-bangla mb-0.5">{isBN ? 'ব্যবসায়িক ROI ও প্রফিট মার্জিন ক্যালকুলেটর' : 'Pricing & Costing Intelligence'}</h4>
-                    <p className="text-[11px] text-slate-400 font-medium leading-relaxed font-bangla">
-                      {isBN 
-                        ? 'আমাদের প্রফেশনাল ROI ক্যালকুলেটর এক্সেস পাবেন যার মাধ্যমে শ্রম ও পণ্যের কাঁচামাল অনুপাতে নিখুঁত সেলিং প্রাইস বের করা যাবে।' 
-                        : 'Access interactive costing modules aligned with Kushtia district material price indices.'}
+                    <h4 className="font-extrabold text-amber-400 font-bangla mb-0.5">
+                      {isBN ? 'নিরাপদ চ্যাট ও অ্যাডমিন তদারকি' : 'Admin-Supervised Safe Leads'}
+                    </h4>
+                    <p className="text-[11px] text-slate-200 leading-relaxed font-bangla">
+                      {isBN
+                        ? 'গ্রাহকরা সরাসরি ইন-অ্যাপ চ্যাটে কথা বলে এবং অ্যাডমিনের অনুমতিতে কল নম্বর পান — এতে ভুয়া কল ও প্রতারণা বন্ধ হয়।'
+                        : 'Two-way protected chat with admin-approved call requests reduces spam leads.'}
                     </p>
                   </div>
                 </div>
-
-                {/* Point 3 */}
-                <div className="flex gap-3">
-                  <div className="p-2 bg-indigo-500/20 text-indigo-400 rounded-xl shrink-0 h-9 w-9 flex items-center justify-center border border-indigo-500/25">
-                    <CheckCircle className="w-4.5 h-4.5 text-amber-500" />
-                  </div>
-                  <div>
-                    <h4 className="font-extrabold text-amber-500 font-bangla mb-0.5">{isBN ? 'ভেরিফাইড কাস্টমার রেটিং ও রিভিউজ' : 'Accelerated Trust Index'}</h4>
-                    <p className="text-[11px] text-slate-400 font-medium leading-relaxed font-bangla">
-                      {isBN 
-                        ? 'এনআইডি ও ফোন ভেরিফিকেশনের পর সরাসরি "VIP Verified" ব্যাজ পাবেন যা ভেড়ামারা বড় বাজারে সর্বাধিক কাজ পাইয়ে দেবে।' 
-                        : 'Gain NID Verified badge to boost credentials over regional directory search results.'}
-                    </p>
-                  </div>
-                </div>
-
               </div>
-
-              <div className="p-4 bg-white/5 rounded-2xl border border-white/5 text-[11px] italic text-slate-300">
-                ⭐ {isBN 
-                  ? 'ইতিমধ্যে ৩৬+ স্থানীয় ব্যবসা প্রতিষ্ঠান ও রাজমিস্ত্রী ঠিকাদার আমাদের সিস্টেমে যুক্ত হয়ে কাজ সম্পন্ন করছেন।' 
-                  : 'Over 36 active local merchants and contractors in Kushtia are currently scaled using our manpower directory.'}
-              </div>
-
             </div>
 
-            {/* Box 2: Secure System notice */}
-            <div className="p-5 rounded-3xl bg-white dark:bg-gray-850 border border-gray-150 dark:border-gray-800 space-y-3 shadow-xs">
-              <div className="flex items-center gap-2 text-indigo-500">
+            <div className="p-5 rounded-3xl bg-white dark:bg-gray-850 border border-slate-200 dark:border-gray-800 space-y-2.5 shadow-xs">
+              <div className="flex items-center gap-2 text-teal-700 dark:text-teal-400">
                 <Info className="w-5 h-5 shrink-0" />
-                <h4 className="text-xs font-black uppercase tracking-wider">{isBN ? 'গুরুত্বপূর্ণ সতর্কতা নির্দেশিকা' : 'Security Advisory Note'}</h4>
+                <h4 className="text-xs font-black uppercase tracking-wider font-bangla">
+                  {isBN ? 'গুরুত্বপূর্ণ তথ্য' : 'Important Note'}
+                </h4>
               </div>
-              <p className="text-[11px] text-gray-550 dark:text-gray-400 leading-relaxed font-medium font-bangla">
-                {isBN 
-                  ? 'আপনার সঠিক মোবাইল নম্বর প্রদান করুন যা কাস্টমার সরাসরি ওয়ান-ক্লিক হোয়াটসঅ্যাপে মেসেজ করার জন্য ব্যবহার করবে। কোনো ভুল বা অননুমোদিত তথ্য প্রদান করলে আইডি প্যানেল সাময়িকভাবে ব্লক করা হতে পারে।'
-                  : 'To ensure system alignment, your registered phone number serves as your direct customer calling and WhatsApp line.'}
+              <p className="text-[11px] text-slate-700 dark:text-slate-300 leading-relaxed font-medium font-bangla">
+                {isBN
+                  ? 'কুষ্টিয়া জেলার ৬টি উপজেলা সহ বাংলাদেশের ৬৪ জেলার যেকোনো প্রান্ত থেকে মার্চেন্ট বা ঠিকাদারি টিমের আবেদন করা যাবে।'
+                  : 'Partners and contractors can apply from all 64 districts including all 6 upazilas of Kushtia.'}
               </p>
             </div>
-
           </div>
-
         </div>
-
       </div>
     </div>
   );

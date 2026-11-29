@@ -1,0 +1,330 @@
+import { CategoryGroupKey, CmsCategoryItem } from '../types';
+
+export interface CategoryGroupMeta {
+  key: CategoryGroupKey;
+  titleBN: string;
+  titleEN: string;
+}
+
+export const CATEGORY_GROUPS: CategoryGroupMeta[] = [
+  {
+    key: 'trades',
+    titleBN: 'টেকনিক্যাল ও শ্রম সেবা (কাজের ক্যাটাগরি)',
+    titleEN: 'Skilled Trades & Technical Services',
+  },
+  {
+    key: 'home_logistics',
+    titleBN: 'গৃহস্থালি, পরিবহন ও সহায়ক সেবা',
+    titleEN: 'Household, Transport & Support',
+  },
+  {
+    key: 'specialists_emergency',
+    titleBN: 'বিশেষজ্ঞ জোন, জরুরী সেবা ও প্রশিক্ষণ',
+    titleEN: 'Specialists Zone, Emergency & Training',
+  },
+  {
+    key: 'merchants_b2b',
+    titleBN: 'মার্চেন্ট হাব ও ব্যবসায়িক পার্টনারশিপ',
+    titleEN: 'Merchant Hub & B2B Contracting',
+  },
+];
+
+export const CANONICAL_CATEGORIES: CmsCategoryItem[] = [
+  // 1. Skilled Trades & Technical Services
+  {
+    key: 'mason',
+    group: 'trades',
+    labelBN: 'নির্মাণ কাজ',
+    labelEN: 'Construction Work',
+    subCategoriesBN: ['রাজমিস্ত্রি', 'লেবার', 'হেল্পার'],
+    subCategoriesEN: ['Mason', 'Labor', 'Helper'],
+    featuredOnHero: true,
+  },
+  {
+    key: 'electrician',
+    group: 'trades',
+    labelBN: 'ইলেকট্রিক্যাল',
+    labelEN: 'Electrical',
+    subCategoriesBN: ['ওয়ারিং', 'রিপেয়ার', 'হাউজ বোর্ড'],
+    subCategoriesEN: ['Wiring', 'Repair', 'Panel Setup'],
+    featuredOnHero: true,
+  },
+  {
+    key: 'plumber',
+    group: 'trades',
+    labelBN: 'প্লাম্বিং',
+    labelEN: 'Plumbing',
+    subCategoriesBN: ['পাইপ ফিটিং', 'স্যানিটারি', 'পাম্প সেটআপ'],
+    subCategoriesEN: ['Pipe Fitting', 'Sanitary', 'Pump'],
+    featuredOnHero: true,
+  },
+  {
+    key: 'welder',
+    group: 'trades',
+    labelBN: 'ওয়েল্ডিং',
+    labelEN: 'Welding',
+    subCategoriesBN: ['লোহার গেট', 'গ্রিল', 'স্টীল ও টিনশেড'],
+    subCategoriesEN: ['Iron Gate', 'Grill', 'Steel Work'],
+    featuredOnHero: true,
+  },
+  {
+    key: 'painter',
+    group: 'trades',
+    labelBN: 'পেন্টিং ও ডেকোরেশন',
+    labelEN: 'Painting & Decoration',
+    subCategoriesBN: ['রং মিস্ত্রি', 'থাই গ্লাস', 'ইন্টেরিয়র'],
+    subCategoriesEN: ['Painter', 'Thai Glass', 'Interior'],
+    featuredOnHero: true,
+  },
+  {
+    key: 'carpenter',
+    group: 'trades',
+    labelBN: 'কাঠমিস্ত্রি ও ফার্নিচার',
+    labelEN: 'Carpentry & Furniture',
+    subCategoriesBN: ['আসবাবপত্র', 'দরজা-জানালা', 'মিস্ত্রি কাজ'],
+    subCategoriesEN: ['Furniture', 'Doors & Windows', 'Woodwork'],
+    featuredOnHero: true,
+  },
+  {
+    key: 'technical_repair',
+    group: 'trades',
+    labelBN: 'টেকনিক্যাল রিপেয়ার',
+    labelEN: 'Technical Repair',
+    subCategoriesBN: ['এসি', 'ফ্রিজ', 'টিভি ও ওয়াশিং মেশিন'],
+    subCategoriesEN: ['AC', 'Fridge', 'TV & Washer'],
+    featuredOnHero: true,
+  },
+  {
+    key: 'digital_service',
+    group: 'trades',
+    labelBN: 'ডিজিটাল সার্ভিস',
+    labelEN: 'Digital Service',
+    subCategoriesBN: ['কম্পিউটার', 'অ্যাপ', 'সিসিটিভি ও নেটওয়ার্ক'],
+    subCategoriesEN: ['Computer', 'App', 'CCTV & Network'],
+    featuredOnHero: true,
+  },
+
+  // 2. Household, Transport & Support
+  {
+    key: 'cleaner',
+    group: 'home_logistics',
+    labelBN: 'গৃহস্থালি কাজ',
+    labelEN: 'Household Work',
+    subCategoriesBN: ['রান্না', 'ক্লিনিং', 'হোম কেয়ার'],
+    subCategoriesEN: ['Cooking', 'Cleaning', 'Home Care'],
+    featuredOnHero: true,
+  },
+  {
+    key: 'driver',
+    group: 'home_logistics',
+    labelBN: 'ড্রাইভার',
+    labelEN: 'Driver',
+    subCategoriesBN: ['কার', 'পিকআপ', 'ট্রাক'],
+    subCategoriesEN: ['Car', 'Pickup', 'Truck'],
+    featuredOnHero: true,
+  },
+  {
+    key: 'delivery',
+    group: 'home_logistics',
+    labelBN: 'ডেলিভারি ম্যান',
+    labelEN: 'Delivery Staff',
+    subCategoriesBN: ['রাইডার', 'কুরিয়ার', 'পণ্য পরিবহন'],
+    subCategoriesEN: ['Rider', 'Courier', 'Parcel'],
+    featuredOnHero: true,
+  },
+  {
+    key: 'security_guard',
+    group: 'home_logistics',
+    labelBN: 'নিরাপত্তা কর্মী',
+    labelEN: 'Security Staff',
+    subCategoriesBN: ['গার্ড', 'কনস্টেবল', 'ফ্যাক্টরি প্রহরী'],
+    subCategoriesEN: ['Guard', 'Constable', 'Site Patrol'],
+    featuredOnHero: true,
+  },
+  {
+    key: 'gardener',
+    group: 'home_logistics',
+    labelBN: 'কৃষি ও বাগান',
+    labelEN: 'Agriculture & Gardening',
+    subCategoriesBN: ['মালী', 'কৃষি শ্রমিক', 'খামার সহায়তা'],
+    subCategoriesEN: ['Gardener', 'Farm Labor', 'Agro Care'],
+    featuredOnHero: false,
+  },
+  {
+    key: 'office_support',
+    group: 'home_logistics',
+    labelBN: 'অফিস সাপোর্ট',
+    labelEN: 'Office Support',
+    subCategoriesBN: ['আইটি সাপোর্ট', 'অফিস অ্যাসিস্ট্যান্ট', 'সিকিউরিটি'],
+    subCategoriesEN: ['IT Support', 'Office Assistant', 'Security'],
+    featuredOnHero: false,
+  },
+
+  // 3. Specialists Zone, Emergency & Training
+  {
+    key: 'general_physician',
+    group: 'specialists_emergency',
+    labelBN: 'ডাক্তার (জেনারেল ফিজিশিয়ান)',
+    labelEN: 'Doctor (General Physician)',
+    subCategoriesBN: ['স্বাস্থ্য পরামর্শ', 'প্রাথমিক চিকিৎসা', 'হোম ভিজিট'],
+    subCategoriesEN: ['Consultation', 'Primary Care', 'Home Visit'],
+    featuredOnHero: false,
+  },
+  {
+    key: 'dentist_specialist',
+    group: 'specialists_emergency',
+    labelBN: 'ডেন্টিস্ট (দাঁত বিশেষজ্ঞ)',
+    labelEN: 'Dentist (Dental Specialist)',
+    subCategoriesBN: ['দাঁতের চিকিৎসা', 'স্কেলিং', 'ডেন্টাল কেয়ার'],
+    subCategoriesEN: ['Dental Care', 'Scaling', 'Checkup'],
+    featuredOnHero: false,
+  },
+  {
+    key: 'civil_engineer',
+    group: 'specialists_emergency',
+    labelBN: 'সিভিল ইঞ্জিনিয়ার ও ভূমি সেবা',
+    labelEN: 'Civil Engineer & Land Survey',
+    subCategoriesBN: ['ভবন নকশা', 'প্রজেক্ট সুপারভিশন', 'জমি জরিপ'],
+    subCategoriesEN: ['Building Design', 'Supervision', 'Land Survey'],
+    featuredOnHero: false,
+  },
+  {
+    key: 'emergency_services',
+    group: 'specialists_emergency',
+    labelBN: 'জরুরী সেবা',
+    labelEN: 'Emergency Services',
+    subCategoriesBN: ['রক্ত সহায়তা', 'অক্সিজেন', 'অ্যাম্বুলেন্স'],
+    subCategoriesEN: ['Blood Help', 'Oxygen', 'Ambulance'],
+    featuredOnHero: false,
+  },
+  {
+    key: 'training_development',
+    group: 'specialists_emergency',
+    labelBN: 'প্রশিক্ষণ ও উন্নয়ন',
+    labelEN: 'Training & Development',
+    subCategoriesBN: ['ট্রেনিং সেন্টার', 'দক্ষতা উন্নয়ন', 'ভোকেশনাল কোর্স'],
+    subCategoriesEN: ['Training Center', 'Skill Workshop', 'Vocational'],
+    featuredOnHero: false,
+  },
+
+  // 4. Merchant Hub & Business Partnership
+  {
+    key: 'contractor',
+    group: 'merchants_b2b',
+    labelBN: 'ঠিকাদার ও বাল্ক কর্মী টিম',
+    labelEN: 'Contractor & Bulk Crew',
+    subCategoriesBN: ['বাল্ক কর্মী সাপ্লাই', 'কমিশন ঠিকাদারি', 'প্রজেক্ট টিম'],
+    subCategoriesEN: ['Bulk Manpower', 'Commission Contract', 'Project Crew'],
+    featuredOnHero: false,
+  },
+  {
+    key: 'hardware_service_center',
+    group: 'merchants_b2b',
+    labelBN: 'বাণিজ্যিক হাব ও সার্ভিস সেন্টার',
+    labelEN: 'Commercial Hub & Service Center',
+    subCategoriesBN: ['হার্ডওয়্যার দোকান', 'ওয়ার্কশপ', 'যন্ত্রাংশ সরবরাহ'],
+    subCategoriesEN: ['Hardware Shop', 'Workshop', 'Parts Supply'],
+    featuredOnHero: false,
+  },
+  {
+    key: 'grocery_retail',
+    group: 'merchants_b2b',
+    labelBN: 'মুদি ও নিত্যপণ্য',
+    labelEN: 'Grocery & Daily Essentials',
+    subCategoriesBN: ['মুদি দোকান', 'নিত্যপণ্য সরবরাহ', 'হোম ডেলিভারি'],
+    subCategoriesEN: ['Grocery Store', 'Daily Goods', 'Home Delivery'],
+    featuredOnHero: false,
+  },
+  {
+    key: 'pharmacy_medicine',
+    group: 'merchants_b2b',
+    labelBN: 'ফার্মেসী ও মেডিসিন',
+    labelEN: 'Pharmacy & Medicine',
+    subCategoriesBN: ['ঔষধ সরবরাহ', 'হেলথ কেয়ার', 'মেডিকেল স্টোর'],
+    subCategoriesEN: ['Medicine Supply', 'Healthcare', 'Medical Store'],
+    featuredOnHero: false,
+  },
+  {
+    key: 'business_partnership',
+    group: 'merchants_b2b',
+    labelBN: 'ব্যবসায়িক পার্টনারশিপ',
+    labelEN: 'Business Partnership',
+    subCategoriesBN: ['মার্চেন্ট পার্টনার', 'সাব-কন্ট্রাক্ট', 'কর্পোরেট সাপ্লাই'],
+    subCategoriesEN: ['Merchant Partner', 'Sub-Contract', 'Corporate Supply'],
+    featuredOnHero: false,
+  },
+];
+
+const KEY_TO_GROUP_MAP: Record<string, CategoryGroupKey> = CANONICAL_CATEGORIES.reduce(
+  (acc, item) => {
+    if (item.group) acc[item.key] = item.group;
+    return acc;
+  },
+  {
+    construction: 'trades',
+    ac_technician: 'trades',
+    fridge_ac: 'trades',
+    fridge_repair: 'trades',
+    washing_machine: 'trades',
+    tv_repair: 'trades',
+    computer: 'trades',
+    computer_it: 'trades',
+    cctv: 'trades',
+    cctv_security: 'trades',
+    thai_glass: 'trades',
+    tailor: 'home_logistics',
+    tailoring: 'home_logistics',
+    cook: 'home_logistics',
+    cooking_catering: 'home_logistics',
+    cleaning_services: 'home_logistics',
+    krishikaj: 'home_logistics',
+    agriculture_farming: 'home_logistics',
+    local_delivery: 'home_logistics',
+    delivery_logistics: 'home_logistics',
+    beauty_fashion: 'home_logistics',
+    photography: 'home_logistics',
+    medical_doctor: 'specialists_emergency',
+    healthcare: 'specialists_emergency',
+    education_tutoring: 'specialists_emergency',
+    land_services: 'specialists_emergency',
+    business_owner: 'merchants_b2b',
+  } as Record<string, CategoryGroupKey>
+);
+
+export function resolveCategoryGroup(cat: Partial<CmsCategoryItem>): CategoryGroupKey {
+  if (cat.group && CATEGORY_GROUPS.some((g) => g.key === cat.group)) {
+    return cat.group;
+  }
+  return (cat.key && KEY_TO_GROUP_MAP[cat.key]) || 'trades';
+}
+
+export function normalizeCategoriesList(list?: CmsCategoryItem[]): CmsCategoryItem[] {
+  const source = Array.isArray(list) && list.length > 0 ? list : CANONICAL_CATEGORIES;
+  const seen = new Set<string>();
+  const result: CmsCategoryItem[] = [];
+
+  for (const item of source) {
+    const cleanKey = (item.key || '').trim();
+    if (!cleanKey || seen.has(cleanKey)) continue;
+    seen.add(cleanKey);
+    result.push({
+      ...item,
+      key: cleanKey,
+      group: resolveCategoryGroup(item),
+      subCategoriesBN: Array.isArray(item.subCategoriesBN) ? item.subCategoriesBN : [],
+      subCategoriesEN: Array.isArray(item.subCategoriesEN) ? item.subCategoriesEN : [],
+    });
+  }
+  return result;
+}
+
+export function groupCategories(list?: CmsCategoryItem[]): {
+  group: CategoryGroupMeta;
+  items: CmsCategoryItem[];
+}[] {
+  const normalized = normalizeCategoriesList(list);
+  return CATEGORY_GROUPS.map((group) => ({
+    group,
+    items: normalized.filter((c) => resolveCategoryGroup(c) === group.key),
+  })).filter((entry) => entry.items.length > 0);
+}

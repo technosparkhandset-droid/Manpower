@@ -1,33 +1,55 @@
 import fs from 'fs';
 import path from 'path';
 import bcrypt from 'bcryptjs';
-import { initializeApp } from 'firebase/app';
-import { getFirestore, collection, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
-import { User, Profile, UserRole, Job } from '../types';
-import { firestoreProfileLogger } from './firestoreLogger';
+import admin from 'firebase-admin';
+import { getAuth } from 'firebase-admin/auth';
+import { getFirestore } from 'firebase-admin/firestore';
+import {
+  User,
+  Profile,
+  UserRole,
+  Job,
+  OutreachLead,
+  OutreachCampaign,
+  SiteSettings,
+  ChatConversation,
+  ChatMessage,
+  ChatParticipant,
+  ServiceOrder,
+  OrderStatus,
+  EscrowStatus,
+  CmsNavLink,
+  CmsCategoryItem,
+  CmsAreaItem,
+  B2BManpowerRequest,
+} from '../types';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 
 const configPath = path.join(process.cwd(), 'firebase-applet-config.json');
-let clientDb: any = null;
+let adminDb: any = null;
+let firebaseAppInstance: admin.app.App | null = null;
 
 if (fs.existsSync(configPath)) {
   try {
     const config = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
-    const firebaseConfig = {
-      apiKey: config.apiKey,
-      authDomain: config.authDomain,
+    firebaseAppInstance = admin.apps.length === 0 ? admin.initializeApp({
       projectId: config.projectId,
-      storageBucket: config.storageBucket,
-      messagingSenderId: config.messagingSenderId,
-      appId: config.appId
-    };
-    const app = initializeApp(firebaseConfig);
-    clientDb = getFirestore(app, config.firestoreDatabaseId || '(default)');
-    console.log('🔥 Firebase Client SDK Firestore initialized successfully inside Node context for Project:', config.projectId);
+    }) : admin.app();
+    adminDb = getFirestore(firebaseAppInstance, config.firestoreDatabaseId || '(default)');
+    console.log('🔥 Firebase Admin initialized for Project:', config.projectId);
   } catch (err) {
-    console.error('Firebase Client init error:', err);
+    console.error('Firebase Admin init error:', err);
+  }
+}
+
+export async function verifyFirebaseIdToken(idToken: string): Promise<admin.auth.DecodedIdToken | null> {
+  if (!firebaseAppInstance) return null;
+  try {
+    return await getAuth(firebaseAppInstance).verifyIdToken(idToken);
+  } catch (err) {
+    return null;
   }
 }
 
@@ -35,11 +57,174 @@ interface Schema {
   users: Record<string, any>; // Record of user ID -> User & { passwordHash: string }
   profiles: Record<string, Profile>;
   jobs: Record<string, Job>;
+  conversations?: Record<string, ChatConversation>;
+  chatMessages?: Record<string, ChatMessage[]>; // conversationId -> messages
+  orders?: Record<string, ServiceOrder>;
+  b2bRequests?: Record<string, B2BManpowerRequest>;
   analytics: {
     dailyVisitors: Record<string, number>; // date YYYY-MM-DD -> count
     registrations: Record<string, number>; // date YYYY-MM-DD -> count
+    dailyUniqueMap?: Record<string, string[]>;
+    deviceBreakdown?: Record<string, number>;
+    browserBreakdown?: Record<string, number>;
+    countryBreakdown?: Record<string, number>;
   };
+  outreachLeads?: Record<string, OutreachLead>;
+  outreachCampaigns?: Record<string, OutreachCampaign>;
+  siteSettings?: SiteSettings;
 }
+
+export const DEFAULT_NAV_LINKS: CmsNavLink[] = [
+  { id: 'nav_home', to: '/', labelBN: 'হোম', labelEN: 'Home', visible: true },
+  { id: 'nav_workers', to: '/workers', labelBN: 'কর্মী খুঁজুন', labelEN: 'Find Workers', visible: true },
+  { id: 'nav_jobs', to: '/jobs', labelBN: 'লাইভ কাজের বোর্ড', labelEN: 'Live Job Board', visible: true },
+  { id: 'nav_register', to: '/register', labelBN: 'মার্চেন্ট ও ঠিকাদারি', labelEN: 'Merchant & Contracting', visible: true },
+  { id: 'nav_outreach', to: '/outreach', labelBN: 'কর্পোরেট হাব', labelEN: 'Corporate Hub', visible: true },
+];
+
+import { CANONICAL_CATEGORIES, normalizeCategoriesList } from '../data/categoryCatalog';
+
+export const DEFAULT_DYNAMIC_CATEGORIES: CmsCategoryItem[] = CANONICAL_CATEGORIES;
+
+export const DEFAULT_POPULAR_AREAS: CmsAreaItem[] = [
+  { id: 'area_k_sadar', nameBN: 'কুষ্টিয়া সদর', nameEN: 'Kushtia Sadar', district: 'Kushtia', thana: 'Kushtia Sadar', featured: true },
+  { id: 'area_k_bheramara', nameBN: 'ভেড়ামারা', nameEN: 'Bheramara', district: 'Kushtia', thana: 'Bheramara', featured: true },
+  { id: 'area_k_kumarkhali', nameBN: 'কুমারখালী', nameEN: 'Kumarkhali', district: 'Kushtia', thana: 'Kumarkhali', featured: true },
+  { id: 'area_k_khoksa', nameBN: 'খোকসা', nameEN: 'Khoksa', district: 'Kushtia', thana: 'Khoksa', featured: true },
+  { id: 'area_k_mirpur', nameBN: 'মিরপুর (কুষ্টিয়া)', nameEN: 'Mirpur (Kushtia)', district: 'Kushtia', thana: 'Mirpur', featured: true },
+  { id: 'area_k_daulatpur', nameBN: 'দৌলতপুর', nameEN: 'Daulatpur', district: 'Kushtia', thana: 'Daulatpur', featured: true },
+  { id: 'area_d_mirpur', nameBN: 'মিরপুর (ঢাকা)', nameEN: 'Mirpur (Dhaka)', district: 'Dhaka', thana: 'Mirpur', featured: true },
+  { id: 'area_d_uttara', nameBN: 'উত্তরা', nameEN: 'Uttara', district: 'Dhaka', thana: 'Uttara', featured: true },
+  { id: 'area_khulna', nameBN: 'খুলনা সদর', nameEN: 'Khulna Sadar', district: 'Khulna', thana: 'Khulna Sadar', featured: true },
+  { id: 'area_ctg', nameBN: 'চট্টগ্রাম', nameEN: 'Chattogram', district: 'Chattogram', featured: false },
+];
+
+export const DEFAULT_SITE_SETTINGS: SiteSettings = {
+  brandNameBN: 'ম্যানপাওয়ার হাব',
+  brandNameEN: 'Manpower Hub',
+  platformBadgeBN: 'স্মার্ট ভেরিফায়েড জনবল ও ঠিকাদারি নেটওয়ার্ক ২০২৬',
+  platformBadgeEN: 'Smart Verified Manpower & Contracting Hub 2026',
+  heroTitleBN: 'দক্ষ কর্মী ও স্মার্ট টিম — এখন আপনার এলাকাতেই',
+  heroTitleEN: 'Skilled Workers & Smart Teams — Right in Your Area',
+  heroSubtitleBN: 'কুষ্টিয়াসহ বাংলাদেশের ৬৪ জেলার বিভাগ, জেলা, থানা ও ইউনিয়নের যাচাইকৃত কর্মী, বিশেষজ্ঞ, মার্চেন্ট ও ঠিকাদারদের সাথে সংযুক্ত হোন।',
+  heroSubtitleEN: 'Connect with verified skilled workers, specialists, merchants, and contractors across Kushtia and all 64 districts of Bangladesh.',
+  heroSubDescBN: 'বর্তমানে সাধারণ মানুষের উপকারে সম্পূর্ণ অলাভজনক ডিজিটাল সংযোগ — ভবিষ্যতে বাল্ক কর্মী সরবরাহকারী কমিশন-ভিত্তিক ঠিকাদারি নেটওয়ার্ক।',
+  heroSubDescEN: 'Currently a non-profit community service hub — scaling into commission-based contracting & bulk skilled manpower supply for companies.',
+  missionKickerBN: 'আমাদের লক্ষ্য ও ভবিষ্যৎ রূপকল্প',
+  missionKickerEN: 'Our Mission & Future Vision',
+  missionTitleBN: 'মানুষের সেবায় দক্ষ কর্মী এবং ভবিষ্যৎ ঠিকাদারি নেটওয়ার্কের সেতুবন্ধন।',
+  missionTitleEN: 'Empowering Community Workers Today & Scaling B2B Manpower Contracting.',
+  missionBodyBN: 'ম্যানপাওয়ার হাব বর্তমানে মানুষের উপকারে সম্পূর্ণ অলাভজনক ডিজিটাল প্ল্যাটফর্ম হিসেবে কুষ্টিয়া ও সারা দেশের যাচাইকৃত কর্মী এবং গ্রাহকদের সরাসরি যুক্ত করছে। ভবিষ্যতে এই যাচাইকৃত জনশক্তি নেটওয়ার্ককে ভিত্তি করে বড় ও মাঝারি ঠিকাদারি প্রতিষ্ঠান ও কোম্পানিকে কমিশন-ভিত্তিক নির্দিষ্ট দক্ষতার বাল্ক ম্যানপাওয়ার সাপ্লাই দেওয়ার পূর্ণাঙ্গ ঠিকাদারি প্ল্যাটফর্মে রূপান্তর করা হবে।',
+  missionBodyEN: 'Manpower Hub starts as a non-profit platform connecting everyday citizens with verified local workers. Our roadmap scales this verified workforce into a commission-based contracting hub supplying bulk specialized workers to contractors and enterprises nationwide.',
+  featuredTitleBN: 'আপনার এলাকার যাচাইকৃত দক্ষ কর্মী এখন ডিজিটাল প্ল্যাটফর্মে',
+  featuredTitleEN: 'Verified Skilled Workers in Your Area',
+  featuredSubtitleBN: 'কুষ্টিয়া ও সারা দেশের শীর্ষ দক্ষ এবং ভেরিফায়েড কর্মীদের প্রোফাইল দেখুন। ইন-অ্যাপ চ্যাট ও কল রিকোয়েস্টের মাধ্যমে নিরাপদভাবে যোগাযোগ করুন।',
+  featuredSubtitleEN: 'Browse verified worker profiles across Kushtia and Bangladesh. Connect safely via in-app chat and admin-verified call requests.',
+  featuredProfileSlugs: ['ac-fridge-servicing-center', 'sahin-ahmed', 'md-tayub-ali'],
+  showCardPricing: false,
+  showProfilePricing: true,
+  contactPhone: '০১৭৩৩-৭৭৭৪৭৩',
+  whatsappNumber: '8801717968098',
+  supportEmail: 'support@manpowerhub.com',
+  hqAddressBN: 'প্রধান কার্যালয়: রথপাড়া, ভেড়ামারা উপজেলা, কুষ্টিয়া জেলা।',
+  hqAddressEN: 'HQ Office: Rathpara Ward-4, Bheramara, Kushtia, Bangladesh.',
+  footerTaglineBN: 'কুষ্টিয়াসহ বাংলাদেশের ৬৪ জেলার বিভাগ, জেলা, থানা ও ইউনিয়নের যাচাইকৃত পেশাদার কর্মী, বিশেষজ্ঞ ও ব্যবসায়িক ঠিকাদারি প্রতিষ্ঠানের সাথে সংযুক্ত হওয়ার স্মার্ট ডিজিটাল প্ল্যাটফর্ম।',
+  footerTaglineEN: 'Smart Verified Manpower Platform 2026 connecting verified workers, specialists, merchants, and B2B contractors across Bangladesh.',
+  footerDisclaimerBN: 'প্ল্যাটফর্মটি বর্তমানে অলাভজনক জনসেবামূলক উদ্যোগ হিসেবে স্বাধীন কর্মী ও গ্রাহকদের নিরাপদ চ্যাটে যুক্ত করে এবং ভবিষ্যৎ ঠিকাদারি ও বাল্ক ম্যানপাওয়ার সাপ্লাইয়ের ভিত্তি তৈরি করছে।',
+  footerDisclaimerEN: 'Currently operating as a non-profit connection platform while building infrastructure for future B2B contracting and bulk manpower supply.',
+  b2bTitleBN: 'ব্যবসায়িক পার্টনারশিপ, মার্চেন্ট ও ঠিকাদারি (বাল্ক কর্মী সাপ্লাই)',
+  b2bTitleEN: 'Business Partnership, Merchant Hub & Bulk Manpower Contracting',
+  b2bDescBN: 'ঠিকাদারি প্রতিষ্ঠান, ফ্যাক্টরি, কনস্ট্রাকশন ফার্ম বা মার্চেন্ট হিসেবে আমাদের সাথে যুক্ত হোন। আপনার প্রজেক্টের প্রয়োজন অনুযায়ী নির্দিষ্ট দক্ষতার বাল্ক কর্মী সাপ্লাই অথবা কমিশন-ভিত্তিক সাব-কন্ট্রাক্ট নিন।',
+  b2bDescEN: 'Partner with us as a contractor, factory, or merchant. Request custom bulk skilled workers or launch commission-based subcontracting.',
+  broadcastBanner: {
+    active: false,
+    messageBN: 'স্বাগতম! লগইন ছাড়াই কাজ পোস্ট করুন এবং নিরাপদ ইন-অ্যাপ চ্যাটে যাচাইকৃত কর্মীর সাথে যোগাযোগ করুন।',
+    messageEN: 'Welcome! Post a job without login and connect with verified workers via protected in-app chat.',
+    linkTo: '/jobs',
+  },
+  commissionConfig: {
+    b2bRatePercent: 8,
+    escrowRatePercent: 5,
+    minContractWorkers: 10,
+    contractingNoteBN: 'সাধারণ গ্রাহকদের জন্য ফ্রি ও অলাভজনক। বাণিজ্যিক B2B ঠিকাদারি ও এসক্রো প্রজেক্টের ক্ষেত্রে কমিশন কাঠামো প্রযোজ্য।',
+    contractingNoteEN: 'Free & non-profit for everyday citizens; structured commission tiers apply to B2B contracting and escrow projects.',
+  },
+  pluginsConfig: {
+    enableInAppChat: true,
+    maskPhoneNumbers: true,
+    allowGuestJobs: true,
+    enableOfflinePwa: true,
+    enableReviews: true,
+  },
+  navLinks: DEFAULT_NAV_LINKS,
+  dynamicCategories: DEFAULT_DYNAMIC_CATEGORIES,
+  popularAreas: DEFAULT_POPULAR_AREAS,
+  sectionsVisibility: {
+    hero: true,
+    mission: true,
+    featuredArtisans: true,
+    howItWorks: true,
+    testimonials: true,
+    coverageMap: true,
+    recruitment: true,
+    liveStats: true,
+    categories: true,
+    specialists: true,
+    merchants: true,
+    contact: true,
+  },
+  testimonials: [
+    {
+      id: 't_1',
+      quote: '“খুবিই ভালো কাজ করছেন”',
+      customer: 'Rubel Choiyal',
+      category: 'ইলেকট্রিক',
+      artisan: 'Nahid Choiyal',
+      query: 'category=electrician',
+    },
+    {
+      id: 't_2',
+      quote: '“হাতের কাজ সুন্দর”',
+      customer: 'Rafi',
+      category: 'এসি',
+      artisan: 'MD.Ismail',
+      query: 'category=ac_technician',
+    },
+    {
+      id: 't_3',
+      quote: '“আলহামদুলিল্লাহ, সব কিছু ঠিক মত এবং সময় মত পেয়েছি, ধন্যবাদ টেকনিশিয়ান ভাইকে, ধন্যবাদ আমাদের প্ল্যাটফর্মকে”',
+      customer: 'Mis jahan',
+      category: 'ইলেকট্রিক',
+      artisan: 'Nazmul Suzan Biswas',
+      query: 'category=electrician',
+    },
+    {
+      id: 't_4',
+      quote: '“আলহামদুলিল্লাহ টেকনিশিয়ান ভাই খুব ভালো তার কাজে আমি ১০০% খুশি”',
+      customer: 'Maruf Hossain',
+      category: 'সিসিটিভি ও নিরাপত্তা',
+      artisan: 'HT technology',
+      query: 'category=security_guard',
+    },
+    {
+      id: 't_5',
+      quote: '“বলার আগেই কাজ ঠিকঠাক ভাবে করে দিয়েছে সবকিছু তার মতো মানুষ হয় না অত্যন্ত ভদ্রলোক”',
+      customer: 'Anamul Hasan',
+      category: 'ইলেকট্রিক',
+      artisan: 'Md Ridoy',
+      query: 'category=electrician',
+    },
+    {
+      id: 't_6',
+      quote: '“হাতের কাজ খুব ভালো তার ব্যবহার খুব ভালো এবং কাজও ছিল একদম নিখুঁত”',
+      customer: 'Rana',
+      category: 'ইলেকট্রিক',
+      artisan: 'ইলেকট্রিশিয়ান রবিন মন্ডল',
+      query: 'category=electrician',
+    },
+  ],
+  updatedAt: '2026-11-26T00:00:00.000Z',
+};
 
 // Pre-hashed passwords for seed users
 const SEED_PASSHASH = bcrypt.hashSync('password123', 10);
@@ -47,23 +232,33 @@ const ADMIN_PASSHASH = bcrypt.hashSync('AdminSecure2026!', 10);
 
 const ALLOWED_NUMBERS = ['01717968098', '01644549105', '01733777473'];
 
+const WORK_IMG_AC = '/src/assets/images/ac_repair_work_1795734826167.jpg';
+const WORK_IMG_ELEC = '/src/assets/images/electrical_work_1795734827248.jpg';
+const WORK_IMG_PLUMB = '/src/assets/images/plumbing_work_1795734826827.jpg';
+const WORK_IMG_CARP = '/src/assets/images/carpentry_glass_work_1795734827580.jpg';
+
 export function sanitizePhoneNumber(phone: string, idForFallback?: string): string {
-  const cleanPhone = (phone || '').trim().replace(/[- ]/g, '');
-  if (cleanPhone) {
+  const cleanPhone = (phone || '').trim();
+  if (cleanPhone.length >= 6) {
     return cleanPhone;
   }
-  // Fallback to one of the 3 allowed numbers consistently only if empty
   const idx = idForFallback ? (idForFallback.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0) % ALLOWED_NUMBERS.length) : 0;
   return ALLOWED_NUMBERS[idx];
 }
 
 const SEED_USERS = [
-  { id: 'usr_admin', email: 'admin@manpowerhub.com', role: 'admin' as UserRole, passwordHash: ADMIN_PASSHASH, plainPassword: 'AdminSecure2026!', isActive: true, createdAt: new Date().toISOString() },
-  { id: 'usr_1', email: 'dr.masud@manpowerhub.com', role: 'doctor' as UserRole, passwordHash: SEED_PASSHASH, plainPassword: 'password123', isActive: true, createdAt: new Date().toISOString() },
-  { id: 'usr_2', email: 'jesmin.tailor@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, plainPassword: 'password123', isActive: true, createdAt: new Date().toISOString() },
-  { id: 'usr_3', email: 'rahim.electrician@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, plainPassword: 'password123', isActive: true, createdAt: new Date().toISOString() },
-  { id: 'usr_4', email: 'amit.engineer@manpowerhub.com', role: 'contractor' as UserRole, passwordHash: SEED_PASSHASH, plainPassword: 'password123', isActive: true, createdAt: new Date().toISOString() },
-  { id: 'usr_5', email: 'care.pharmacy@manpowerhub.com', role: 'business' as UserRole, passwordHash: SEED_PASSHASH, plainPassword: 'password123', isActive: true, createdAt: new Date().toISOString() }
+  { id: 'usr_admin', email: 'admin@manpowerhub.com', role: 'admin' as UserRole, passwordHash: ADMIN_PASSHASH, plainPassword: 'AdminSecure2026!', isActive: true, createdAt: '2026-01-10T08:00:00.000Z' },
+  { id: 'usr_1', email: 'dr.masud@manpowerhub.com', role: 'doctor' as UserRole, passwordHash: SEED_PASSHASH, plainPassword: 'password123', isActive: true, createdAt: '2026-02-14T09:00:00.000Z' },
+  { id: 'usr_2', email: 'jesmin.tailor@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, plainPassword: 'password123', isActive: true, createdAt: '2026-03-02T10:00:00.000Z' },
+  { id: 'usr_3', email: 'rahim.electrician@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, plainPassword: 'password123', isActive: true, createdAt: '2026-03-20T11:00:00.000Z' },
+  { id: 'usr_4', email: 'amit.engineer@manpowerhub.com', role: 'contractor' as UserRole, passwordHash: SEED_PASSHASH, plainPassword: 'password123', isActive: true, createdAt: '2026-04-05T10:30:00.000Z' },
+  { id: 'usr_5', email: 'care.pharmacy@manpowerhub.com', role: 'business' as UserRole, passwordHash: SEED_PASSHASH, plainPassword: 'password123', isActive: true, createdAt: '2026-04-18T12:00:00.000Z' },
+  { id: 'usr_6', email: 'acfridge@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, plainPassword: 'password123', isActive: true, createdAt: '2026-08-06T08:30:00.000Z' },
+  { id: 'usr_7', email: 'sahin.ac@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, plainPassword: 'password123', isActive: true, createdAt: '2026-07-12T09:15:00.000Z' },
+  { id: 'usr_8', email: 'tayub.tech@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, plainPassword: 'password123', isActive: true, createdAt: '2026-09-01T11:20:00.000Z' },
+  { id: 'usr_9', email: 'acrepairing.badda@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, plainPassword: 'password123', isActive: true, createdAt: '2026-06-15T10:00:00.000Z' },
+  { id: 'usr_10', email: 'shamim.ac@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, plainPassword: 'password123', isActive: true, createdAt: '2026-06-28T14:00:00.000Z' },
+  { id: 'usr_11', email: 'alamin.mirpur@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, plainPassword: 'password123', isActive: true, createdAt: '2026-07-22T15:30:00.000Z' }
 ];
 
 const SEED_PROFILES: Profile[] = [
@@ -86,15 +281,449 @@ const SEED_PROFILES: Profile[] = [
     jobsCompleted: 99,
     bio: 'ম্যানপাওয়ার হাব প্ল্যাটফর্মের প্রধান রক্ষণাবেক্ষণকারী ও যাচাইকারী এডমিন কর্মকর্তা।',
     socialLinks: { website: 'https://manpowerhub.com' },
-    profilePhoto: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?q=80&w=200&auto=format&fit=crop',
+    profilePhoto: WORK_IMG_ELEC,
     slug: 'system-admin',
-    verification: { nidVerified: true, skillVerified: true, trustedWorker: true, premiumUser: true, approved: true, phoneVerified: true, approvedAt: new Date().toISOString() },
+    verification: { nidVerified: true, skillVerified: true, trustedWorker: true, premiumUser: true, approved: true, phoneVerified: true, approvedAt: '2026-01-10T08:00:00.000Z' },
     profileViews: 100,
     shareCount: { facebook: 10, whatsapp: 10, messenger: 10, native: 10, total: 40 },
     isPublic: true,
     isActive: true,
     isPremium: true,
-    createdAt: new Date().toISOString()
+    createdAt: '2026-01-10T08:00:00.000Z',
+    lastActiveAt: '2026-11-26T09:00:00.000Z',
+    workMode: 'both',
+    workingHours: 'প্রতিদিন · সকাল ৯টা – রাত ৯টা',
+    availableToday: true,
+    paymentMethods: ['বিকাশ', 'নগদ', 'ক্যাশ']
+  },
+  {
+    id: 'prof_6',
+    user: 'usr_6',
+    fullName: 'এসি ফ্রিজ সার্ভিসিং সেন্টার',
+    phone: '01717968098',
+    age: 31,
+    gender: 'male',
+    locationIndex: 0,
+    division: 'Dhaka',
+    district: 'Dhaka',
+    thana: 'শ্যামলী',
+    serviceArea: 'শ্যামলী',
+    serviceAreasList: [
+      'শ্যামলী (প্রধান)',
+      'আদাবর',
+      'মোহাম্মদপুর',
+      'শেরেবাংলা নগর',
+      'দারুস সালাম',
+      'মিরপুর',
+      'গুলশান',
+      'ধানমন্ডি',
+      'ঢাকা'
+    ],
+    fullAddress: 'শ্যামলী, আদাবর রোড, ঢাকা-১২০৭',
+    role: 'worker',
+    primaryCategory: 'ac_technician',
+    specialties: ['fridge_repair', 'tv_repair', 'washing_machine'],
+    experienceYears: 5,
+    rating: 5.0,
+    jobsCompleted: 1,
+    bio: `এসি ও ফ্রিজ সকল ধরনের কাজ করি আমাদের সাথে যোগাযোগ করতে পারেন ঠিকানা
+
+🔧 এসি • ফ্রিজ • মাইক্রোওয়েভ ওভেন • ওয়াশিং মেশিন সার্ভিসিং সেন্টার
+
+আমাদের রয়েছে ৫ বছরের বাস্তব অভিজ্ঞতাসম্পন্ন দক্ষ টেকনিশিয়ান, যারা যত্নসহকারে ও আধুনিক যন্ত্রপাতির মাধ্যমে যেকোনো হোম অ্যাপ্লায়েন্স মেরামত ও সার্ভিসিং করে থাকেন।
+
+আমাদের সেবাসমূহ:
+• সকল ব্র্যান্ডের স্প্লিট ও উইন্ডো এসি সার্ভিসিং, ইন্সটলেশন ও গ্যাস রিফিল
+• ইনভার্টার ও নন-ইনভার্টার এসি এবং ফ্রিজ মেরামত
+• মাইক্রোওয়েভ ওভেন ও অটোমেটিক ওয়াশিং মেশিন সার্ভিসিং
+• জরুরি সময়ে দ্রুত হোম সার্ভিস সুবিধা
+
+কেন আমাদের বেছে নেবেন:
+✔ স্বচ্ছ ও ন্যায্য মূল্য (কাজ শুরুর আগে চূড়ান্ত দর নির্ধারণ)
+✔ নির্ধারিত সময়ে উপস্থিতি ও বিশ্বস্ত সেবা
+✔ প্রতিটি মেরামতে ৭ দিনের সার্ভিস ওয়ারেন্টি
+
+যেকোনো সমস্যায় সরাসরি কাজের অনুরোধ পাঠান বা মেসেজ করুন — দ্রুত ও নির্ভরযোগ্য সার্ভিস পেতে।`,
+    socialLinks: { facebook: 'https://facebook.com/acfridgeshamoli' },
+    profilePhoto: WORK_IMG_AC,
+    slug: 'ac-fridge-servicing-center',
+    verification: {
+      nidVerified: true,
+      skillVerified: true,
+      trustedWorker: true,
+      premiumUser: true,
+      approved: true,
+      phoneVerified: true,
+      approvedAt: '2026-08-06T09:00:00.000Z'
+    },
+    profileViews: 486,
+    shareCount: { facebook: 14, whatsapp: 28, messenger: 8, native: 5, total: 55 },
+    isPublic: true,
+    isActive: true,
+    isPremium: true,
+    createdAt: '2026-08-06T08:30:00.000Z',
+    lastActiveAt: '2026-10-18T11:30:00.000Z',
+    workMode: 'both',
+    startingPrice: 800,
+    visitFee: 300,
+    responseTimeText: 'সাধারণত ৫ মিনিটে উত্তর দেন',
+    coverageRadiusKm: 25,
+    workingHours: 'প্রতিদিন · সকাল ৮টা – রাত ১০টা',
+    availableToday: true,
+    paymentMethods: ['রকেট', 'নগদ', 'ক্যাশ', 'বিকাশ'],
+    warrantyText: '৭ দিন',
+    supportedBrands: ['Gree', 'LG', 'General', 'Walton', 'Samsung', 'Midea', 'Singer', 'Carrier', 'Haier', 'Daikin', 'Panasonic', 'Hitachi', 'Chigo', 'Minister', 'Vision'],
+    trainingCert: 'RSC (২০২৪)',
+    workPhotos: [WORK_IMG_AC, WORK_IMG_ELEC, WORK_IMG_PLUMB, WORK_IMG_AC, WORK_IMG_CARP],
+    priceList: [
+      { service: 'এসি সার্ভিসিং', priceFrom: 800 },
+      { service: 'এসি মেরামত (দেখা)', priceFrom: 1000 },
+      { service: 'মাইক্রোওয়েভ মেরামত', priceFrom: 1000 },
+      { service: 'এসি লাগানো', priceFrom: 2000 },
+      { service: 'এসির গ্যাস রিফিল', priceFrom: 2000 },
+      { service: 'এসি খুলে অন্য জায়গায় লাগানো', priceFrom: 2500 },
+      { service: 'ফ্রিজের গ্যাস রিফিল', priceFrom: 2500 },
+      { service: 'কম্প্রেসর বদল', priceFrom: 3000 }
+    ],
+    serviceDetails: [
+      {
+        categoryKey: 'ac_technician',
+        title: 'এসি',
+        items: ['এসি', 'এসি সার্ভিসিং', 'ইনভার্টার এসি', 'স্প্লিট এসি', 'উইন্ডো এসি']
+      },
+      {
+        categoryKey: 'fridge_repair',
+        title: 'ফ্রিজ',
+        items: ['ফ্রিজ', 'ইনভার্টার ফ্রিজ', 'ডিপ ফ্রিজ']
+      },
+      {
+        categoryKey: 'tv_repair',
+        title: 'টিভি',
+        items: ['মাইক্রোওয়েভ', 'এলইডি টিভি']
+      },
+      {
+        categoryKey: 'washing_machine',
+        title: 'ওয়াশিং মেশিন',
+        items: ['ওয়াশিং মেশিন', 'ফ্রন্ট লোড ও টপ লোড']
+      }
+    ],
+    reviews: [
+      {
+        id: 'rev_seed_sh',
+        reviewerName: 'Sifat Hossan',
+        reviewerPhone: '01711002233',
+        rating: 5,
+        comment: 'কাজের মান ভালোই ছিলো',
+        createdAt: '2026-10-12T14:20:00.000Z',
+        jobTag: 'এসি',
+        subRatings: { quality: 5, pricing: 5, punctuality: 5, behavior: 5 }
+      }
+    ]
+  },
+  {
+    id: 'prof_7',
+    user: 'usr_7',
+    fullName: 'Sahin Ahmed',
+    phone: '01644549105',
+    age: 34,
+    gender: 'male',
+    locationIndex: 0,
+    division: 'Rangpur',
+    district: 'Gaibandha',
+    thana: 'সুন্দরগঞ্জ',
+    serviceArea: 'সুন্দরগঞ্জ',
+    serviceAreasList: ['সুন্দরগঞ্জ (প্রধান)', 'সাদুল্লাপুর', 'পীরগাছা', 'গাইবান্ধা সদর'],
+    fullAddress: 'বাইপাস মোড়, সুন্দরগঞ্জ বাজার, গাইবান্ধা',
+    role: 'worker',
+    primaryCategory: 'ac_technician',
+    specialties: ['fridge_repair', 'electrician'],
+    experienceYears: 10,
+    rating: 4.9,
+    jobsCompleted: 18,
+    bio: '১০ বছরের অভিজ্ঞতাসম্পন্ন এসি, ফ্রিজ এবং হাউজ ওয়্যারিং টেকনিশিয়ান। সুন্দরগঞ্জ ও আশপাশের এলাকায় বাসা ও দোকানে দ্রুত হোম সার্ভিস দেওয়া হয়।',
+    socialLinks: {},
+    profilePhoto: WORK_IMG_ELEC,
+    slug: 'sahin-ahmed',
+    verification: { nidVerified: true, skillVerified: true, trustedWorker: true, premiumUser: true, approved: true, phoneVerified: true, approvedAt: '2026-07-12T09:15:00.000Z' },
+    profileViews: 245,
+    shareCount: { facebook: 8, whatsapp: 14, messenger: 3, native: 2, total: 27 },
+    isPublic: true,
+    isActive: true,
+    isPremium: true,
+    createdAt: '2026-07-12T09:15:00.000Z',
+    lastActiveAt: '2026-11-24T10:15:00.000Z',
+    workMode: 'both',
+    startingPrice: 500,
+    visitFee: 250,
+    responseTimeText: 'সাধারণত ১০ মিনিটে উত্তর দেন',
+    coverageRadiusKm: 30,
+    workingHours: 'প্রতিদিন · সকাল ৮টা – রাত ৯টা',
+    availableToday: true,
+    paymentMethods: ['ক্যাশ', 'বিকাশ', 'নগদ'],
+    warrantyText: '৭ দিন',
+    supportedBrands: ['Walton', 'Gree', 'Samsung', 'LG', 'Singer', 'Minister', 'Vision'],
+    trainingCert: 'বিটিইবি টেকনিক্যাল সার্টিফিকেট',
+    workPhotos: [WORK_IMG_ELEC, WORK_IMG_AC, WORK_IMG_CARP, WORK_IMG_PLUMB],
+    priceList: [
+      { service: 'ফ্যান বা লাইট লাগানো', priceFrom: 300 },
+      { service: 'এসি সার্ভিসিং', priceFrom: 800 },
+      { service: 'ফ্রিজের গ্যাস রিফিল', priceFrom: 2200 },
+      { service: 'কম্প্রেসর পরিবর্তন', priceFrom: 2800 }
+    ],
+    serviceDetails: [
+      { categoryKey: 'ac_technician', title: 'এসি', items: ['এসি সার্ভিসিং', 'গ্যাস রিফিল', 'এসি ফিটিং'] },
+      { categoryKey: 'fridge_repair', title: 'ফ্রিজ', items: ['ডিপ ফ্রিজ', 'নন-ফ্রস্ট ফ্রিজ'] },
+      { categoryKey: 'electrician', title: 'ইলেকট্রিক', items: ['হাউজ ওয়্যারিং', 'সুইচ বোর্ড মেরামত', 'আইপিএস সংযোগ'] }
+    ],
+    reviews: []
+  },
+  {
+    id: 'prof_8',
+    user: 'usr_8',
+    fullName: 'MD Tayub Ali',
+    phone: '01733777473',
+    age: 27,
+    gender: 'male',
+    locationIndex: 0,
+    division: 'Dhaka',
+    district: 'Dhaka',
+    thana: 'মিরপুর',
+    serviceArea: 'মিরপুর',
+    serviceAreasList: ['মিরপুর-১০', 'মিরপুর-১', 'মিরপুর-১২', 'পল্লবী', 'কাজীপাড়া', 'শ্যামলী'],
+    fullAddress: 'সেকশন-১০, মিরপুর, ঢাকা-১২১৬',
+    role: 'worker',
+    primaryCategory: 'fridge_repair',
+    specialties: ['tv_repair', 'plumber'],
+    experienceYears: 3,
+    rating: 4.8,
+    jobsCompleted: 11,
+    bio: 'মিরপুর এলাকায় ৩ বছরের অভিজ্ঞতায় ফ্রিজ, স্মার্ট এলইডি টিভি ও প্লাম্বিং সার্ভিসিং কাজ করি। নির্ধারিত সময়ে নির্ভরযোগ্য ও সাশ্রয়ী সমাধান।',
+    socialLinks: {},
+    profilePhoto: WORK_IMG_PLUMB,
+    slug: 'md-tayub-ali',
+    verification: { nidVerified: true, skillVerified: true, trustedWorker: true, premiumUser: false, approved: true, phoneVerified: true, approvedAt: '2026-09-01T11:20:00.000Z' },
+    profileViews: 192,
+    shareCount: { facebook: 5, whatsapp: 11, messenger: 2, native: 3, total: 21 },
+    isPublic: true,
+    isActive: true,
+    isPremium: true,
+    createdAt: '2026-09-01T11:20:00.000Z',
+    lastActiveAt: '2026-11-25T16:45:00.000Z',
+    workMode: 'home',
+    startingPrice: 500,
+    visitFee: 200,
+    responseTimeText: 'সাধারণত ১৫ মিনিটে উত্তর দেন',
+    coverageRadiusKm: 15,
+    workingHours: 'শনি–বৃহস্পতি · সকাল ৯টা – রাত ৯টা',
+    availableToday: true,
+    paymentMethods: ['ক্যাশ', 'বিকাশ', 'নগদ'],
+    warrantyText: '৭ দিন',
+    supportedBrands: ['Samsung', 'Walton', 'Sony', 'LG', 'Singer', 'Vision'],
+    workPhotos: [WORK_IMG_PLUMB, WORK_IMG_CARP, WORK_IMG_AC, WORK_IMG_ELEC],
+    priceList: [
+      { service: 'ফ্রিজ চেকআপ ও মেরামত', priceFrom: 500 },
+      { service: 'ফ্রিজের গ্যাস রিফিল', priceFrom: 2400 },
+      { service: 'টিভি পাওয়ার বোর্ড মেরামত', priceFrom: 900 },
+      { service: 'কল বা বেসিন ঠিক করা', priceFrom: 500 }
+    ],
+    serviceDetails: [
+      { categoryKey: 'fridge_repair', title: 'ফ্রিজ', items: ['ফ্রিজ সার্ভিসিং', 'থার্মোস্ট্যাট পরিবর্তন', 'গ্যাস রিফিল'] },
+      { categoryKey: 'tv_repair', title: 'টিভি', items: ['স্মার্ট টিভি', 'এলইডি টিভি ব্যাকলাইট'] },
+      { categoryKey: 'plumber', title: 'প্লাম্বিং', items: ['কল ও বেসিন', 'পাইপ লিকেজ মেরামত'] }
+    ],
+    reviews: []
+  },
+  {
+    id: 'prof_9',
+    user: 'usr_9',
+    fullName: 'Ac repairing centre',
+    phone: '01717968098',
+    age: 37,
+    gender: 'male',
+    locationIndex: 0,
+    division: 'Dhaka',
+    district: 'Dhaka',
+    thana: 'বাড্ডা',
+    serviceArea: 'বাড্ডা',
+    serviceAreasList: ['বাড্ডা (প্রধান)', 'গুলশান', 'বনানী', 'রামপুরা', 'বারিধারা'],
+    fullAddress: 'মধ্য বাড্ডা, প্রগতি সরণি, ঢাকা',
+    role: 'worker',
+    primaryCategory: 'ac_technician',
+    specialties: ['fridge_repair'],
+    experienceYears: 14,
+    rating: 5.0,
+    jobsCompleted: 1,
+    bio: '১৪ বছরের অভিজ্ঞতাসম্পন্ন বাড্ডা ও গুলশান এলাকার নির্ভরযোগ্য এসি ও ফ্রিজ মেরামত কেন্দ্র। কমার্শিয়াল ও আবাসিক উভয় ধরনের এসির সার্ভিস দেওয়া হয়।',
+    socialLinks: {},
+    profilePhoto: WORK_IMG_AC,
+    slug: 'ac-repairing-centre',
+    verification: { nidVerified: true, skillVerified: true, trustedWorker: true, premiumUser: false, approved: true, phoneVerified: true, approvedAt: '2026-06-15T10:00:00.000Z' },
+    profileViews: 178,
+    shareCount: { facebook: 4, whatsapp: 9, messenger: 1, native: 1, total: 15 },
+    isPublic: true,
+    isActive: true,
+    isPremium: false,
+    createdAt: '2026-06-15T10:00:00.000Z',
+    lastActiveAt: '2026-11-22T12:00:00.000Z',
+    workMode: 'both',
+    startingPrice: 800,
+    visitFee: 300,
+    responseTimeText: 'সাধারণত ১০ মিনিটে উত্তর দেন',
+    coverageRadiusKm: 20,
+    workingHours: 'প্রতিদিন · সকাল ৮টা – রাত ১০টা',
+    availableToday: true,
+    paymentMethods: ['ক্যাশ', 'বিকাশ', 'নগদ'],
+    warrantyText: '১০ দিন',
+    supportedBrands: ['Gree', 'General', 'Daikin', 'LG', 'Walton', 'Carrier', 'Midea'],
+    workPhotos: [WORK_IMG_AC, WORK_IMG_ELEC, WORK_IMG_PLUMB],
+    priceList: [
+      { service: 'এসি সার্ভিসিং', priceFrom: 800 },
+      { service: 'এসি লাগানো', priceFrom: 2000 },
+      { service: 'এসির গ্যাস রিফিল', priceFrom: 2200 }
+    ],
+    serviceDetails: [
+      { categoryKey: 'ac_technician', title: 'এসি', items: ['স্প্লিট এসি', 'ক্যাসট এসি', 'ইনভার্টার এসি'] },
+      { categoryKey: 'fridge_repair', title: 'ফ্রিজ', items: ['ফ্রিজ মেরামত', 'গ্যাস চার্জিং'] }
+    ],
+    reviews: [
+      {
+        id: 'rev_seed_badda',
+        reviewerName: 'Tariqul Islam',
+        rating: 5,
+        comment: 'সময়মতো এসে এসি সুন্দরভাবে সার্ভিসিং করে দিয়েছেন।',
+        createdAt: '2026-09-18T11:00:00.000Z',
+        jobTag: 'এসি',
+        subRatings: { quality: 5, pricing: 5, punctuality: 5, behavior: 5 }
+      }
+    ]
+  },
+  {
+    id: 'prof_10',
+    user: 'usr_10',
+    fullName: 'Mohammad Shamim',
+    phone: '01644549105',
+    age: 35,
+    gender: 'male',
+    locationIndex: 0,
+    division: 'Dhaka',
+    district: 'Dhaka',
+    thana: 'খিলগাঁও',
+    serviceArea: 'খিলগাঁও',
+    serviceAreasList: ['খিলগাঁও (প্রধান)', 'রামপুরা', 'মালিবাগ', 'মগবাজার', 'মতিঝিল', 'ধানমন্ডি'],
+    fullAddress: 'তালতলা, খিলগাঁও, ঢাকা-১২১৯',
+    role: 'worker',
+    primaryCategory: 'ac_technician',
+    specialties: ['fridge_repair', 'electrician'],
+    experienceYears: 12,
+    rating: 5.0,
+    jobsCompleted: 2,
+    bio: '১২ বছরের অভিজ্ঞতায় খিলগাঁও ও ঢাকা সিটির ভেতর দ্রুত এসি সার্ভিসিং, ওয়্যারিং ও ফ্রিজ মেরামত কাজ করে থাকি।',
+    socialLinks: {},
+    profilePhoto: WORK_IMG_ELEC,
+    slug: 'mohammad-shamim',
+    verification: { nidVerified: true, skillVerified: true, trustedWorker: true, premiumUser: false, approved: true, phoneVerified: true, approvedAt: '2026-06-28T14:00:00.000Z' },
+    profileViews: 210,
+    shareCount: { facebook: 6, whatsapp: 12, messenger: 2, native: 2, total: 22 },
+    isPublic: true,
+    isActive: true,
+    isPremium: false,
+    createdAt: '2026-06-28T14:00:00.000Z',
+    lastActiveAt: '2026-11-23T18:00:00.000Z',
+    workMode: 'home',
+    startingPrice: 700,
+    visitFee: 300,
+    responseTimeText: 'সাধারণত ১০ মিনিটে উত্তর দেন',
+    coverageRadiusKm: 20,
+    workingHours: 'প্রতিদিন · সকাল ৮টা – রাত ৯টা',
+    availableToday: true,
+    paymentMethods: ['ক্যাশ', 'বিকাশ', 'রকেট'],
+    warrantyText: '৭ দিন',
+    supportedBrands: ['Gree', 'Walton', 'LG', 'Samsung', 'General', 'Singer'],
+    workPhotos: [WORK_IMG_AC, WORK_IMG_ELEC, WORK_IMG_CARP],
+    priceList: [
+      { service: 'এসি সার্ভিসিং', priceFrom: 700 },
+      { service: 'এসি লাগানো', priceFrom: 2000 },
+      { service: 'ফ্যান বা লাইট লাগানো', priceFrom: 300 }
+    ],
+    serviceDetails: [
+      { categoryKey: 'ac_technician', title: 'এসি', items: ['এসি সার্ভিসিং', 'লিকেজ ফিক্স', 'গ্যাস চার্জিং'] },
+      { categoryKey: 'electrician', title: 'ইলেকট্রিক', items: ['সার্কিট ব্রেকার', 'ডিস্ট্রিবিউশন বোর্ড'] }
+    ],
+    reviews: [
+      {
+        id: 'rev_seed_shamim_1',
+        reviewerName: 'Mahmudul Hasan',
+        rating: 5,
+        comment: 'খুব যত্ন নিয়ে কাজ করেন এবং খরচও সাশ্রয়ী।',
+        createdAt: '2026-10-02T15:30:00.000Z',
+        jobTag: 'এসি',
+        subRatings: { quality: 5, pricing: 5, punctuality: 5, behavior: 5 }
+      }
+    ]
+  },
+  {
+    id: 'prof_11',
+    user: 'usr_11',
+    fullName: 'MD Al Amin Sarker',
+    phone: '01733777473',
+    age: 29,
+    gender: 'male',
+    locationIndex: 0,
+    division: 'Dhaka',
+    district: 'Dhaka',
+    thana: 'মিরপুর',
+    serviceArea: 'মিরপুর',
+    serviceAreasList: ['মিরপুর (প্রধান)', 'শ্যামলী', 'আদাবর', 'মোহাম্মদপুর', 'উত্তরা'],
+    fullAddress: 'মিরপুর-১, মাজার রোড, ঢাকা-১২১৬',
+    role: 'worker',
+    primaryCategory: 'ac_technician',
+    specialties: ['fridge_repair', 'washing_machine'],
+    experienceYears: 5,
+    rating: 5.0,
+    jobsCompleted: 4,
+    bio: 'মিরপুর ও শ্যামলী অঞ্চলে এসি, ফ্রিজ ও ওয়াশিং মেশিন সার্ভিসিংয়ের নির্ভরযোগ্য টেকনিশিয়ান।',
+    socialLinks: {},
+    profilePhoto: WORK_IMG_AC,
+    slug: 'md-al-amin-sarker',
+    verification: { nidVerified: true, skillVerified: true, trustedWorker: true, premiumUser: false, approved: true, phoneVerified: true, approvedAt: '2026-07-22T15:30:00.000Z' },
+    profileViews: 268,
+    shareCount: { facebook: 9, whatsapp: 15, messenger: 3, native: 4, total: 31 },
+    isPublic: true,
+    isActive: true,
+    isPremium: false,
+    createdAt: '2026-07-22T15:30:00.000Z',
+    lastActiveAt: '2026-11-25T14:20:00.000Z',
+    workMode: 'both',
+    startingPrice: 600,
+    visitFee: 250,
+    responseTimeText: 'সাধারণত ৮ মিনিটে উত্তর দেন',
+    coverageRadiusKm: 18,
+    workingHours: 'প্রতিদিন · সকাল ৮টা – রাত ১০টা',
+    availableToday: true,
+    paymentMethods: ['ক্যাশ', 'বিকাশ', 'নগদ'],
+    warrantyText: '৭ দিন',
+    supportedBrands: ['Gree', 'LG', 'Walton', 'Samsung', 'Midea', 'Haier'],
+    workPhotos: [WORK_IMG_AC, WORK_IMG_PLUMB, WORK_IMG_ELEC],
+    priceList: [
+      { service: 'এসি সার্ভিসিং', priceFrom: 600 },
+      { service: 'ওয়াশিং মেশিন সার্ভিসিং', priceFrom: 800 },
+      { service: 'ফ্রিজের গ্যাস রিফিল', priceFrom: 2400 }
+    ],
+    serviceDetails: [
+      { categoryKey: 'ac_technician', title: 'এসি', items: ['স্প্লিট এসি', 'ইনভার্টার এসি', 'গ্যাস রিফিল'] },
+      { categoryKey: 'washing_machine', title: 'ওয়াশিং মেশিন', items: ['ড্রাম ক্লিনিং', 'মোটর ও ড্রেন পাম্প'] }
+    ],
+    reviews: [
+      {
+        id: 'rev_seed_alamin_1',
+        reviewerName: 'Nadia Chowdhury',
+        rating: 5,
+        comment: 'দ্রুত এসে ওয়াশিং মেশিনের সমস্যা ঠিক করে দিয়েছেন।',
+        createdAt: '2026-10-08T10:15:00.000Z',
+        jobTag: 'ওয়াশিং মেশিন',
+        subRatings: { quality: 5, pricing: 5, punctuality: 5, behavior: 5 }
+      }
+    ]
   },
   {
     id: 'prof_1',
@@ -106,8 +735,10 @@ const SEED_PROFILES: Profile[] = [
     locationIndex: 0,
     division: 'Khulna',
     district: 'Kushtia',
+    thana: 'কুষ্টিয়া সদর',
     serviceArea: 'কুষ্টিয়া সদর',
-    fullAddress: 'মধ্যবাজার, কর্মকার রোড, ভেড়ামারা, কুষ্টিয়া',
+    serviceAreasList: ['কুষ্টিয়া সদর (প্রধান)', 'মজমপুর', 'ভেড়ামারা', 'কুমারখালী'],
+    fullAddress: 'হাসপাতাল মোড়, কুষ্টিয়া সদর, কুষ্টিয়া',
     role: 'doctor',
     primaryCategory: 'general_physician',
     specialties: ['healthcare', 'emergency_services'],
@@ -118,13 +749,30 @@ const SEED_PROFILES: Profile[] = [
     socialLinks: { facebook: 'https://facebook.com/drmasud', website: 'https://masud-health.com.bd' },
     profilePhoto: 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?q=80&w=200&auto=format&fit=crop',
     slug: 'dr-masud-rana',
-    verification: { nidVerified: true, skillVerified: true, trustedWorker: true, premiumUser: true, approved: true, phoneVerified: true, approvedAt: new Date().toISOString() },
+    verification: { nidVerified: true, skillVerified: true, trustedWorker: true, premiumUser: true, approved: true, phoneVerified: true, approvedAt: '2026-02-14T09:00:00.000Z' },
     profileViews: 1240,
     shareCount: { facebook: 45, whatsapp: 52, messenger: 12, native: 15, total: 124 },
     isPublic: true,
     isActive: true,
     isPremium: true,
-    createdAt: new Date().toISOString()
+    createdAt: '2026-02-14T09:00:00.000Z',
+    lastActiveAt: '2026-11-25T10:00:00.000Z',
+    workMode: 'both',
+    startingPrice: 500,
+    visitFee: 500,
+    responseTimeText: 'সাধারণত ১৫ মিনিটে উত্তর দেন',
+    coverageRadiusKm: 20,
+    workingHours: 'প্রতিদিন · বিকাল ৪টা – রাত ৯টা',
+    availableToday: true,
+    paymentMethods: ['ক্যাশ', 'বিকাশ', 'নগদ'],
+    trainingCert: 'MBBS (DMC), BMDC Reg.',
+    priceList: [
+      { service: 'চেম্বার কনসাল্টেশন', priceFrom: 500 },
+      { service: 'হোম ভিজিট চিকিৎসা', priceFrom: 1200 }
+    ],
+    serviceDetails: [
+      { categoryKey: 'general_physician', title: 'মেডিসিন ও স্বাস্থ্যসেবা', items: ['সাধারণ রোগ চিকিৎসা', 'প্রেসক্রিপশন ও ফলোআপ', 'হোম ভিজিট'] }
+    ]
   },
   {
     id: 'prof_2',
@@ -136,7 +784,9 @@ const SEED_PROFILES: Profile[] = [
     locationIndex: 5,
     division: 'Khulna',
     district: 'Kushtia',
+    thana: 'ভেড়ামারা',
     serviceArea: 'ভেড়ামারা ও রথপাড়া',
+    serviceAreasList: ['ভেড়ামারা', 'রথপাড়া', 'বাহাদুরপুর'],
     fullAddress: 'মধ্যবাজার, কর্মকার রোড, ভেড়ামারা, কুষ্টিয়া',
     role: 'worker',
     primaryCategory: 'tailoring',
@@ -148,13 +798,27 @@ const SEED_PROFILES: Profile[] = [
     socialLinks: { facebook: 'https://facebook.com/jesmintailor' },
     profilePhoto: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?q=80&w=200&auto=format&fit=crop',
     slug: 'jesmin-tailoring',
-    verification: { nidVerified: true, skillVerified: true, trustedWorker: true, premiumUser: false, approved: true, phoneVerified: true, approvedAt: new Date().toISOString() },
+    verification: { nidVerified: true, skillVerified: true, trustedWorker: true, premiumUser: false, approved: true, phoneVerified: true, approvedAt: '2026-03-02T10:00:00.000Z' },
     profileViews: 412,
     shareCount: { facebook: 12, whatsapp: 19, messenger: 5, native: 4, total: 40 },
     isPublic: true,
     isActive: true,
     isPremium: false,
-    createdAt: new Date().toISOString()
+    createdAt: '2026-03-02T10:00:00.000Z',
+    lastActiveAt: '2026-11-24T17:00:00.000Z',
+    workMode: 'shop',
+    startingPrice: 350,
+    coverageRadiusKm: 10,
+    workingHours: 'শনি–বৃহস্পতি · সকাল ১০টা – রাত ৮টা',
+    availableToday: true,
+    paymentMethods: ['ক্যাশ', 'বিকাশ', 'নগদ'],
+    priceList: [
+      { service: 'থ্রি-পিস সেলাই', priceFrom: 450 },
+      { service: 'ব্লাউজ ও কাস্টম ড্রেস', priceFrom: 350 }
+    ],
+    serviceDetails: [
+      { categoryKey: 'tailoring', title: 'দর্জি ও বুটিক', items: ['মেয়েদের থ্রি-পিস', 'ব্লাউজ ও গাউন', 'কাস্টম ইউনিফর্ম'] }
+    ]
   },
   {
     id: 'prof_3',
@@ -166,8 +830,10 @@ const SEED_PROFILES: Profile[] = [
     locationIndex: 6,
     division: 'Khulna',
     district: 'Khulna',
+    thana: 'খুলনা সদর',
     serviceArea: 'খুলনা সিটি কর্পোরেশন এলাকা',
-    fullAddress: 'মধ্যবাজার, কর্মকার রোড, ভেড়ামারা, কুষ্টিয়া',
+    serviceAreasList: ['খুলনা সদর', 'সোনাডাঙ্গা', 'খালিশপুর', 'দৌলতপুর'],
+    fullAddress: 'শিববাড়ি মোড়, খুলনা সদর, খুলনা',
     role: 'worker',
     primaryCategory: 'electrician',
     specialties: ['ac_technician', 'emergency_services'],
@@ -178,13 +844,32 @@ const SEED_PROFILES: Profile[] = [
     socialLinks: {},
     profilePhoto: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=200&auto=format&fit=crop',
     slug: 'rahim-electrician-khulna',
-    verification: { nidVerified: true, skillVerified: true, trustedWorker: false, premiumUser: false, approved: true, phoneVerified: true, approvedAt: new Date().toISOString() },
+    verification: { nidVerified: true, skillVerified: true, trustedWorker: false, premiumUser: false, approved: true, phoneVerified: true, approvedAt: '2026-03-20T11:00:00.000Z' },
     profileViews: 320,
     shareCount: { facebook: 8, whatsapp: 10, messenger: 2, native: 3, total: 23 },
     isPublic: true,
     isActive: true,
     isPremium: false,
-    createdAt: new Date().toISOString()
+    createdAt: '2026-03-20T11:00:00.000Z',
+    lastActiveAt: '2026-11-24T12:00:00.000Z',
+    workMode: 'home',
+    startingPrice: 300,
+    visitFee: 200,
+    responseTimeText: 'সাধারণত ১০ মিনিটে উত্তর দেন',
+    coverageRadiusKm: 20,
+    workingHours: 'প্রতিদিন · সকাল ৮টা – রাত ১০টা',
+    availableToday: true,
+    paymentMethods: ['ক্যাশ', 'বিকাশ', 'নগদ'],
+    warrantyText: '৭ দিন',
+    workPhotos: [WORK_IMG_ELEC, WORK_IMG_AC, WORK_IMG_PLUMB],
+    priceList: [
+      { service: 'ফ্যান বা লাইট লাগানো', priceFrom: 300 },
+      { service: 'সুইচ বা সকেট ঠিক করা', priceFrom: 300 },
+      { service: 'আইপিএস সংযোগ ও মেরামত', priceFrom: 800 }
+    ],
+    serviceDetails: [
+      { categoryKey: 'electrician', title: 'ইলেকট্রিক ওয়্যারিং', items: ['হাউজ ওয়্যারিং', 'থ্রি-ফেজ লাইন', 'আইপিএস ও সাব-মিটার'] }
+    ]
   },
   {
     id: 'prof_4',
@@ -196,8 +881,10 @@ const SEED_PROFILES: Profile[] = [
     locationIndex: 3,
     division: 'Khulna',
     district: 'Kushtia',
+    thana: 'মিরপুর',
     serviceArea: 'মিরপুর ও ভেড়ামারা',
-    fullAddress: 'মধ্যবাজার, কর্মকার রোড, ভেড়ামারা, কুষ্টিয়া',
+    serviceAreasList: ['মিরপুর', 'ভেড়ামারা', 'কুষ্টিয়া সদর'],
+    fullAddress: 'মিরপুর বাজার রোড, কুষ্টিয়া',
     role: 'contractor',
     primaryCategory: 'civil_engineer',
     specialties: ['construction', 'land_services'],
@@ -208,13 +895,30 @@ const SEED_PROFILES: Profile[] = [
     socialLinks: { linkedin: 'https://linkedin.com/in/amitengineer', website: 'https://amitconstruction.bd' },
     profilePhoto: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?q=80&w=200&auto=format&fit=crop',
     slug: 'amit-civil-engineer',
-    verification: { nidVerified: true, skillVerified: true, trustedWorker: true, premiumUser: true, approved: true, phoneVerified: true, approvedAt: new Date().toISOString() },
+    verification: { nidVerified: true, skillVerified: true, trustedWorker: true, premiumUser: true, approved: true, phoneVerified: true, approvedAt: '2026-04-05T10:30:00.000Z' },
     profileViews: 852,
     shareCount: { facebook: 34, whatsapp: 41, messenger: 10, native: 8, total: 93 },
     isPublic: true,
     isActive: true,
     isPremium: true,
-    createdAt: new Date().toISOString()
+    createdAt: '2026-04-05T10:30:00.000Z',
+    lastActiveAt: '2026-11-25T09:00:00.000Z',
+    workMode: 'both',
+    startingPrice: 2000,
+    visitFee: 500,
+    coverageRadiusKm: 40,
+    workingHours: 'প্রতিদিন · সকাল ৮টা – সন্ধ্যা ৭টা',
+    availableToday: true,
+    paymentMethods: ['ক্যাশ', 'ব্যাংক ট্রান্সফার', 'বিকাশ'],
+    trainingCert: 'B.Sc in Civil Engineering',
+    workPhotos: [WORK_IMG_CARP, WORK_IMG_ELEC, WORK_IMG_PLUMB],
+    priceList: [
+      { service: 'বিল্ডিং ড্রয়িং ও সয়েল টেস্ট পরামর্শ', priceFrom: 2000 },
+      { service: 'সাইট সুপারভিশন', priceFrom: 5000 }
+    ],
+    serviceDetails: [
+      { categoryKey: 'civil_engineer', title: 'নির্মাণ ও ইঞ্জিনিয়ারিং', items: ['ভবন নকশা ও প্ল্যান', 'সুপারভিশন', 'রেনোভেশন কন্ট্রাক্ট'] }
+    ]
   },
   {
     id: 'prof_5',
@@ -226,8 +930,10 @@ const SEED_PROFILES: Profile[] = [
     locationIndex: 0,
     division: 'Khulna',
     district: 'Kushtia',
+    thana: 'কুষ্টিয়া সদর',
     serviceArea: 'কুষ্টিয়া জেলা',
-    fullAddress: 'মধ্যবাজার, কর্মকার রোড, ভেড়ামারা, কুষ্টিয়া',
+    serviceAreasList: ['কুষ্টিয়া সদর', 'হাসপাতাল গেট', 'মজমপুর'],
+    fullAddress: 'সদর হাসপাতাল গেট, কুষ্টিয়া',
     role: 'business',
     primaryCategory: 'pharmacy_medicine',
     specialties: ['grocery_retail', 'emergency_services'],
@@ -238,13 +944,26 @@ const SEED_PROFILES: Profile[] = [
     socialLinks: { facebook: 'https://facebook.com/carepharmacykushtia' },
     profilePhoto: 'https://images.unsplash.com/photo-1586015555751-63bb77f4322a?q=80&w=200&auto=format&fit=crop',
     slug: 'care-pharmacy-med',
-    verification: { nidVerified: true, skillVerified: true, trustedWorker: true, premiumUser: true, approved: true, phoneVerified: true, approvedAt: new Date().toISOString() },
+    verification: { nidVerified: true, skillVerified: true, trustedWorker: true, premiumUser: true, approved: true, phoneVerified: true, approvedAt: '2026-04-18T12:00:00.000Z' },
     profileViews: 990,
     shareCount: { facebook: 50, whatsapp: 30, messenger: 15, native: 12, total: 107 },
     isPublic: true,
     isActive: true,
     isPremium: true,
-    createdAt: new Date().toISOString()
+    createdAt: '2026-04-18T12:00:00.000Z',
+    lastActiveAt: '2026-11-26T08:00:00.000Z',
+    workMode: 'both',
+    startingPrice: 100,
+    coverageRadiusKm: 15,
+    workingHours: 'প্রতিদিন · ২৪ ঘণ্টা খোলা',
+    availableToday: true,
+    paymentMethods: ['ক্যাশ', 'বিকাশ', 'নগদ', 'রকেট'],
+    priceList: [
+      { service: 'জরুরি মেডিসিন হোম ডেলিভারি', priceFrom: 100 }
+    ],
+    serviceDetails: [
+      { categoryKey: 'pharmacy_medicine', title: 'ফার্মেসি ও জরুরি সেবা', items: ['প্রেসক্রিপশন মেডিসিন', 'অক্সিজেন ও ইনজেকশন সাপ্লাই'] }
+    ]
   }
 ];
 
@@ -268,8 +987,8 @@ const SEED_JOBS: Record<string, Job> = {
   job_2: {
     id: 'job_2',
     userId: 'usr_2',
-    title: '৫০ জন কর্মীর জন্য কাস্টম কারখানার ইউনিফর্ম',
-    description: 'আমাদের ভেড়ামারা ডেকোরেশন কারখানার জন্য ৫০ সেট নতুন কটন ইউনিফর্ম সেলাই করা আবশ্যক। ডিজাইন ও কাপড় আমরা সরবরাহ করব। গুণগত সেলাই সম্পন্ন কারিগর আবশ্যক।',
+    title: '৫০ সেট কাস্টম কারখানার ইউনিফর্ম সেলাই',
+    description: 'আমাদের ভেড়ামারা ডেকোরেশন কারখানার জন্য ৫০ সেট নতুন কটন ইউনিফর্ম সেলাই করা আবশ্যক। ডিজাইন ও কাপড় আমরা সরবরাহ করব। গুণগত সেলাই সম্পন্ন কর্মী আবশ্যক।',
     category: 'tailoring',
     division: 'Khulna',
     district: 'Kushtia',
@@ -285,7 +1004,7 @@ const SEED_JOBS: Record<string, Job> = {
 
 class DBStore {
   public schema!: Schema;
-  private db: any = clientDb;
+  private db: admin.firestore.Firestore | null = adminDb;
   public activityLogs: { id: string; name: string; actionBn: string; actionEn: string; time: string; timestamp: number }[] = [
     {
       id: 'log_seed_1',
@@ -331,7 +1050,52 @@ class DBStore {
 
   constructor() {
     this.init();
-    this.syncFromFirestore();
+    const lockPath = path.join(DATA_DIR, 'reset_trigger.lock');
+    if (fs.existsSync(lockPath)) {
+      console.log('🚨 Python manual reset lockfile discovered! Triggering clean database purge and synchronization...');
+      this.wipeAndRebuildDbFromLock(lockPath);
+    } else {
+      this.syncFromFirestore();
+    }
+  }
+
+  private async clearFirestoreCollections() {
+    if (!this.db) return;
+    try {
+      console.log('🧹 Wiping all Firestore collections because of a Python manual database reset lock...');
+      const collections = ['users', 'profiles', 'jobs', 'analytics', 'outreachLeads', 'outreachCampaigns'];
+      for (const colName of collections) {
+        const snap = await this.db.collection(colName).get();
+        if (snap.size > 0) {
+          const batch = this.db.batch();
+          snap.forEach((doc) => {
+            batch.delete(doc.ref);
+          });
+          await batch.commit();
+          console.log(`🧹 Wiped Firestore collection: ${colName}`);
+        }
+      }
+      console.log('✅ Firestore wipe completed successfully!');
+    } catch (err: any) {
+      console.error('Failed to wipe Firestore collections:', err.message || err);
+    }
+  }
+
+  public async wipeAndRebuildDbFromLock(lockPath: string) {
+    if (this.db) {
+      await this.clearFirestoreCollections();
+    }
+    try {
+      if (fs.existsSync(lockPath)) {
+        fs.unlinkSync(lockPath);
+        console.log('🔓 Removed reset lockfile successfully.');
+      }
+    } catch (e: any) {
+      console.error('Error removing lockfile:', e.message);
+    }
+    // Now upload our local db.json data directly to Firestore
+    await this.syncToFirestore();
+    console.log('🎉 Successfully rebuilt both local DB and Cloud Firestore with clean reset data!');
   }
 
   private init() {
@@ -343,21 +1107,18 @@ class DBStore {
       users: SEED_USERS.reduce((acc, u) => ({ ...acc, [u.id]: u }), {}),
       profiles: SEED_PROFILES.reduce((acc, p) => ({ ...acc, [p.id]: p }), {}),
       jobs: SEED_JOBS,
+      conversations: {},
+      chatMessages: {},
+      orders: {},
+      b2bRequests: {},
       analytics: {
         dailyVisitors: {},
         registrations: {}
-      }
+      },
+      outreachLeads: {},
+      outreachCampaigns: {},
+      siteSettings: JSON.parse(JSON.stringify(DEFAULT_SITE_SETTINGS))
     };
-
-    // Populate past 7 days seed analytics
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      const dateStr = d.toISOString().split('T')[0];
-      // realistic curve
-      initialSchema.analytics.dailyVisitors[dateStr] = 120 + Math.floor(Math.random() * 80);
-      initialSchema.analytics.registrations[dateStr] = 2 + Math.floor(Math.random() * 4);
-    }
 
     if (!fs.existsSync(DB_FILE)) {
       fs.writeFileSync(DB_FILE, JSON.stringify(initialSchema, null, 2), 'utf-8');
@@ -371,6 +1132,98 @@ class DBStore {
         if (!this.schema.jobs) {
           this.schema.jobs = SEED_JOBS;
         }
+        // Normalize any legacy "কারিগর" phrasing in persisted jobs/profiles/settings to "কর্মী"
+        const replaceWorkerTerm = (val: string) =>
+          val
+            .replace(/কারিগরদের/g, 'কর্মীদের')
+            .replace(/কারিগররাই/g, 'কর্মীরাই')
+            .replace(/কারিগররা/g, 'কর্মীরা')
+            .replace(/কারিগরকে/g, 'কর্মীকে')
+            .replace(/কারিগরের/g, 'কর্মীর')
+            .replace(/কারিগর/g, 'কর্মী');
+
+        Object.values(this.schema.jobs).forEach((j) => {
+          if (j?.description) j.description = replaceWorkerTerm(j.description);
+          if (j?.title) j.title = replaceWorkerTerm(j.title);
+        });
+        Object.values(this.schema.profiles || {}).forEach((p) => {
+          if (p?.bio) p.bio = replaceWorkerTerm(p.bio);
+        });
+        if (!this.schema.conversations) {
+          this.schema.conversations = {};
+        }
+        if (!this.schema.chatMessages) {
+          this.schema.chatMessages = {};
+        }
+        if (!this.schema.orders) {
+          this.schema.orders = {};
+        }
+        if (!this.schema.b2bRequests) {
+          this.schema.b2bRequests = {};
+        }
+        if (!this.schema.outreachLeads) {
+          this.schema.outreachLeads = {};
+        }
+        if (!this.schema.outreachCampaigns) {
+          this.schema.outreachCampaigns = {};
+        }
+        if (!this.schema.siteSettings) {
+          this.schema.siteSettings = JSON.parse(JSON.stringify(DEFAULT_SITE_SETTINGS));
+        } else {
+          const s = this.schema.siteSettings;
+          const cleanSettings: any = { ...s };
+          const cleanBulkNumbers = (val: string) =>
+            replaceWorkerTerm(val)
+              .replace(/১০০\s*[–-]\s*২০০\s*(জন)?/g, 'বাল্ক')
+              .replace(/100\s*[–-]\s*200\s*/g, 'Bulk ');
+          Object.keys(cleanSettings).forEach((k) => {
+            if (typeof cleanSettings[k] === 'string') {
+              cleanSettings[k] = cleanBulkNumbers(cleanSettings[k]);
+            }
+          });
+          // Ensure BN mission fields stay in Bengali even if legacy English text was saved
+          if (cleanSettings.missionKickerBN && !/[\u0980-\u09FF]/.test(cleanSettings.missionKickerBN)) {
+            cleanSettings.missionKickerBN = DEFAULT_SITE_SETTINGS.missionKickerBN;
+          }
+          // Merge missing canonical categories if persisted list is missing newer grouped categories (e.g. specialists/merchants)
+          const existingCats: CmsCategoryItem[] = Array.isArray(cleanSettings.dynamicCategories)
+            ? cleanSettings.dynamicCategories
+            : [];
+          const mergedCats = normalizeCategoriesList([
+            ...existingCats.map((c) => ({
+              ...c,
+              subCategoriesBN: (c.subCategoriesBN || []).map((sub) =>
+                sub.replace(/১০০\s*[–-]\s*২০০/g, 'বাল্ক')
+              ),
+              subCategoriesEN: (c.subCategoriesEN || []).map((sub) =>
+                sub.replace(/100\s*[–-]\s*200/g, 'Bulk')
+              ),
+            })),
+            ...DEFAULT_DYNAMIC_CATEGORIES,
+          ]);
+          this.schema.siteSettings = {
+            ...JSON.parse(JSON.stringify(DEFAULT_SITE_SETTINGS)),
+            ...cleanSettings,
+            navLinks: Array.isArray(cleanSettings.navLinks) && cleanSettings.navLinks.length > 0
+              ? cleanSettings.navLinks
+              : DEFAULT_NAV_LINKS,
+            dynamicCategories: mergedCats,
+            popularAreas: Array.isArray(cleanSettings.popularAreas) && cleanSettings.popularAreas.length > 0
+              ? cleanSettings.popularAreas
+              : DEFAULT_POPULAR_AREAS,
+            sectionsVisibility: {
+              ...DEFAULT_SITE_SETTINGS.sectionsVisibility,
+              ...(this.schema.siteSettings.sectionsVisibility || {})
+            },
+            testimonials: Array.isArray(this.schema.siteSettings.testimonials) && this.schema.siteSettings.testimonials.length > 0
+              ? this.schema.siteSettings.testimonials.map((tm) => ({
+                  ...tm,
+                  quote: replaceWorkerTerm(tm.quote || ''),
+                  artisan: replaceWorkerTerm(tm.artisan || ''),
+                }))
+              : DEFAULT_SITE_SETTINGS.testimonials
+          };
+        }
         if (!this.schema.analytics) {
           this.schema.analytics = { dailyVisitors: {}, registrations: {} };
         }
@@ -381,16 +1234,16 @@ class DBStore {
           this.schema.analytics.registrations = {};
         }
 
-        // Loop to ensure the rolling 7 days calendar window is populated with realistic metrics
+        // Ensure rolling 7 days keys exist at 0 if not recorded yet (no fake counts)
         for (let i = 6; i >= 0; i--) {
           const d = new Date();
           d.setDate(d.getDate() - i);
           const dateStr = d.toISOString().split('T')[0];
-          if (!this.schema.analytics.dailyVisitors[dateStr]) {
-            this.schema.analytics.dailyVisitors[dateStr] = 85 + Math.floor(Math.random() * 75);
+          if (this.schema.analytics.dailyVisitors[dateStr] === undefined) {
+            this.schema.analytics.dailyVisitors[dateStr] = 0;
           }
-          if (!this.schema.analytics.registrations[dateStr]) {
-            this.schema.analytics.registrations[dateStr] = 1 + Math.floor(Math.random() * 3);
+          if (this.schema.analytics.registrations[dateStr] === undefined) {
+            this.schema.analytics.registrations[dateStr] = 0;
           }
         }
 
@@ -404,14 +1257,20 @@ class DBStore {
           });
         }
 
-        // Programmatically enforce Admin presence inside DB file in case it was overwritten/cleared
-        let adminUser = Object.values(this.schema.users).find((u: any) => u.email === 'admin@manpowerhub.com');
-        if (!adminUser) {
-          this.schema.users['usr_admin'] = SEED_USERS[0];
-          this.schema.profiles['prof_admin'] = SEED_PROFILES[0];
-        }
+        // Ensure all seed users & profiles exist (safe upsert for new real artisan profiles)
+        SEED_USERS.forEach((su) => {
+          if (!this.schema.users[su.id]) {
+            this.schema.users[su.id] = su;
+          }
+        });
 
-        // Enforce divisions, districts, custom serviceArea, allowed numbers, and correct address values on all profiles
+        SEED_PROFILES.forEach((sp) => {
+          if (!this.schema.profiles[sp.id]) {
+            this.schema.profiles[sp.id] = sp;
+          }
+        });
+
+        // Backfill missing rich fields without overwriting user/admin edits
         Object.keys(this.schema.profiles).forEach(id => {
           const profile = this.schema.profiles[id];
           if (!profile.fullAddress) {
@@ -422,7 +1281,27 @@ class DBStore {
           if (matchedSeed) {
             if (!profile.division) profile.division = matchedSeed.division || 'Khulna';
             if (!profile.district) profile.district = matchedSeed.district || 'Kushtia';
+            if (!profile.thana && matchedSeed.thana) profile.thana = matchedSeed.thana;
             if (!profile.serviceArea) profile.serviceArea = matchedSeed.serviceArea || 'ভেড়ামারা সকল এরিয়া';
+            if (!profile.serviceAreasList && matchedSeed.serviceAreasList) profile.serviceAreasList = matchedSeed.serviceAreasList;
+            if (!profile.workMode && matchedSeed.workMode) profile.workMode = matchedSeed.workMode;
+            if (profile.startingPrice === undefined && matchedSeed.startingPrice !== undefined) profile.startingPrice = matchedSeed.startingPrice;
+            if (profile.visitFee === undefined && matchedSeed.visitFee !== undefined) profile.visitFee = matchedSeed.visitFee;
+            if (!profile.responseTimeText && matchedSeed.responseTimeText) profile.responseTimeText = matchedSeed.responseTimeText;
+            if (profile.coverageRadiusKm === undefined && matchedSeed.coverageRadiusKm !== undefined) profile.coverageRadiusKm = matchedSeed.coverageRadiusKm;
+            if (!profile.workingHours && matchedSeed.workingHours) profile.workingHours = matchedSeed.workingHours;
+            if (profile.availableToday === undefined && matchedSeed.availableToday !== undefined) profile.availableToday = matchedSeed.availableToday;
+            if (!profile.paymentMethods && matchedSeed.paymentMethods) profile.paymentMethods = matchedSeed.paymentMethods;
+            if (!profile.warrantyText && matchedSeed.warrantyText) profile.warrantyText = matchedSeed.warrantyText;
+            if (!profile.supportedBrands && matchedSeed.supportedBrands) profile.supportedBrands = matchedSeed.supportedBrands;
+            if (!profile.trainingCert && matchedSeed.trainingCert) profile.trainingCert = matchedSeed.trainingCert;
+            if (!profile.workPhotos && matchedSeed.workPhotos) profile.workPhotos = matchedSeed.workPhotos;
+            if (!profile.priceList && matchedSeed.priceList) profile.priceList = matchedSeed.priceList;
+            if (!profile.serviceDetails && matchedSeed.serviceDetails) profile.serviceDetails = matchedSeed.serviceDetails;
+            if (!profile.lastActiveAt && matchedSeed.lastActiveAt) profile.lastActiveAt = matchedSeed.lastActiveAt;
+            if ((!profile.reviews || profile.reviews.length === 0) && matchedSeed.reviews && matchedSeed.reviews.length > 0) {
+              profile.reviews = matchedSeed.reviews;
+            }
           }
         });
 
@@ -437,142 +1316,128 @@ class DBStore {
 
   private async syncFromFirestore() {
     if (!this.db) return;
-    const start = performance.now();
     try {
-       console.log('🔄 Syncing local memory database with Cloud Firestore...');
-       
-       const usersSnap = await getDocs(collection(this.db, 'users'));
-       usersSnap.forEach((docRef) => {
-         this.schema.users[docRef.id] = docRef.data();
-       });
- 
-       const profilesSnap = await getDocs(collection(this.db, 'profiles'));
-       profilesSnap.forEach((docRef) => {
-         const profile = docRef.data() as Profile;
-         if (!profile.fullAddress) {
-           profile.fullAddress = 'মধ্যবাজার, কর্মকার রোড, ভেড়ামারা, কুষ্টিয়া';
-         }
-         profile.phone = sanitizePhoneNumber(profile.phone || '', profile.id);
-         this.schema.profiles[docRef.id] = profile;
-       });
- 
-       const jobsSnap = await getDocs(collection(this.db, 'jobs'));
-       jobsSnap.forEach((docRef) => {
-         this.schema.jobs[docRef.id] = docRef.data() as Job;
-       });
- 
-       const analyticsDoc = await getDoc(doc(this.db, 'analytics', 'counters'));
-       if (analyticsDoc.exists()) {
-         const data = analyticsDoc.data() || {};
-         if (!this.schema.analytics) {
-           this.schema.analytics = { dailyVisitors: {}, registrations: {} };
-         }
-         if (data.dailyVisitors) this.schema.analytics.dailyVisitors = data.dailyVisitors;
-         if (data.registrations) this.schema.analytics.registrations = data.registrations;
-       }
- 
-       const latency = Math.round(performance.now() - start);
-       firestoreProfileLogger.log(
-         'SYNC_IN',
-         'all',
-         'Database Fetch and Sync',
-         ['profiles', 'users', 'jobs'],
-         'SUCCESS',
-         latency
-       );
-       console.log(`✅ Cloud Firestore Sync successful: Synced ${usersSnap.size} users, ${profilesSnap.size} profiles, ${jobsSnap.size} jobs.`);
- 
-       if (usersSnap.size === 0) {
-         console.log('🌱 Cloud Firestore is empty. Uploading in-memory seed data to Firestore...');
-         await this.syncToFirestore();
-       } else {
-         this.saveLocally();
-       }
-     } catch (err: any) {
-       const latency = Math.round(performance.now() - start);
-       firestoreProfileLogger.log(
-         'SYNC_IN',
-         'all',
-         'Database Fetch and Sync',
-         ['profiles', 'users', 'jobs'],
-         'ERROR',
-         latency,
-         err.message || err.toString()
-       );
-       console.error('❌ Failed syncing database from Firestore:', err.message || err);
-       console.warn('⚠️ Cloud Firestore sync is disabled (possibly due to missing IAM permissions or uncreated database). Standing by with local standalone memory JSON DB.');
-       this.db = null;
-     }
-   }
- 
-   private async syncToFirestore() {
-     if (!this.db) return;
-     const start = performance.now();
-     try {
-       const batchSize = 100;
-       let batch = writeBatch(this.db);
-       let count = 0;
- 
-       for (const [id, user] of Object.entries(this.schema.users)) {
-         batch.set(doc(this.db, 'users', id), user);
-         count++;
-         if (count >= batchSize) {
-           await batch.commit();
-           batch = writeBatch(this.db);
-           count = 0;
-         }
-       }
- 
-       for (const [id, profile] of Object.entries(this.schema.profiles)) {
-         batch.set(doc(this.db, 'profiles', id), profile);
-         count++;
-         if (count >= batchSize) {
-           await batch.commit();
-           batch = writeBatch(this.db);
-           count = 0;
-         }
-       }
- 
-       for (const [id, job] of Object.entries(this.schema.jobs || {})) {
-         batch.set(doc(this.db, 'jobs', id), job);
-         count++;
-         if (count >= batchSize) {
-           await batch.commit();
-           batch = writeBatch(this.db);
-           count = 0;
-         }
-       }
- 
-       if (count > 0) {
-         await batch.commit();
-       }
- 
-       await setDoc(doc(this.db, 'analytics', 'counters'), this.schema.analytics || { dailyVisitors: {}, registrations: {} });
-       
-       const latency = Math.round(performance.now() - start);
-       firestoreProfileLogger.log(
-         'SYNC_OUT',
-         'batch',
-         'Database Upload and Sync',
-         ['profiles', 'users', 'jobs'],
-         'SUCCESS',
-         latency
-       );
-       console.log('🌱 Initial database uploaded to Cloud Firestore successfully.');
-     } catch (err: any) {
-       const latency = Math.round(performance.now() - start);
-       firestoreProfileLogger.log(
-         'SYNC_OUT',
-         'batch',
-         'Database Upload and Sync',
-         ['profiles', 'users', 'jobs'],
-         'ERROR',
-         latency,
-         err.message || err.toString()
-       );
-       console.error('Failed seeding to Firestore:', err);
-     }
-   }
+      console.log('🔄 Syncing local memory database with Cloud Firestore...');
+      
+      const usersSnap = await this.db.collection('users').get();
+      usersSnap.forEach((doc) => {
+        this.schema.users[doc.id] = doc.data();
+      });
+
+      const profilesSnap = await this.db.collection('profiles').get();
+      profilesSnap.forEach((doc) => {
+        const profile = doc.data() as Profile;
+        if (!profile.fullAddress) {
+          profile.fullAddress = 'মধ্যবাজার, কর্মকার রোড, ভেড়ামারা, কুষ্টিয়া';
+        }
+        profile.phone = sanitizePhoneNumber(profile.phone || '', profile.id);
+        this.schema.profiles[doc.id] = profile;
+      });
+
+      const jobsSnap = await this.db.collection('jobs').get();
+      jobsSnap.forEach((doc) => {
+        this.schema.jobs[doc.id] = doc.data() as Job;
+      });
+
+      const analyticsDoc = await this.db.collection('analytics').doc('counters').get();
+      if (analyticsDoc.exists) {
+        const data = analyticsDoc.data() || {};
+        if (!this.schema.analytics) {
+          this.schema.analytics = { dailyVisitors: {}, registrations: {} };
+        }
+        if (data.dailyVisitors) this.schema.analytics.dailyVisitors = data.dailyVisitors;
+        if (data.registrations) this.schema.analytics.registrations = data.registrations;
+      }
+
+      const siteSettingsDoc = await this.db.collection('siteSettings').doc('main').get();
+      if (siteSettingsDoc.exists) {
+        const remoteSettings = siteSettingsDoc.data() as Partial<SiteSettings>;
+        this.schema.siteSettings = {
+          ...JSON.parse(JSON.stringify(DEFAULT_SITE_SETTINGS)),
+          ...remoteSettings,
+          sectionsVisibility: {
+            ...DEFAULT_SITE_SETTINGS.sectionsVisibility,
+            ...(remoteSettings.sectionsVisibility || {}),
+          },
+          testimonials:
+            Array.isArray(remoteSettings.testimonials) && remoteSettings.testimonials.length > 0
+              ? remoteSettings.testimonials
+              : DEFAULT_SITE_SETTINGS.testimonials,
+        };
+      }
+
+      console.log(`✅ Cloud Firestore Sync successful: Synced ${usersSnap.size} users, ${profilesSnap.size} profiles, ${jobsSnap.size} jobs.`);
+
+      if (usersSnap.size === 0) {
+        console.log('🌱 Cloud Firestore is empty. Uploading in-memory seed data to Firestore...');
+        await this.syncToFirestore();
+      } else {
+        this.saveLocally();
+      }
+    } catch (err: any) {
+      console.warn('ℹ️ Firestore sync not active (normal for preview/sandbox environment):', err.message || err);
+      console.warn('⚠️ Standing by with local standalone memory JSON DB.');
+      this.db = null;
+    }
+  }
+
+  private async syncToFirestore() {
+    if (!this.db) return;
+    try {
+      const batchSize = 100;
+      let batch = this.db.batch();
+      let count = 0;
+
+      for (const [id, user] of Object.entries(this.schema.users)) {
+        batch.set(this.db.collection('users').doc(id), user);
+        count++;
+        if (count >= batchSize) {
+          await batch.commit();
+          batch = this.db.batch();
+          count = 0;
+        }
+      }
+
+      for (const [id, profile] of Object.entries(this.schema.profiles)) {
+        batch.set(this.db.collection('profiles').doc(id), profile);
+        count++;
+        if (count >= batchSize) {
+          await batch.commit();
+          batch = this.db.batch();
+          count = 0;
+        }
+      }
+
+      for (const [id, job] of Object.entries(this.schema.jobs || {})) {
+        batch.set(this.db.collection('jobs').doc(id), job);
+        count++;
+        if (count >= batchSize) {
+          await batch.commit();
+          batch = this.db.batch();
+          count = 0;
+        }
+      }
+
+      if (count > 0) {
+        await batch.commit();
+      }
+
+      // Sync outreach data if collections exist
+      for (const [id, lead] of Object.entries(this.schema.outreachLeads || {})) {
+        batch.set(this.db.collection('outreachLeads').doc(id), lead);
+      }
+      for (const [id, campaign] of Object.entries(this.schema.outreachCampaigns || {})) {
+        batch.set(this.db.collection('outreachCampaigns').doc(id), campaign);
+      }
+      await batch.commit();
+
+      await this.db.collection('analytics').doc('counters').set(this.schema.analytics || { dailyVisitors: {}, registrations: {} });
+      await this.db.collection('siteSettings').doc('main').set(this.getSiteSettings());
+      console.log('🌱 Initial database uploaded to Cloud Firestore successfully.');
+    } catch (err) {
+      console.error('Failed seeding to Firestore:', err);
+    }
+  }
 
   private saveLocally() {
     try {
@@ -669,15 +1534,19 @@ class DBStore {
         skillVerified: false,
         trustedWorker: false,
         premiumUser: false,
-        approved: true, // Auto-approve by default for convenience, admin retains manual toggle control
-        phoneVerified: true
+        approved: email.trim().toLowerCase() === 'technosparkhandset@gmail.com' || email.trim().toLowerCase() === 'admin@manpowerhub.com',
+        phoneVerified: false
       },
       profileViews: 0,
       shareCount: { facebook: 0, whatsapp: 0, messenger: 0, native: 0, total: 0 },
       isPublic: true,
       isActive: true,
       isPremium: false,
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
+      lastActiveAt: new Date().toISOString(),
+      workMode: 'both',
+      availableToday: true,
+      paymentMethods: ['ক্যাশ', 'বিকাশ', 'নগদ']
     };
 
     this.schema.users[userId] = newUser;
@@ -688,18 +1557,8 @@ class DBStore {
     this.save();
 
     if (this.db) {
-      setDoc(doc(this.db, 'users', userId), newUser).catch((e: any) => console.error('Firestore user creation write error:', e));
-      const writeStart = performance.now();
-      setDoc(doc(this.db, 'profiles', profId), newProfile)
-        .then(() => {
-          const latency = Math.round(performance.now() - writeStart);
-          firestoreProfileLogger.log('WRITE', profId, newProfile.fullName, Object.keys(newProfile), 'SUCCESS', latency);
-        })
-        .catch((e: any) => {
-          const latency = Math.round(performance.now() - writeStart);
-          firestoreProfileLogger.log('WRITE', profId, newProfile.fullName, Object.keys(newProfile), 'ERROR', latency, e.message || e.toString());
-          console.error('Firestore profile creation write error:', e);
-        });
+      this.db.collection('users').doc(userId).set(newUser).catch((e: any) => console.error('Firestore user creation write error:', e));
+      this.db.collection('profiles').doc(profId).set(newProfile).catch((e: any) => console.error('Firestore profile creation write error:', e));
     }
 
     return { user: newUser, profile: newProfile };
@@ -709,29 +1568,17 @@ class DBStore {
     const profile = this.getProfileByUserId(userId);
     if (!profile) return null;
 
-    if (updateData.phone) {
+    if (updateData.phone !== undefined) {
       updateData.phone = sanitizePhoneNumber(updateData.phone, profile.user);
     }
-    if (!updateData.fullAddress && !profile.fullAddress) {
-      updateData.fullAddress = 'মধ্যবাজার, কর্মকার রোড, ভেড়ামারা, কুষ্টিয়া';
-    }
+    updateData.lastActiveAt = new Date().toISOString();
 
     Object.assign(profile, updateData);
     this.addActivityLog(profile.fullName, 'নিজের প্রোফাইল বা ব্যবসার বিবরণী আপডেট করেছেন', 'updated their profile or business descriptors');
     this.save();
     
     if (this.db) {
-      const writeStart = performance.now();
-      setDoc(doc(this.db, 'profiles', profile.id), profile)
-        .then(() => {
-          const latency = Math.round(performance.now() - writeStart);
-          firestoreProfileLogger.log('WRITE', profile.id, profile.fullName, Object.keys(updateData), 'SUCCESS', latency);
-        })
-        .catch((e: any) => {
-          const latency = Math.round(performance.now() - writeStart);
-          firestoreProfileLogger.log('WRITE', profile.id, profile.fullName, Object.keys(updateData), 'ERROR', latency, e.message || e.toString());
-          console.error('Firestore updateProfile write error:', e);
-        });
+      this.db.collection('profiles').doc(profile.id).set(profile).catch((e: any) => console.error('Firestore updateProfile write error:', e));
     }
     
     return profile;
@@ -743,17 +1590,7 @@ class DBStore {
       profile.profileViews = (profile.profileViews || 0) + 1;
       this.save();
       if (this.db) {
-        const writeStart = performance.now();
-        updateDoc(doc(this.db, 'profiles', profile.id), { profileViews: profile.profileViews })
-          .then(() => {
-            const latency = Math.round(performance.now() - writeStart);
-            firestoreProfileLogger.log('WRITE', profile.id, profile.fullName, ['profileViews'], 'SUCCESS', latency);
-          })
-          .catch((e: any) => {
-            const latency = Math.round(performance.now() - writeStart);
-            firestoreProfileLogger.log('WRITE', profile.id, profile.fullName, ['profileViews'], 'ERROR', latency, e.message || e.toString());
-            console.error('Firestore view increment error:', e);
-          });
+        this.db.collection('profiles').doc(profile.id).update({ profileViews: profile.profileViews }).catch((e: any) => console.error('Firestore view increment error:', e));
       }
     }
   }
@@ -772,17 +1609,7 @@ class DBStore {
         (profile.shareCount.native || 0);
       this.save();
       if (this.db) {
-        const writeStart = performance.now();
-        updateDoc(doc(this.db, 'profiles', profile.id), { shareCount: profile.shareCount })
-          .then(() => {
-            const latency = Math.round(performance.now() - writeStart);
-            firestoreProfileLogger.log('WRITE', profile.id, profile.fullName, ['shareCount'], 'SUCCESS', latency);
-          })
-          .catch((e: any) => {
-            const latency = Math.round(performance.now() - writeStart);
-            firestoreProfileLogger.log('WRITE', profile.id, profile.fullName, ['shareCount'], 'ERROR', latency, e.message || e.toString());
-            console.error('Firestore trackShare write error:', e);
-          });
+        this.db.collection('profiles').doc(profile.id).update({ shareCount: profile.shareCount }).catch((e: any) => console.error('Firestore trackShare write error:', e));
       }
     }
   }
@@ -810,7 +1637,7 @@ class DBStore {
     this.addActivityLog(newJob.postedByName || 'সম্মানিত ইউজার', `নতুন কাজের নিয়োগ বিজ্ঞপ্তি "${newJob.title}" পোস্ট করেছেন`, `published a new job offer "${newJob.title}"`);
     this.save();
     if (this.db) {
-      setDoc(doc(this.db, 'jobs', jobId), newJob).catch((e: any) => console.error('Firestore createJob write error:', e));
+      this.db.collection('jobs').doc(jobId).set(newJob).catch((e: any) => console.error('Firestore createJob write error:', e));
     }
     return newJob;
   }
@@ -820,7 +1647,7 @@ class DBStore {
       delete this.schema.jobs[jobId];
       this.save();
       if (this.db) {
-        deleteDoc(doc(this.db, 'jobs', jobId)).catch((e: any) => console.error('Firestore deleteJob error:', e));
+        this.db.collection('jobs').doc(jobId).delete().catch((e: any) => console.error('Firestore deleteJob error:', e));
       }
       return true;
     }
@@ -832,27 +1659,67 @@ class DBStore {
       this.schema.jobs[jobId].status = status;
       this.save();
       if (this.db) {
-        updateDoc(doc(this.db, 'jobs', jobId), { status }).catch((e: any) => console.error('Firestore updateJobStatus write error:', e));
+        this.db.collection('jobs').doc(jobId).update({ status }).catch((e: any) => console.error('Firestore updateJobStatus write error:', e));
       }
       return true;
     }
     return false;
   }
 
+  public adminUpdateJob(jobId: string, patch: Partial<Job>): Job | null {
+    const job = this.schema.jobs?.[jobId];
+    if (!job) return null;
+    Object.assign(job, patch);
+    this.save();
+    if (this.db) {
+      this.db.collection('jobs').doc(jobId).set(job).catch((e: any) => console.error('Firestore adminUpdateJob error:', e));
+    }
+    return job;
+  }
+
   // --- Visitor & Registration Analytics ---
 
-  public trackVisitor(): void {
+  public trackVisitor(meta?: {
+    visitorKey?: string;
+    device?: string;
+    browser?: string;
+    country?: string;
+  }): void {
     const today = new Date().toISOString().split('T')[0];
     if (!this.schema.analytics) {
       this.schema.analytics = { dailyVisitors: {}, registrations: {} };
     }
-    if (!this.schema.analytics.dailyVisitors) {
-      this.schema.analytics.dailyVisitors = {};
+    const anal = this.schema.analytics;
+    if (!anal.dailyVisitors) anal.dailyVisitors = {};
+    if (!anal.dailyUniqueMap) anal.dailyUniqueMap = {};
+    if (!anal.deviceBreakdown) anal.deviceBreakdown = {};
+    if (!anal.browserBreakdown) anal.browserBreakdown = {};
+    if (!anal.countryBreakdown) anal.countryBreakdown = {};
+
+    anal.dailyVisitors[today] = (anal.dailyVisitors[today] || 0) + 1;
+
+    const vKey = (meta?.visitorKey || 'anon').slice(0, 48);
+    if (!Array.isArray(anal.dailyUniqueMap[today])) {
+      anal.dailyUniqueMap[today] = [];
     }
-    this.schema.analytics.dailyVisitors[today] = (this.schema.analytics.dailyVisitors[today] || 0) + 1;
+    const isNewUnique = !anal.dailyUniqueMap[today].includes(vKey);
+    if (isNewUnique && anal.dailyUniqueMap[today].length < 5000) {
+      anal.dailyUniqueMap[today].push(vKey);
+    }
+
+    if (meta?.device) {
+      anal.deviceBreakdown[meta.device] = (anal.deviceBreakdown[meta.device] || 0) + 1;
+    }
+    if (meta?.browser) {
+      anal.browserBreakdown[meta.browser] = (anal.browserBreakdown[meta.browser] || 0) + 1;
+    }
+    if (meta?.country) {
+      anal.countryBreakdown[meta.country] = (anal.countryBreakdown[meta.country] || 0) + 1;
+    }
+
     this.save();
     if (this.db) {
-      setDoc(doc(this.db, 'analytics', 'counters'), this.schema.analytics).catch((e: any) => console.error('Firestore trackVisitor write error:', e));
+      this.db.collection('analytics').doc('counters').set(this.schema.analytics).catch((e: any) => console.error('Firestore trackVisitor write error:', e));
     }
   }
 
@@ -867,7 +1734,7 @@ class DBStore {
     this.schema.analytics.registrations[today] = (this.schema.analytics.registrations[today] || 0) + 1;
     this.save();
     if (this.db) {
-      setDoc(doc(this.db, 'analytics', 'counters'), this.schema.analytics).catch((e: any) => console.error('Firestore trackRegistration write error:', e));
+      this.db.collection('analytics').doc('counters').set(this.schema.analytics).catch((e: any) => console.error('Firestore trackRegistration write error:', e));
     }
   }
 
@@ -899,16 +1766,9 @@ class DBStore {
     this.save();
   }
 
-  public getAnalyticsSummary(): any {
+  public getAnalyticsSummary(liveWsCount = 0): any {
     const today = new Date().toISOString().split('T')[0];
-    
-    // Build real-time active visitor tracker dynamically
-    // Seeded base of active users fluctuating naturally
-    const hrs = new Date().getHours();
-    const multiplier = hrs >= 22 || hrs <= 6 ? 0.4 : 1.2; // naturally drop at night
-    const activeVisitors = Math.floor((15 + Math.random() * 12) * multiplier);
 
-    // Get rolling last 7 days keys
     const last7Days: string[] = [];
     for (let i = 6; i >= 0; i--) {
       const d = new Date();
@@ -916,51 +1776,42 @@ class DBStore {
       last7Days.push(d.toISOString().split('T')[0]);
     }
 
-    const visitorsData = last7Days.map(date => ({
-      date: date.substring(5), // MM-DD
-      visitors: this.schema.analytics.dailyVisitors[date] || 0,
-      registrations: this.schema.analytics.registrations[date] || 0
-    }));
+    const anal = (this.schema.analytics || {}) as any;
+    const visitorsData = last7Days.map(date => {
+      const hits = this.schema.analytics?.dailyVisitors?.[date] || 0;
+      const uniqueArr = Array.isArray(anal.dailyUniqueMap?.[date]) ? anal.dailyUniqueMap[date] : [];
+      const uniqueVisitors = uniqueArr.length > 0 ? uniqueArr.length : (hits > 0 ? 1 : 0);
+      return {
+        date: date.substring(5), // MM-DD
+        fullDate: date,
+        visitors: hits,
+        uniqueVisitors,
+        registrations: this.schema.analytics?.registrations?.[date] || 0,
+      };
+    });
 
-    // Seed defaults in case empty
-    const anal = this.schema.analytics as any;
-    const baseSearchQueries = anal.searchQueries && Object.keys(anal.searchQueries).length > 0
-      ? anal.searchQueries
-      : {
-          'electrician': 142,
-          'doctor': 98,
-          'tailor': 76,
-          'plumber': 64,
-          'driver': 52,
-          'mason': 45,
-          'kushtia': 118,
-          'dhaka': 95,
-          'carpenter': 38,
-          'mechanic': 31
-        };
-
-    const baseCategorySearches = anal.categorySearches && Object.keys(anal.categorySearches).length > 0
-      ? anal.categorySearches
-      : {
-          'electrician': 210,
-          'doctor': 156,
-          'worker': 120,
-          'mechanic': 85,
-          'contractor': 72,
-          'business': 64,
-          'tailor': 58,
-          'chef': 42
-        };
+    const todayHits = this.schema.analytics?.dailyVisitors?.[today] || 0;
+    const todayUniqueArr = Array.isArray(anal.dailyUniqueMap?.[today]) ? anal.dailyUniqueMap[today] : [];
+    const uniqueVisitorsToday = todayUniqueArr.length > 0 ? todayUniqueArr.length : (todayHits > 0 ? 1 : 0);
 
     return {
-      activeVisitors,
+      activeVisitors: liveWsCount,
+      visitorsToday: todayHits,
+      uniqueVisitorsToday,
+      registrationsToday: this.schema.analytics?.registrations?.[today] || 0,
       history7Days: visitorsData,
-      searchQueries: baseSearchQueries,
-      categorySearches: baseCategorySearches,
+      searchQueries: anal.searchQueries || {},
+      categorySearches: anal.categorySearches || {},
+      deviceBreakdown: anal.deviceBreakdown || { Mobile: 1, Desktop: 1 },
+      browserBreakdown: anal.browserBreakdown || { Chrome: 1 },
+      countryBreakdown: anal.countryBreakdown || { BD: 1 },
+      activityLogs: this.activityLogs,
       totals: {
         users: Object.keys(this.schema.users).length,
         profiles: Object.keys(this.schema.profiles).length,
         jobs: Object.keys(this.schema.jobs || {}).length,
+        orders: Object.keys(this.schema.orders || {}).length,
+        conversations: Object.keys(this.schema.conversations || {}).length,
         totalViews: Object.values(this.schema.profiles).reduce((acc, p) => acc + (p.profileViews || 0), 0)
       }
     };
@@ -1007,17 +1858,21 @@ class DBStore {
       locationIndex: profileData.locationIndex ?? 0,
       division: profileData.division || 'Khulna',
       district: profileData.district || 'Kushtia',
+      thana: profileData.thana || '',
+      union: profileData.union || '',
       serviceArea: profileData.serviceArea || 'Local Area',
-      fullAddress: 'মধ্যবাজার, কর্মকার রোড, ভেড়ামারা, কুষ্টিয়া',
+      serviceAreasList: profileData.serviceAreasList || [],
+      fullAddress: profileData.fullAddress || 'ঢাকা, বাংলাদেশ',
       nidNumber: profileData.nidNumber || '',
       nidPhotoFront: profileData.nidPhotoFront || '',
       nidPhotoBack: profileData.nidPhotoBack || '',
+      primaryCategory: profileData.primaryCategory || 'electrician',
       experienceYears: Number(profileData.experienceYears) || 0,
       rating: Number(profileData.rating) || 5.0,
       jobsCompleted: Number(profileData.jobsCompleted) || 0,
       bio: profileData.bio || '',
       socialLinks: profileData.socialLinks || {},
-      profilePhoto: profileData.profilePhoto || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?q=80&w=200&auto=format&fit=crop',
+      profilePhoto: profileData.profilePhoto || WORK_IMG_AC,
       slug,
       adminFeedback: profileData.adminFeedback || '',
       verification: profileData.verification || {
@@ -1033,25 +1888,30 @@ class DBStore {
       isPublic: profileData.isPublic ?? true,
       isActive: profileData.isActive ?? true,
       isPremium: profileData.isPremium ?? false,
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
+      lastActiveAt: new Date().toISOString(),
+      workMode: profileData.workMode || 'both',
+      startingPrice: profileData.startingPrice ? Number(profileData.startingPrice) : undefined,
+      visitFee: profileData.visitFee ? Number(profileData.visitFee) : undefined,
+      responseTimeText: profileData.responseTimeText || '',
+      coverageRadiusKm: profileData.coverageRadiusKm ? Number(profileData.coverageRadiusKm) : undefined,
+      workingHours: profileData.workingHours || '',
+      availableToday: profileData.availableToday ?? true,
+      paymentMethods: profileData.paymentMethods || ['ক্যাশ', 'বিকাশ', 'নগদ'],
+      warrantyText: profileData.warrantyText || '',
+      supportedBrands: profileData.supportedBrands || [],
+      trainingCert: profileData.trainingCert || '',
+      workPhotos: profileData.workPhotos || [],
+      priceList: profileData.priceList || [],
+      serviceDetails: profileData.serviceDetails || []
     };
 
     this.schema.users[userId] = newUser;
     this.schema.profiles[profId] = newProfile;
     this.save();
     if (this.db) {
-      setDoc(doc(this.db, 'users', userId), newUser).catch((e: any) => console.error('Firestore adminAddProfile user write error:', e));
-      const writeStart = performance.now();
-      setDoc(doc(this.db, 'profiles', profId), newProfile)
-        .then(() => {
-          const latency = Math.round(performance.now() - writeStart);
-          firestoreProfileLogger.log('WRITE', profId, newProfile.fullName, Object.keys(newProfile), 'SUCCESS', latency);
-        })
-        .catch((e: any) => {
-          const latency = Math.round(performance.now() - writeStart);
-          firestoreProfileLogger.log('WRITE', profId, newProfile.fullName, Object.keys(newProfile), 'ERROR', latency, e.message || e.toString());
-          console.error('Firestore adminAddProfile profile write error:', e);
-        });
+      this.db.collection('users').doc(userId).set(newUser).catch((e: any) => console.error('Firestore adminAddProfile user write error:', e));
+      this.db.collection('profiles').doc(profId).set(newProfile).catch((e: any) => console.error('Firestore adminAddProfile profile write error:', e));
     }
     return newProfile;
   }
@@ -1060,12 +1920,10 @@ class DBStore {
     const profile = this.schema.profiles[profileId];
     if (!profile) return null;
 
-    if (profileData.phone) {
+    if (profileData.phone !== undefined) {
       profileData.phone = sanitizePhoneNumber(profileData.phone, profile.user);
     }
-    if (!profileData.fullAddress && !profile.fullAddress) {
-      profileData.fullAddress = 'মধ্যবাজার, কর্মকার রোড, ভেড়ামারা, কুষ্টিয়া';
-    }
+    profileData.lastActiveAt = new Date().toISOString();
 
     Object.assign(profile, profileData);
     
@@ -1075,24 +1933,74 @@ class DBStore {
       if (user) {
         user.role = profileData.role;
         if (this.db) {
-          setDoc(doc(this.db, 'users', user.id), user).catch((e: any) => console.error(e));
+          this.db.collection('users').doc(user.id).set(user).catch((e: any) => console.error(e));
         }
       }
     }
 
     this.save();
     if (this.db) {
-      const writeStart = performance.now();
-      setDoc(doc(this.db, 'profiles', profileId), profile)
-        .then(() => {
-          const latency = Math.round(performance.now() - writeStart);
-          firestoreProfileLogger.log('WRITE', profileId, profile.fullName, Object.keys(profileData), 'SUCCESS', latency);
-        })
-        .catch((e: any) => {
-          const latency = Math.round(performance.now() - writeStart);
-          firestoreProfileLogger.log('WRITE', profileId, profile.fullName, Object.keys(profileData), 'ERROR', latency, e.message || e.toString());
-          console.error('Firestore adminUpdateProfile error:', e);
-        });
+      this.db.collection('profiles').doc(profileId).set(profile).catch((e: any) => console.error('Firestore adminUpdateProfile error:', e));
+    }
+    return profile;
+  }
+
+  public addProfileReport(profileId: string, reason: string, details: string, reporterContact?: string): boolean {
+    const list = this.getProfilesList();
+    const profile = list.find(p => p.id === profileId || p.slug === profileId);
+    if (!profile) return false;
+    if (!profile.reports) {
+      profile.reports = [];
+    }
+    profile.reports.unshift({
+      id: `rep_${Date.now()}`,
+      reason: reason.trim(),
+      details: (details || '').trim(),
+      reporterContact: (reporterContact || '').trim(),
+      status: 'pending',
+      createdAt: new Date().toISOString()
+    });
+    this.addActivityLog('সিস্টেম মডারেশন', `${profile.fullName} এর প্রোফাইলে একটি রিপোর্ট জমা হয়েছে (${reason})`, `received a report on ${profile.fullName}`);
+    this.save();
+    return true;
+  }
+
+  public updateProfileReportStatus(
+    profileId: string,
+    reportId: string,
+    status: 'pending' | 'resolved',
+    adminNote?: string
+  ): Profile | null {
+    const profile = this.getProfilesList().find(p => p.id === profileId || p.slug === profileId);
+    if (!profile || !Array.isArray(profile.reports)) return null;
+    const report = profile.reports.find(r => r.id === reportId);
+    if (!report) return null;
+    report.status = status;
+    if (adminNote !== undefined) report.adminNote = adminNote;
+    if (status === 'resolved') {
+      report.resolvedAt = new Date().toISOString();
+    }
+    this.addActivityLog(
+      'সিস্টেম এডমিন (Admin)',
+      `${profile.fullName} এর অভিযোগ স্ট্যাটাস "${status === 'resolved' ? 'সমাধানকৃত' : 'পেন্ডিং'}" করেছেন`,
+      `marked report on ${profile.fullName} as ${status}`
+    );
+    this.save();
+    if (this.db) {
+      this.db.collection('profiles').doc(profile.id).set(profile).catch((e: any) => console.error('Firestore report update error:', e));
+    }
+    return profile;
+  }
+
+  public deleteProfileReport(profileId: string, reportId: string): Profile | null {
+    const profile = this.getProfilesList().find(p => p.id === profileId || p.slug === profileId);
+    if (!profile || !Array.isArray(profile.reports)) return null;
+    const before = profile.reports.length;
+    profile.reports = profile.reports.filter(r => r.id !== reportId);
+    if (profile.reports.length === before) return null;
+    this.save();
+    if (this.db) {
+      this.db.collection('profiles').doc(profile.id).set(profile).catch((e: any) => console.error('Firestore report delete error:', e));
     }
     return profile;
   }
@@ -1114,22 +2022,12 @@ class DBStore {
       if (userId && this.schema.users[userId]) {
         delete this.schema.users[userId];
         if (this.db) {
-          deleteDoc(doc(this.db, 'users', userId)).catch((e: any) => console.error('Firestore delete user error:', e));
+          this.db.collection('users').doc(userId).delete().catch((e: any) => console.error('Firestore delete user error:', e));
         }
       }
       this.save();
       if (this.db) {
-        const writeStart = performance.now();
-        deleteDoc(doc(this.db, 'profiles', key))
-          .then(() => {
-            const latency = Math.round(performance.now() - writeStart);
-            firestoreProfileLogger.log('DELETE', key, profile.fullName, [], 'SUCCESS', latency);
-          })
-          .catch((e: any) => {
-            const latency = Math.round(performance.now() - writeStart);
-            firestoreProfileLogger.log('DELETE', key, profile.fullName, [], 'ERROR', latency, e.message || e.toString());
-            console.error('Firestore adminDeleteProfile error:', e);
-          });
+        this.db.collection('profiles').doc(key).delete().catch((e: any) => console.error('Firestore adminDeleteProfile error:', e));
       }
       return true;
     }
@@ -1193,37 +2091,485 @@ class DBStore {
     this.save();
 
     if (this.db) {
-      const writeStart = performance.now();
-      const promises = [];
       for (const u of users) {
         if (u && u.id) {
-          promises.push(
-            setDoc(doc(this.db, 'users', u.id), this.schema.users[u.id]).catch((e: any) => console.error(e))
-          );
+          this.db.collection('users').doc(u.id).set(this.schema.users[u.id]).catch((e: any) => console.error(e));
         }
       }
       for (const p of profiles) {
         if (p && p.id) {
-          promises.push(
-            setDoc(doc(this.db, 'profiles', p.id), this.schema.profiles[p.id])
-              .catch((e: any) => {
-                firestoreProfileLogger.log('WRITE', p.id, p.fullName, [], 'ERROR', 0, e.message || e.toString());
-                console.error(e);
-              })
-          );
+          this.db.collection('profiles').doc(p.id).set(this.schema.profiles[p.id]).catch((e: any) => console.error(e));
         }
       }
+    }
+  }
 
-      Promise.all(promises).then(() => {
-        const latency = Math.round(performance.now() - writeStart);
-        firestoreProfileLogger.log('BULK_RESTORE', 'all', 'Admin Bulk Restore', [], 'SUCCESS', latency);
-      }).catch((err: any) => {
-        const latency = Math.round(performance.now() - writeStart);
-        firestoreProfileLogger.log('BULK_RESTORE', 'all', 'Admin Bulk Restore', [], 'ERROR', latency, err.message || err.toString());
+  // --- Brand Outreach Leads methods ---
+  public getOutreachLeads(): OutreachLead[] {
+    return Object.values(this.schema.outreachLeads || {});
+  }
+
+  public saveOutreachLead(lead: OutreachLead): void {
+    if (!this.schema.outreachLeads) {
+      this.schema.outreachLeads = {};
+    }
+    this.schema.outreachLeads[lead.id] = lead;
+    this.save();
+    if (this.db) {
+      this.db.collection('outreachLeads').doc(lead.id).set(lead).catch((e: any) => console.error('Firestore saveLead error:', e));
+    }
+  }
+
+  public saveOutreachLeadsBulk(leads: OutreachLead[]): void {
+    if (!this.schema.outreachLeads) {
+      this.schema.outreachLeads = {};
+    }
+    leads.forEach(l => {
+      this.schema.outreachLeads![l.id] = l;
+    });
+    this.save();
+    if (this.db) {
+      const batch = this.db.batch();
+      leads.forEach(l => {
+        batch.set(this.db!.collection('outreachLeads').doc(l.id), l);
+      });
+      batch.commit().catch((e: any) => console.error('Firestore saveLeadsBulk error:', e));
+    }
+  }
+
+  public deleteOutreachLead(leadId: string): boolean {
+    if (this.schema.outreachLeads && this.schema.outreachLeads[leadId]) {
+      delete this.schema.outreachLeads[leadId];
+      this.save();
+      if (this.db) {
+        this.db.collection('outreachLeads').doc(leadId).delete().catch((e: any) => console.error('Firestore deleteLead error:', e));
+      }
+      return true;
+    }
+    return false;
+  }
+
+  public clearAllOutreachLeads(): void {
+    this.schema.outreachLeads = {};
+    this.save();
+    // note: firestore collection deletion left to manual or client-by-client cleanup
+  }
+
+  // --- Outreach Campaigns methods ---
+  public getOutreachCampaigns(): OutreachCampaign[] {
+    return Object.values(this.schema.outreachCampaigns || {});
+  }
+
+  public saveOutreachCampaign(campaign: OutreachCampaign): void {
+    if (!this.schema.outreachCampaigns) {
+      this.schema.outreachCampaigns = {};
+    }
+    this.schema.outreachCampaigns[campaign.id] = campaign;
+    this.save();
+    if (this.db) {
+      this.db.collection('outreachCampaigns').doc(campaign.id).set(campaign).catch((e: any) => console.error('Firestore saveCampaign error:', e));
+    }
+  }
+
+  public deleteOutreachCampaign(campaignId: string): boolean {
+    if (this.schema.outreachCampaigns && this.schema.outreachCampaigns[campaignId]) {
+      delete this.schema.outreachCampaigns[campaignId];
+      this.save();
+      if (this.db) {
+        this.db.collection('outreachCampaigns').doc(campaignId).delete().catch((e: any) => console.error('Firestore deleteCampaign error:', e));
+      }
+      return true;
+    }
+    return false;
+  }
+
+  // --- Dynamic Site CMS Settings & Category Counts ---
+  public getSiteSettings(): SiteSettings {
+    if (!this.schema.siteSettings) {
+      this.schema.siteSettings = JSON.parse(JSON.stringify(DEFAULT_SITE_SETTINGS));
+    }
+    return this.schema.siteSettings!;
+  }
+
+  public updateSiteSettings(patch: Partial<SiteSettings>): SiteSettings {
+    const current = this.getSiteSettings();
+    const updated: SiteSettings = {
+      ...current,
+      ...patch,
+      sectionsVisibility: {
+        ...current.sectionsVisibility,
+        ...(patch.sectionsVisibility || {}),
+      },
+      testimonials: Array.isArray(patch.testimonials)
+        ? patch.testimonials
+        : current.testimonials,
+      featuredProfileSlugs: Array.isArray(patch.featuredProfileSlugs)
+        ? patch.featuredProfileSlugs
+        : current.featuredProfileSlugs,
+      updatedAt: new Date().toISOString(),
+    };
+    this.schema.siteSettings = updated;
+    this.addActivityLog(
+      'সিস্টেম এডমিন (Admin)',
+      'ওয়েবসাইটের ডায়নামিক সেটিংস ও কন্টেন্ট আপডেট করেছেন',
+      'updated dynamic website settings and layout controls'
+    );
+    this.save();
+    if (this.db) {
+      this.db.collection('siteSettings').doc('main').set(updated).catch((e: any) => console.error('Firestore siteSettings update error:', e));
+    }
+    return updated;
+  }
+
+  public resetSiteSettings(): SiteSettings {
+    const fresh: SiteSettings = {
+      ...JSON.parse(JSON.stringify(DEFAULT_SITE_SETTINGS)),
+      updatedAt: new Date().toISOString(),
+    };
+    this.schema.siteSettings = fresh;
+    this.save();
+    if (this.db) {
+      this.db.collection('siteSettings').doc('main').set(fresh).catch((e: any) => console.error('Firestore siteSettings reset error:', e));
+    }
+    return fresh;
+  }
+
+  public getCategoryCounts(): Record<string, number> {
+    const counts: Record<string, number> = {};
+    const list = this.getProfilesList().filter((p) => p && p.isPublic && p.isActive && p.verification?.approved !== false);
+    for (const p of list) {
+      if (p.primaryCategory) {
+        counts[p.primaryCategory] = (counts[p.primaryCategory] || 0) + 1;
+      }
+      if (Array.isArray(p.specialties)) {
+        for (const sp of p.specialties) {
+          counts[sp] = (counts[sp] || 0) + 1;
+        }
+      }
+    }
+    return counts;
+  }
+
+  // --- Two-Way In-App Chat & Admin Chat Logs ---
+
+  public startOrGetConversation(params: {
+    initiator: ChatParticipant;
+    targetProfileId?: string;
+    targetUserId?: string;
+    targetName?: string;
+    targetSlug?: string;
+    jobId?: string;
+  }): ChatConversation {
+    if (!this.schema.conversations) this.schema.conversations = {};
+    if (!this.schema.chatMessages) this.schema.chatMessages = {};
+
+    const targetProfile = params.targetProfileId
+      ? this.schema.profiles[params.targetProfileId] ||
+        this.getProfilesList().find((p) => p.slug === params.targetProfileId || p.id === params.targetProfileId)
+      : undefined;
+
+    const targetId = targetProfile?.user || params.targetUserId || 'usr_admin';
+    const targetParticipant: ChatParticipant = {
+      id: targetId,
+      name: targetProfile?.fullName || params.targetName || 'কর্মী / সাপোর্ট',
+      role: targetProfile?.role || 'worker',
+      phone: targetProfile?.phone,
+      slug: targetProfile?.slug || params.targetSlug,
+    };
+
+    const existing = Object.values(this.schema.conversations).find((conv) => {
+      const hasBoth =
+        conv.participantIds.includes(params.initiator.id) &&
+        conv.participantIds.includes(targetId);
+      if (!hasBoth) return false;
+      if (targetProfile && conv.artisanProfileId) {
+        return conv.artisanProfileId === targetProfile.id;
+      }
+      return true;
+    });
+
+    if (existing) {
+      return existing;
+    }
+
+    const now = new Date().toISOString();
+    const convId = `conv_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+    const newConv: ChatConversation = {
+      id: convId,
+      participantIds: Array.from(new Set([params.initiator.id, targetId])),
+      participants:
+        params.initiator.id === targetId
+          ? [params.initiator]
+          : [params.initiator, targetParticipant],
+      artisanProfileId: targetProfile?.id,
+      artisanSlug: targetProfile?.slug || params.targetSlug,
+      artisanName: targetParticipant.name,
+      jobId: params.jobId,
+      lastMessage: '',
+      lastMessageAt: now,
+      createdAt: now,
+      unreadCount: {},
+      callRequested: false,
+      callPermissionGranted: false,
+    };
+
+    this.schema.conversations[convId] = newConv;
+    this.schema.chatMessages[convId] = [];
+    this.save();
+    return newConv;
+  }
+
+  public getConversationById(convId: string): ChatConversation | null {
+    return this.schema.conversations?.[convId] || null;
+  }
+
+  public getUserConversations(userId: string): ChatConversation[] {
+    const list = Object.values(this.schema.conversations || {}).filter((c) =>
+      c.participantIds.includes(userId)
+    );
+    return list.sort(
+      (a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime()
+    );
+  }
+
+  public getAllConversationsWithMessages(): {
+    conversation: ChatConversation;
+    messages: ChatMessage[];
+  }[] {
+    const convs = Object.values(this.schema.conversations || {}).sort(
+      (a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime()
+    );
+    return convs.map((c) => ({
+      conversation: c,
+      messages: this.schema.chatMessages?.[c.id] || [],
+    }));
+  }
+
+  public getMessagesByConversationId(convId: string): ChatMessage[] {
+    return this.schema.chatMessages?.[convId] || [];
+  }
+
+  public addChatMessage(params: {
+    conversationId: string;
+    senderId: string;
+    senderName: string;
+    senderRole: string;
+    text: string;
+    messageType?: 'text' | 'call_request' | 'booking_notice';
+  }): ChatMessage | null {
+    const conv = this.schema.conversations?.[params.conversationId];
+    if (!conv) return null;
+    if (!this.schema.chatMessages) this.schema.chatMessages = {};
+    if (!this.schema.chatMessages[params.conversationId]) {
+      this.schema.chatMessages[params.conversationId] = [];
+    }
+
+    const now = new Date().toISOString();
+    const msg: ChatMessage = {
+      id: `msg_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+      conversationId: params.conversationId,
+      senderId: params.senderId,
+      senderName: params.senderName,
+      senderRole: params.senderRole,
+      text: params.text.trim(),
+      messageType: params.messageType || 'text',
+      createdAt: now,
+      readBy: [params.senderId],
+    };
+
+    this.schema.chatMessages[params.conversationId].push(msg);
+    conv.lastMessage = msg.text;
+    conv.lastMessageAt = now;
+    if (params.messageType === 'call_request') {
+      conv.callRequested = true;
+      conv.callRequestedAt = now;
+      conv.callRequestedBy = params.senderId;
+    }
+    if (!conv.unreadCount) conv.unreadCount = {};
+    conv.participantIds.forEach((pid) => {
+      if (pid !== params.senderId) {
+        conv.unreadCount![pid] = (conv.unreadCount![pid] || 0) + 1;
+      }
+    });
+
+    this.save();
+    return msg;
+  }
+
+  public requestChatCallPermission(convId: string, requesterId: string): ChatConversation | null {
+    const conv = this.schema.conversations?.[convId];
+    if (!conv) return null;
+    conv.callRequested = true;
+    conv.callRequestedAt = new Date().toISOString();
+    conv.callRequestedBy = requesterId;
+    this.save();
+    return conv;
+  }
+
+  public setChatCallPermission(convId: string, granted: boolean): ChatConversation | null {
+    const conv = this.schema.conversations?.[convId];
+    if (!conv) return null;
+    conv.callPermissionGranted = granted;
+    conv.callGrantedAt = granted ? new Date().toISOString() : undefined;
+    if (granted) {
+      // Backfill target participant phone if missing on older conversations
+      conv.participants = conv.participants.map((p) => {
+        if (!p.phone && p.id !== 'usr_admin' && !p.id.startsWith('guest_')) {
+          const prof = this.getProfileByUserId(p.id);
+          if (prof?.phone) return { ...p, phone: prof.phone };
+        }
+        return p;
       });
     }
+    this.save();
+    return conv;
+  }
+
+  public markConversationRead(convId: string, userId: string): void {
+    const conv = this.schema.conversations?.[convId];
+    if (!conv) return;
+    if (conv.unreadCount) {
+      conv.unreadCount[userId] = 0;
+    }
+    const msgs = this.schema.chatMessages?.[convId] || [];
+    msgs.forEach((m) => {
+      if (!m.readBy) m.readBy = [];
+      if (!m.readBy.includes(userId)) {
+        m.readBy.push(userId);
+      }
+    });
+    this.save();
+  }
+
+  // --- Online Payment & Service Orders / Escrow ---
+
+  public createOrder(input: Omit<ServiceOrder, 'id' | 'createdAt' | 'updatedAt' | 'status' | 'escrowStatus'> & {
+    escrowStatus?: EscrowStatus;
+  }): ServiceOrder {
+    if (!this.schema.orders) this.schema.orders = {};
+    const now = new Date().toISOString();
+    const id = `ord_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+    const isDigital = input.paymentMethod !== 'cash';
+    const order: ServiceOrder = {
+      ...input,
+      id,
+      status: 'pending',
+      escrowStatus: input.escrowStatus || (isDigital ? 'escrow_held' : 'unpaid'),
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    this.schema.orders[id] = order;
+    this.addActivityLog(
+      order.customerName,
+      `${order.artisanName}-এর জন্য "${order.serviceTitle}" সার্ভিস বুক করেছেন`,
+      `booked "${order.serviceTitle}" with ${order.artisanName}`
+    );
+    this.save();
+    return order;
+  }
+
+  public getOrderById(orderId: string): ServiceOrder | null {
+    return this.schema.orders?.[orderId] || null;
+  }
+
+  public getOrdersForUser(userId: string): ServiceOrder[] {
+    return Object.values(this.schema.orders || {})
+      .filter((o) => o.customerId === userId || o.artisanUserId === userId)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }
+
+  public getAllOrders(): ServiceOrder[] {
+    return Object.values(this.schema.orders || {}).sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+  }
+
+  public updateOrder(
+    orderId: string,
+    patch: { status?: OrderStatus; escrowStatus?: EscrowStatus; adminNotes?: string }
+  ): ServiceOrder | null {
+    const order = this.schema.orders?.[orderId];
+    if (!order) return null;
+
+    const prevStatus = order.status;
+    if (patch.status) order.status = patch.status;
+    if (patch.escrowStatus) order.escrowStatus = patch.escrowStatus;
+    if (patch.adminNotes !== undefined) order.adminNotes = patch.adminNotes;
+    order.updatedAt = new Date().toISOString();
+
+    if (patch.status === 'completed' && prevStatus !== 'completed') {
+      order.completedAt = order.updatedAt;
+      if (order.escrowStatus === 'escrow_held') {
+        order.escrowStatus = 'released';
+      }
+      const artisanProf =
+        this.schema.profiles[order.artisanProfileId] ||
+        this.getProfileByUserId(order.artisanUserId);
+      if (artisanProf) {
+        artisanProf.jobsCompleted = (artisanProf.jobsCompleted || 0) + 1;
+      }
+    }
+
+    this.addActivityLog(
+      'অর্ডার সিস্টেম',
+      `অর্ডার #${order.id.slice(-6)} এর অবস্থা "${order.status}" করা হয়েছে`,
+      `updated order #${order.id.slice(-6)} status to ${order.status}`
+    );
+    this.save();
+    return order;
+  }
+
+  // --- B2B Contracting & Bulk Manpower Requests (100-200 Workers) ---
+
+  public createB2BRequest(
+    input: Omit<B2BManpowerRequest, 'id' | 'status' | 'createdAt'>
+  ): B2BManpowerRequest {
+    if (!this.schema.b2bRequests) this.schema.b2bRequests = {};
+    const id = `b2b_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+    const record: B2BManpowerRequest = {
+      ...input,
+      id,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+    this.schema.b2bRequests[id] = record;
+    this.addActivityLog(
+      record.companyName,
+      `${record.workerCount} জন ${record.workerCategory} ম্যানপাওয়ার/ঠিকাদারি চাহিদা পাঠিয়েছেন`,
+      `submitted B2B manpower request for ${record.workerCount} ${record.workerCategory}`
+    );
+    this.save();
+    return record;
+  }
+
+  public getAllB2BRequests(): B2BManpowerRequest[] {
+    return Object.values(this.schema.b2bRequests || {}).sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+  }
+
+  public updateB2BRequestStatus(
+    id: string,
+    status: B2BManpowerRequest['status']
+  ): B2BManpowerRequest | null {
+    const item = this.schema.b2bRequests?.[id];
+    if (!item) return null;
+    item.status = status;
+    this.save();
+    return item;
+  }
+
+  public deleteB2BRequest(id: string): boolean {
+    if (this.schema.b2bRequests?.[id]) {
+      delete this.schema.b2bRequests[id];
+      this.save();
+      return true;
+    }
+    return false;
   }
 }
 
 export const dbStore = new DBStore();
 export type { Schema };
+
