@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import {
   Building,
@@ -18,6 +18,7 @@ import {
   Info,
   Users,
   Handshake,
+  Calculator,
 } from 'lucide-react';
 import { BANGLADESH_LOCATIONS, DIVISIONS_LIST } from '../data/bangladeshData';
 import { useSiteSettings } from '../context/SiteSettingsContext';
@@ -28,10 +29,36 @@ const MerchantJoin: React.FC = () => {
   const { isBN } = useLanguage();
   const { settings } = useSiteSettings();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const groupedCats = groupCategories(settings.dynamicCategories);
 
-  const [activeMode, setActiveMode] = useState<'merchant' | 'b2b'>('merchant');
+  const [activeMode, setActiveMode] = useState<'merchant' | 'b2b'>(() =>
+    searchParams.get('mode') === 'b2b' ? 'b2b' : 'merchant'
+  );
+
+  useEffect(() => {
+    const modeParam = searchParams.get('mode');
+    if (modeParam === 'b2b') {
+      setActiveMode('b2b');
+    } else if (modeParam === 'merchant') {
+      setActiveMode('merchant');
+    }
+  }, [searchParams]);
+
+  const handleModeSwitch = (mode: 'merchant' | 'b2b') => {
+    setActiveMode(mode);
+    if (mode === 'b2b') {
+      setSearchParams({ mode: 'b2b' }, { replace: true });
+    } else {
+      setSearchParams({}, { replace: true });
+    }
+  };
+
+  // Interactive B2B Team Estimator States
+  const [estCount, setEstCount] = useState<number>(25);
+  const [estDurationDays, setEstDurationDays] = useState<number>(30);
+  const [estShift, setEstShift] = useState<'day' | 'two_shift'>('day');
 
   // Merchant Registration States
   const [fullName, setFullName] = useState('');
@@ -57,7 +84,7 @@ const MerchantJoin: React.FC = () => {
   const [b2bCategory, setB2bCategory] = useState('mason');
   const [b2bWorkerCount, setB2bWorkerCount] = useState('25');
   const [b2bEngagement, setB2bEngagement] = useState<'bulk_manpower_supply' | 'commission_contracting' | 'merchant_partner'>('bulk_manpower_supply');
-  const [b2bDuration, setB2bDuration] = useState('৬ মাস / দীর্ঘমেয়াদী প্রকল্প');
+  const [b2bDuration, setB2bDuration] = useState('১ মাস / ৩০ দিন');
   const [b2bNotes, setB2bNotes] = useState('');
   const [b2bLoading, setB2bLoading] = useState(false);
   const [b2bError, setB2bError] = useState('');
@@ -234,9 +261,9 @@ const MerchantJoin: React.FC = () => {
               <ArrowLeft className="w-5 h-5" />
             </button>
             <div>
-              <span className="text-[10px] bg-teal-500/10 text-teal-700 dark:text-teal-400 font-black tracking-widest uppercase px-2.5 py-1 rounded-md mb-1 inline-block font-bangla">
+              <p className="text-xs font-extrabold text-teal-800 dark:text-teal-400 tracking-wider uppercase mb-1 font-bangla">
                 {isBN ? 'মার্চেন্ট হাব ও ঠিকাদারি (B2B) প্রোগ্রাম' : 'Merchant & B2B Contracting Hub'}
-              </span>
+              </p>
               <h1 className="text-xl sm:text-2xl font-black text-slate-950 dark:text-white font-bangla tracking-tight">
                 {isBN
                   ? 'ব্যবসায়িক পার্টনারশিপ / মার্চেন্ট ও ঠিকাদার হিসেবে যুক্ত হোন'
@@ -248,25 +275,25 @@ const MerchantJoin: React.FC = () => {
           <div className="flex p-1 rounded-xl bg-white dark:bg-gray-850 border border-slate-200 dark:border-slate-800">
             <button
               type="button"
-              onClick={() => setActiveMode('merchant')}
+              onClick={() => handleModeSwitch('merchant')}
               className={`px-4 py-2 rounded-lg text-xs font-bold font-bangla cursor-pointer transition-colors ${
                 activeMode === 'merchant'
                   ? 'bg-teal-700 text-white'
-                  : 'text-slate-600 dark:text-slate-300'
+                  : 'text-slate-700 dark:text-slate-300'
               }`}
             >
               {isBN ? 'মার্চেন্ট অ্যাকাউন্ট খুলুন' : 'Merchant Sign Up'}
             </button>
             <button
               type="button"
-              onClick={() => setActiveMode('b2b')}
+              onClick={() => handleModeSwitch('b2b')}
               className={`px-4 py-2 rounded-lg text-xs font-bold font-bangla cursor-pointer transition-colors ${
                 activeMode === 'b2b'
                   ? 'bg-teal-700 text-white'
-                  : 'text-slate-600 dark:text-slate-300'
+                  : 'text-slate-700 dark:text-slate-300'
               }`}
             >
-              {isBN ? 'বাল্ক কর্মী অর্ডার' : 'B2B Bulk Manpower'}
+              {isBN ? 'বাল্ক কর্মী / ঠিকাদারি' : 'B2B Bulk Manpower'}
             </button>
           </div>
         </div>
@@ -275,20 +302,197 @@ const MerchantJoin: React.FC = () => {
           {/* Left Column */}
           <div className="lg:col-span-7 space-y-6">
             {activeMode === 'b2b' ? (
+              <>
+                {/* Interactive B2B Bulk Manpower Team Estimator */}
+                {(() => {
+                  const supervisors = Math.max(1, Math.ceil(estCount / 15));
+                  const effectiveWorkers = estShift === 'two_shift' ? estCount * 2 : estCount;
+                  const totalManDays = effectiveWorkers * estDurationDays;
+                  const teamTier =
+                    effectiveWorkers >= 80
+                      ? isBN
+                        ? 'বৃহৎ কর্পোরেট সাইট ফ্লিট'
+                        : 'Enterprise Fleet'
+                      : effectiveWorkers >= 25
+                      ? isBN
+                        ? 'মাঝারি ঠিকাদারি টিম'
+                        : 'Mid-Size Project Crew'
+                      : isBN
+                      ? 'ক্ষুদ্র / দ্রুত টিম'
+                      : 'Compact Quick Team';
+                  const durationLabel =
+                    estDurationDays === 15
+                      ? isBN
+                        ? '১৫ দিন'
+                        : '15 Days'
+                      : estDurationDays === 30
+                      ? isBN
+                        ? '১ মাস (৩০ দিন)'
+                        : '1 Month (30 Days)'
+                      : estDurationDays === 90
+                      ? isBN
+                        ? '৩ মাস (৯০ দিন)'
+                        : '3 Months (90 Days)'
+                      : isBN
+                      ? '৬+ মাস (১৮০ দিন)'
+                      : '6+ Months (180 Days)';
+
+                  const applyEstimatorToForm = () => {
+                    setB2bWorkerCount(String(effectiveWorkers));
+                    setB2bDuration(durationLabel);
+                    const shiftText =
+                      estShift === 'two_shift'
+                        ? isBN
+                          ? 'দিন ও রাত (২ শিফট)'
+                          : 'Day & Night (Two Shifts)'
+                        : isBN
+                        ? 'শুধু দিনের শিফট'
+                        : 'Day Shift';
+                    const summaryLine = isBN
+                      ? `এস্টিমেটর সারাংশ: ${effectiveWorkers} জন কর্মী (${shiftText}), সময়কাল: ${durationLabel}, প্রস্তাবিত সুপারভাইজার: ${supervisors} জন (${totalManDays} ম্যান-ডে)।`
+                      : `Estimator Summary: ${effectiveWorkers} workers (${shiftText}), Duration: ${durationLabel}, Recommended Supervisors: ${supervisors} (${totalManDays} man-days).`;
+                    setB2bNotes((prev) =>
+                      prev.trim() ? `${summaryLine}\n${prev}` : summaryLine
+                    );
+                  };
+
+                  return (
+                    <div className="bg-white dark:bg-gray-850 border border-teal-200 dark:border-teal-800/70 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+                        <div className="flex items-center gap-2">
+                          <div className="w-8 h-8 rounded-xl bg-teal-50 dark:bg-teal-950/50 text-teal-800 dark:text-teal-400 flex items-center justify-center">
+                            <Calculator className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <h2 className="text-sm sm:text-base font-black text-slate-950 dark:text-white font-bangla">
+                              {isBN ? 'বাল্ক কর্মী চাহিদা এস্টিমেটর' : 'Bulk Manpower Team Estimator'}
+                            </h2>
+                            <p className="text-xs text-slate-700 dark:text-slate-300 font-bangla">
+                              {isBN
+                                ? 'প্রকল্পের আকার ও মেয়াদ অনুযায়ী টিম ও সুপারভাইজার হিসাব করুন'
+                                : 'Estimate crew size, supervisors, and total man-days before submitting'}
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={applyEstimatorToForm}
+                          className="px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold cursor-pointer font-bangla transition-colors"
+                        >
+                          {isBN ? 'ফর্মে যুক্ত করুন' : 'Apply to Form'}
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                        <div>
+                          <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5 font-bangla">
+                            <span>{isBN ? 'প্রতি শিফটে কর্মী' : 'Workers / Shift'}</span>
+                            <span className="text-teal-800 dark:text-teal-400 tabular-nums">
+                              {estCount}
+                            </span>
+                          </div>
+                          <input
+                            type="range"
+                            min={5}
+                            max={150}
+                            step={5}
+                            value={estCount}
+                            onChange={(e) => setEstCount(Number(e.target.value))}
+                            className="w-full accent-teal-700 cursor-pointer"
+                          />
+                          <div className="flex gap-1.5 mt-1.5">
+                            {[10, 25, 50, 100].map((preset) => (
+                              <button
+                                key={preset}
+                                type="button"
+                                onClick={() => setEstCount(preset)}
+                                className={`flex-1 py-1 rounded-lg text-xs font-bold tabular-nums cursor-pointer ${
+                                  estCount === preset
+                                    ? 'bg-teal-700 text-white'
+                                    : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200'
+                                }`}
+                              >
+                                {preset}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5 font-bangla">
+                            {isBN ? 'প্রকল্পের মেয়াদ' : 'Project Duration'}
+                          </label>
+                          <select
+                            value={estDurationDays}
+                            onChange={(e) => setEstDurationDays(Number(e.target.value))}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white font-bangla"
+                          >
+                            <option value={15}>{isBN ? '১৫ দিন' : '15 Days'}</option>
+                            <option value={30}>{isBN ? '১ মাস (৩০ দিন)' : '1 Month (30 Days)'}</option>
+                            <option value={90}>{isBN ? '৩ মাস (৯০ দিন)' : '3 Months (90 Days)'}</option>
+                            <option value={180}>{isBN ? '৬+ মাস (১৮০ দিন)' : '6+ Months (180 Days)'}</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5 font-bangla">
+                            {isBN ? 'সাইট শিফট' : 'Site Shift'}
+                          </label>
+                          <select
+                            value={estShift}
+                            onChange={(e) => setEstShift(e.target.value as 'day' | 'two_shift')}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white font-bangla"
+                          >
+                            <option value="day">{isBN ? 'দিনের শিফট (৮ ঘণ্টা)' : 'Day Shift (8h)'}</option>
+                            <option value="two_shift">{isBN ? 'দিন ও রাত (২ শিফট)' : 'Day & Night (2 Shifts)'}</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 text-center">
+                        <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900">
+                          <div className="text-xs font-semibold text-slate-700 dark:text-slate-300 font-bangla">
+                            {isBN ? 'টিম ধাপ' : 'Crew Tier'}
+                          </div>
+                          <div className="text-xs sm:text-sm font-black text-slate-950 dark:text-white font-bangla mt-0.5">
+                            {teamTier}
+                          </div>
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900">
+                          <div className="text-xs font-semibold text-slate-700 dark:text-slate-300 font-bangla">
+                            {isBN ? 'প্রস্তাবিত সুপারভাইজার' : 'Supervisors'}
+                          </div>
+                          <div className="text-xs sm:text-sm font-black text-teal-800 dark:text-teal-400 font-bangla tabular-nums mt-0.5">
+                            {supervisors} {isBN ? 'জন' : 'Lead(s)'}
+                          </div>
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900">
+                          <div className="text-xs font-semibold text-slate-700 dark:text-slate-300 font-bangla">
+                            {isBN ? 'মোট ম্যান-ডে' : 'Total Man-Days'}
+                          </div>
+                          <div className="text-xs sm:text-sm font-black text-emerald-700 dark:text-emerald-400 tabular-nums mt-0.5">
+                            {totalManDays.toLocaleString('en-IN')}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+
               <form
                 onSubmit={handleB2bSubmit}
                 className="bg-white dark:bg-gray-850 border border-slate-200 dark:border-gray-800 shadow-xl rounded-3xl p-6 sm:p-8 space-y-5"
               >
                 <div className="border-b border-slate-100 dark:border-gray-800 pb-4">
                   <h2 className="text-base font-black text-slate-900 dark:text-white font-bangla flex items-center gap-2">
-                    <Users className="w-5 h-5 text-teal-600" />
+                    <Users className="w-5 h-5 text-teal-700 dark:text-teal-400" />
                     <span>
                       {isBN
                         ? 'ঠিকাদারি ও বাল্ক কর্মী সরবরাহের আবেদন'
                         : 'Contractor & Bulk Manpower Supply Request'}
                     </span>
                   </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 font-bangla mt-1">
+                  <p className="text-xs text-slate-700 dark:text-slate-300 font-bangla mt-1">
                     {isBN
                       ? 'ছোট-বড় ঠিকাদারি প্রতিষ্ঠান, ফ্যাক্টরি বা নির্মাণ কোম্পানিগুলোর জন্য নির্দিষ্ট দক্ষতার চাহিদামতো যাচাইকৃত বাল্ক কর্মী কমিশনভিত্তিক চুক্তিতে সরবরাহ করা হয়।'
                       : 'Request custom-sized teams of verified skilled workers for construction companies, factories, or commission-based contracting projects.'}
@@ -432,15 +636,16 @@ const MerchantJoin: React.FC = () => {
                   <span>{isBN ? 'ঠিকাদারি / বাল্ক কর্মী অনুরোধ পাঠান' : 'Submit Bulk Manpower Request'}</span>
                 </button>
               </form>
+              </>
             ) : success ? (
               <div className="p-8 text-center bg-white dark:bg-gray-850 rounded-3xl border border-emerald-500/20 shadow-xl space-y-4">
-                <div className="inline-flex items-center justify-center w-16 h-16 bg-emerald-500/10 text-emerald-500 rounded-full mb-2">
-                  <CheckCircle className="w-8 h-8 animate-bounce" />
+                <div className="inline-flex items-center justify-center w-16 h-16 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 rounded-full mb-2">
+                  <CheckCircle className="w-8 h-8" />
                 </div>
                 <h3 className="text-xl font-black text-emerald-700 dark:text-emerald-400 font-bangla">
                   {isBN ? 'অভিনন্দন! আপনার মার্চেন্ট নিবন্ধন সফল হয়েছে' : 'Merchant Registration Successful!'}
                 </h3>
-                <p className="text-xs text-gray-500 dark:text-gray-400 leading-normal font-semibold font-bangla">
+                <p className="text-xs text-slate-700 dark:text-slate-300 leading-normal font-semibold font-bangla">
                   {isBN
                     ? 'আপনার ব্যবসায়ী / ঠিকাদার প্রোফাইল তৈরি হয়েছে। ড্যাশবোর্ডে নিয়ে যাওয়া হচ্ছে...'
                     : 'Your partner profile is ready. Redirecting to dashboard...'}
@@ -691,10 +896,10 @@ const MerchantJoin: React.FC = () => {
           <div className="lg:col-span-5 space-y-6">
             <div className="bg-slate-900 text-white border border-slate-800 p-6 rounded-3xl shadow-xl space-y-5">
               <div>
-                <span className="px-2.5 py-1 bg-amber-500/15 text-amber-400 border border-amber-500/20 text-[9px] font-black uppercase tracking-widest rounded-lg inline-block font-bangla">
+                <p className="text-xs font-extrabold text-amber-400 uppercase tracking-wider font-bangla">
                   {isBN ? 'ব্যবসায়িক পার্টনারশিপ ও ভবিষ্যৎ পরিকল্পনা' : 'Partnership & Contracting Model'}
-                </span>
-                <h3 className="text-lg font-black font-bangla text-white leading-tight mt-2.5">
+                </p>
+                <h3 className="text-lg font-black font-bangla text-white leading-tight mt-1.5">
                   {isBN
                     ? 'মার্চেন্ট ও ঠিকাদারি পার্টনার হিসেবে যুক্ত হলে কী কী সুবিধা পাবেন?'
                     : 'Benefits for Merchants & B2B Contractors'}
@@ -710,10 +915,10 @@ const MerchantJoin: React.FC = () => {
                     <h4 className="font-extrabold text-slate-100 font-bangla mb-0.5">
                       {isBN ? 'কমিশন ভিত্তিক ঠিকাদারি ও বাল্ক অর্ডার' : 'Commission-Based B2B Contracts'}
                     </h4>
-                    <p className="text-[11px] text-slate-200 leading-relaxed font-bangla">
+                    <p className="text-xs text-slate-200 leading-relaxed font-bangla">
                       {isBN
-                        ? 'বর্তমানে এটি সাধারণ মানুষের জন্য সম্পূর্ণ ফ্রি অলাভজনক জনসেবা। ভবিষ্যতে বড় কোম্পানি ও ঠিকাদারদের চাহিদামতো বাল্ক কর্মী সরবরাহের মাধ্যমে কমিশনভিত্তিক প্রকল্প পরিচালিত হবে।'
-                        : 'Non-profit for everyday citizens today, scaling into commission-based B2B supply of custom-sized Bulk Manpower teams for contractors and companies.'}
+                        ? 'সাধারণ গ্রাহকদের জন্য ০% প্ল্যাটফর্ম ফি ও কাজ শেষে নিরাপদ পেমেন্ট। পাশাপাশি বড় কোম্পানি ও ঠিকাদারদের চাহিদামতো বাল্ক কর্মী সরবরাহে কমিশনভিত্তিক প্রকল্প পরিচালিত হয়।'
+                        : '0% platform fee for everyday customers with safe payment after work, scaling into commission-based B2B bulk manpower teams for contractors and companies.'}
                     </p>
                   </div>
                 </div>
@@ -726,7 +931,7 @@ const MerchantJoin: React.FC = () => {
                     <h4 className="font-extrabold text-slate-100 font-bangla mb-0.5">
                       {isBN ? 'ডিজিটাল মার্চেন্ট আইডি ও ভেরিফিকেশন' : 'Smart Merchant ID & Verification'}
                     </h4>
-                    <p className="text-[11px] text-slate-200 leading-relaxed font-bangla">
+                    <p className="text-xs text-slate-200 leading-relaxed font-bangla">
                       {isBN
                         ? 'প্রতিটি দোকান, সার্ভিস সেন্টার ও ঠিকাদারি প্রতিষ্ঠান যাচাইকৃত ব্যাজ ও প্রিন্টেবল প্রোফাইল কার্ড পাবেন।'
                         : 'Verified profiles with QR-ready digital identity and service catalog.'}
@@ -742,7 +947,7 @@ const MerchantJoin: React.FC = () => {
                     <h4 className="font-extrabold text-amber-400 font-bangla mb-0.5">
                       {isBN ? 'নিরাপদ চ্যাট ও অ্যাডমিন তদারকি' : 'Admin-Supervised Safe Leads'}
                     </h4>
-                    <p className="text-[11px] text-slate-200 leading-relaxed font-bangla">
+                    <p className="text-xs text-slate-200 leading-relaxed font-bangla">
                       {isBN
                         ? 'গ্রাহকরা সরাসরি ইন-অ্যাপ চ্যাটে কথা বলে এবং অ্যাডমিনের অনুমতিতে কল নম্বর পান — এতে ভুয়া কল ও প্রতারণা বন্ধ হয়।'
                         : 'Two-way protected chat with admin-approved call requests reduces spam leads.'}
@@ -753,13 +958,13 @@ const MerchantJoin: React.FC = () => {
             </div>
 
             <div className="p-5 rounded-3xl bg-white dark:bg-gray-850 border border-slate-200 dark:border-gray-800 space-y-2.5 shadow-xs">
-              <div className="flex items-center gap-2 text-teal-700 dark:text-teal-400">
+              <div className="flex items-center gap-2 text-teal-800 dark:text-teal-400">
                 <Info className="w-5 h-5 shrink-0" />
                 <h4 className="text-xs font-black uppercase tracking-wider font-bangla">
                   {isBN ? 'গুরুত্বপূর্ণ তথ্য' : 'Important Note'}
                 </h4>
               </div>
-              <p className="text-[11px] text-slate-700 dark:text-slate-300 leading-relaxed font-medium font-bangla">
+              <p className="text-xs text-slate-800 dark:text-slate-200 leading-relaxed font-medium font-bangla">
                 {isBN
                   ? 'কুষ্টিয়া জেলার ৬টি উপজেলা সহ বাংলাদেশের ৬৪ জেলার যেকোনো প্রান্ত থেকে মার্চেন্ট বা ঠিকাদারি টিমের আবেদন করা যাবে।'
                   : 'Partners and contractors can apply from all 64 districts including all 6 upazilas of Kushtia.'}

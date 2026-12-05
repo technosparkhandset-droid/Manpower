@@ -32,6 +32,7 @@ import {
   Legend,
 } from 'recharts';
 import { B2BManpowerRequest, ServiceOrder, SiteSettings } from '../../types';
+import ConfirmModal from '../common/ConfirmModal';
 
 /* ────────────────────────────────────────────────────────────────────────────
    1. ADMIN REPORTS & REVIEWS MODERATION PANEL
@@ -55,6 +56,12 @@ export const AdminReportsReviewsPanel: React.FC<AdminReportsReviewsPanelProps> =
   const [reportFilter, setReportFilter] = useState<'all' | 'pending' | 'resolved'>('all');
   const [noteMap, setNoteMap] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string>('');
+  const [pendingDelete, setPendingDelete] = useState<{
+    type: 'report' | 'review';
+    profileId: string;
+    itemId: string;
+    label: string;
+  } | null>(null);
 
   const allReports = profiles.flatMap((profile) =>
     (Array.isArray(profile.reports) ? profile.reports : []).map((report: any) => ({
@@ -334,7 +341,14 @@ export const AdminReportsReviewsPanel: React.FC<AdminReportsReviewsPanelProps> =
                         <button
                           type="button"
                           disabled={busyId === report.id}
-                          onClick={() => handleDeleteReport(profile.id, report.id)}
+                          onClick={() =>
+                            setPendingDelete({
+                              type: 'report',
+                              profileId: profile.id,
+                              itemId: report.id,
+                              label: profile.fullName || '',
+                            })
+                          }
                           className="p-2 rounded-lg bg-rose-100 text-rose-600 hover:bg-rose-200 cursor-pointer"
                           title={isBN ? 'মুছে ফেলুন' : 'Delete'}
                         >
@@ -397,7 +411,14 @@ export const AdminReportsReviewsPanel: React.FC<AdminReportsReviewsPanelProps> =
                 <button
                   type="button"
                   disabled={busyId === review.id}
-                  onClick={() => handleDeleteReview(profile.id, review.id)}
+                  onClick={() =>
+                    setPendingDelete({
+                      type: 'review',
+                      profileId: profile.id,
+                      itemId: review.id,
+                      label: profile.fullName || '',
+                    })
+                  }
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-100 text-rose-700 hover:bg-rose-200 text-xs font-bold shrink-0 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -408,6 +429,43 @@ export const AdminReportsReviewsPanel: React.FC<AdminReportsReviewsPanelProps> =
           )}
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={Boolean(pendingDelete)}
+        tone="danger"
+        busy={Boolean(pendingDelete && busyId === pendingDelete.itemId)}
+        title={
+          pendingDelete?.type === 'report'
+            ? isBN
+              ? 'অভিযোগটি মুছে ফেলতে চান?'
+              : 'Delete complaint?'
+            : isBN
+            ? 'গ্রাহকের রিভিউটি মুছে ফেলতে চান?'
+            : 'Delete review?'
+        }
+        message={
+          pendingDelete?.type === 'report'
+            ? isBN
+              ? `${pendingDelete.label} প্রোফাইলের এই অভিযোগ রেকর্ডটি স্থায়ীভাবে মুছে যাবে।`
+              : `This complaint record on ${pendingDelete?.label} will be permanently deleted.`
+            : isBN
+            ? `${pendingDelete?.label} প্রোফাইলের এই রিভিউটি স্থায়ীভাবে মুছে যাবে এবং গড় রেটিং পুনরায় গণনা করা হবে।`
+            : `This review on ${pendingDelete?.label} will be deleted and rating recalculated.`
+        }
+        confirmLabel={isBN ? 'হ্যাঁ, মুছে ফেলুন' : 'Yes, Delete'}
+        cancelLabel={isBN ? 'বাতিল করুন' : 'Cancel'}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={async () => {
+          if (!pendingDelete) return;
+          const target = pendingDelete;
+          setPendingDelete(null);
+          if (target.type === 'report') {
+            await handleDeleteReport(target.profileId, target.itemId);
+          } else {
+            await handleDeleteReview(target.profileId, target.itemId);
+          }
+        }}
+      />
     </div>
   );
 };
@@ -683,7 +741,7 @@ export const AdminCommissionPanel: React.FC<AdminCommissionPanelProps> = ({
           </div>
           <div>
             <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1 font-bangla">
-              অর্ডার/এসক্রো প্ল্যাটফর্ম ফি (%) — অলাভজনক মোডে ০%
+              অর্ডার/এসক্রো প্ল্যাটফর্ম ফি (%) — সাধারণ গ্রাহকদের জন্য ০%
             </label>
             <input
               type="number"

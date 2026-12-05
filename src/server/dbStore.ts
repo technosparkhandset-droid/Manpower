@@ -22,6 +22,7 @@ import {
   CmsCategoryItem,
   CmsAreaItem,
   B2BManpowerRequest,
+  JobProposal,
 } from '../types';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
@@ -79,7 +80,7 @@ export const DEFAULT_NAV_LINKS: CmsNavLink[] = [
   { id: 'nav_workers', to: '/workers', labelBN: 'কর্মী খুঁজুন', labelEN: 'Find Workers', visible: true },
   { id: 'nav_jobs', to: '/jobs', labelBN: 'লাইভ কাজের বোর্ড', labelEN: 'Live Job Board', visible: true },
   { id: 'nav_register', to: '/register', labelBN: 'মার্চেন্ট ও ঠিকাদারি', labelEN: 'Merchant & Contracting', visible: true },
-  { id: 'nav_outreach', to: '/outreach', labelBN: 'কর্পোরেট হাব', labelEN: 'Corporate Hub', visible: true },
+  { id: 'nav_how', to: '/#how-it-works-section', labelBN: 'কীভাবে কাজ করে', labelEN: 'How It Works', visible: true },
 ];
 
 import { CANONICAL_CATEGORIES, normalizeCategoriesList } from '../data/categoryCatalog';
@@ -104,38 +105,44 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   brandNameEN: 'Manpower Hub',
   platformBadgeBN: 'স্মার্ট ভেরিফায়েড জনবল ও ঠিকাদারি নেটওয়ার্ক ২০২৬',
   platformBadgeEN: 'Smart Verified Manpower & Contracting Hub 2026',
-  heroTitleBN: 'দক্ষ কর্মী ও স্মার্ট টিম — এখন আপনার এলাকাতেই',
-  heroTitleEN: 'Skilled Workers & Smart Teams — Right in Your Area',
-  heroSubtitleBN: 'কুষ্টিয়াসহ বাংলাদেশের ৬৪ জেলার বিভাগ, জেলা, থানা ও ইউনিয়নের যাচাইকৃত কর্মী, বিশেষজ্ঞ, মার্চেন্ট ও ঠিকাদারদের সাথে সংযুক্ত হোন।',
-  heroSubtitleEN: 'Connect with verified skilled workers, specialists, merchants, and contractors across Kushtia and all 64 districts of Bangladesh.',
-  heroSubDescBN: 'বর্তমানে সাধারণ মানুষের উপকারে সম্পূর্ণ অলাভজনক ডিজিটাল সংযোগ — ভবিষ্যতে বাল্ক কর্মী সরবরাহকারী কমিশন-ভিত্তিক ঠিকাদারি নেটওয়ার্ক।',
-  heroSubDescEN: 'Currently a non-profit community service hub — scaling into commission-based contracting & bulk skilled manpower supply for companies.',
-  missionKickerBN: 'আমাদের লক্ষ্য ও ভবিষ্যৎ রূপকল্প',
-  missionKickerEN: 'Our Mission & Future Vision',
-  missionTitleBN: 'মানুষের সেবায় দক্ষ কর্মী এবং ভবিষ্যৎ ঠিকাদারি নেটওয়ার্কের সেতুবন্ধন।',
-  missionTitleEN: 'Empowering Community Workers Today & Scaling B2B Manpower Contracting.',
-  missionBodyBN: 'ম্যানপাওয়ার হাব বর্তমানে মানুষের উপকারে সম্পূর্ণ অলাভজনক ডিজিটাল প্ল্যাটফর্ম হিসেবে কুষ্টিয়া ও সারা দেশের যাচাইকৃত কর্মী এবং গ্রাহকদের সরাসরি যুক্ত করছে। ভবিষ্যতে এই যাচাইকৃত জনশক্তি নেটওয়ার্ককে ভিত্তি করে বড় ও মাঝারি ঠিকাদারি প্রতিষ্ঠান ও কোম্পানিকে কমিশন-ভিত্তিক নির্দিষ্ট দক্ষতার বাল্ক ম্যানপাওয়ার সাপ্লাই দেওয়ার পূর্ণাঙ্গ ঠিকাদারি প্ল্যাটফর্মে রূপান্তর করা হবে।',
-  missionBodyEN: 'Manpower Hub starts as a non-profit platform connecting everyday citizens with verified local workers. Our roadmap scales this verified workforce into a commission-based contracting hub supplying bulk specialized workers to contractors and enterprises nationwide.',
+  heroTitleBN: 'বাসাবাড়ি ও প্রতিষ্ঠানের জন্য যাচাইকৃত কর্মী খুঁজুন — ০% গ্রাহক ফি',
+  heroTitleEN: 'Hire NID-Verified Workers for Home & Business — 0% Customer Fee',
+  heroSubtitleBN: 'বাসাবাড়ির মেরামত থেকে কারখানা-অফিসের ঠিকাদারি—কুষ্টিয়া, ঢাকা, খুলনাসহ বাংলাদেশের NID-যাচাইকৃত কর্মীদের সাথে সরাসরি চ্যাট ও ন্যায্য রেটে কাজ করান।',
+  heroSubtitleEN: 'From daily home repairs to corporate contracting teams — chat directly with NID-verified workers across Bangladesh at fair transparent rates.',
+  heroSubDescBN: '✓ NID যাচাইকৃত · ✓ ০% গ্রাহক ফি · ✓ কাজ শেষে ক্যাশ বা নিরাপদ পেমেন্ট',
+  heroSubDescEN: '✓ NID Verified · ✓ 0% Customer Fee · ✓ Pay Cash or Safely After Work',
+  missionKickerBN: 'আমাদের লক্ষ্য ও কর্পোরেট ঠিকাদারি',
+  missionKickerEN: 'Community Trust & B2B Contracting',
+  missionTitleBN: 'মানুষের সেবায় যাচাইকৃত দক্ষ কর্মী এবং কর্পোরেট ঠিকাদারি নেটওয়ার্কের নির্ভরযোগ্য সেতুবন্ধন।',
+  missionTitleEN: 'Connecting Verified Local Workers Today & Supplying Enterprise Contracting Teams.',
+  missionBodyBN: 'ম্যানপাওয়ার হাব সাধারণ গ্রাহকদের জন্য ০% প্ল্যাটফর্ম ফি-তে কুষ্টিয়াসহ সারা দেশের যাচাইকৃত কর্মীদের সাথে নিরাপদ ডিজিটাল সংযোগ তৈরি করে এবং কাজ শেষে নিরাপদ পেমেন্ট নিশ্চিত করে। পাশাপাশি কারখানা ও কোম্পানির চাহিদা অনুযায়ী বাল্ক ম্যানপাওয়ার ও ঠিকাদারি টিম সরবরাহ করে থাকে।',
+  missionBodyEN: 'Manpower Hub connects everyday citizens with NID-verified local workers at 0% customer platform fee and safe payment after work, while delivering custom bulk skilled manpower teams nationwide.',
   featuredTitleBN: 'আপনার এলাকার যাচাইকৃত দক্ষ কর্মী এখন ডিজিটাল প্ল্যাটফর্মে',
   featuredTitleEN: 'Verified Skilled Workers in Your Area',
-  featuredSubtitleBN: 'কুষ্টিয়া ও সারা দেশের শীর্ষ দক্ষ এবং ভেরিফায়েড কর্মীদের প্রোফাইল দেখুন। ইন-অ্যাপ চ্যাট ও কল রিকোয়েস্টের মাধ্যমে নিরাপদভাবে যোগাযোগ করুন।',
-  featuredSubtitleEN: 'Browse verified worker profiles across Kushtia and Bangladesh. Connect safely via in-app chat and admin-verified call requests.',
-  featuredProfileSlugs: ['ac-fridge-servicing-center', 'sahin-ahmed', 'md-tayub-ali'],
-  showCardPricing: false,
+  featuredSubtitleBN: 'সারা দেশের শীর্ষ দক্ষ ও ভেরিফায়েড কর্মীদের প্রোফাইল দেখুন। ইন-অ্যাপ চ্যাট ও কল রিকোয়েস্টের মাধ্যমে নিরাপদভাবে যোগাযোগ করুন।',
+  featuredSubtitleEN: 'Browse verified worker profiles across Bangladesh. Connect safely via in-app chat and admin-verified call requests.',
+  featuredProfileSlugs: [
+    'ac-fridge-servicing-center',
+    'rahim-electrician-khulna',
+    'amit-civil-engineer',
+    'jesmin-tailoring',
+    'dr-masud-rana',
+  ],
+  showCardPricing: true,
   showProfilePricing: true,
   contactPhone: '০১৭৩৩-৭৭৭৪৭৩',
   whatsappNumber: '8801717968098',
   supportEmail: 'support@manpowerhub.com',
   hqAddressBN: 'প্রধান কার্যালয়: রথপাড়া, ভেড়ামারা উপজেলা, কুষ্টিয়া জেলা।',
   hqAddressEN: 'HQ Office: Rathpara Ward-4, Bheramara, Kushtia, Bangladesh.',
-  footerTaglineBN: 'কুষ্টিয়াসহ বাংলাদেশের ৬৪ জেলার বিভাগ, জেলা, থানা ও ইউনিয়নের যাচাইকৃত পেশাদার কর্মী, বিশেষজ্ঞ ও ব্যবসায়িক ঠিকাদারি প্রতিষ্ঠানের সাথে সংযুক্ত হওয়ার স্মার্ট ডিজিটাল প্ল্যাটফর্ম।',
+  footerTaglineBN: 'বাংলাদেশের ৬৪ জেলার বিভাগ, জেলা, থানা ও ইউনিয়নের যাচাইকৃত পেশাদার কর্মী, বিশেষজ্ঞ ও ঠিকাদারি প্রতিষ্ঠানের সাথে সংযুক্ত হওয়ার নির্ভরযোগ্য ডিজিটাল প্ল্যাটফর্ম।',
   footerTaglineEN: 'Smart Verified Manpower Platform 2026 connecting verified workers, specialists, merchants, and B2B contractors across Bangladesh.',
-  footerDisclaimerBN: 'প্ল্যাটফর্মটি বর্তমানে অলাভজনক জনসেবামূলক উদ্যোগ হিসেবে স্বাধীন কর্মী ও গ্রাহকদের নিরাপদ চ্যাটে যুক্ত করে এবং ভবিষ্যৎ ঠিকাদারি ও বাল্ক ম্যানপাওয়ার সাপ্লাইয়ের ভিত্তি তৈরি করছে।',
-  footerDisclaimerEN: 'Currently operating as a non-profit connection platform while building infrastructure for future B2B contracting and bulk manpower supply.',
-  b2bTitleBN: 'ব্যবসায়িক পার্টনারশিপ, মার্চেন্ট ও ঠিকাদারি (বাল্ক কর্মী সাপ্লাই)',
-  b2bTitleEN: 'Business Partnership, Merchant Hub & Bulk Manpower Contracting',
-  b2bDescBN: 'ঠিকাদারি প্রতিষ্ঠান, ফ্যাক্টরি, কনস্ট্রাকশন ফার্ম বা মার্চেন্ট হিসেবে আমাদের সাথে যুক্ত হোন। আপনার প্রজেক্টের প্রয়োজন অনুযায়ী নির্দিষ্ট দক্ষতার বাল্ক কর্মী সাপ্লাই অথবা কমিশন-ভিত্তিক সাব-কন্ট্রাক্ট নিন।',
-  b2bDescEN: 'Partner with us as a contractor, factory, or merchant. Request custom bulk skilled workers or launch commission-based subcontracting.',
+  footerDisclaimerBN: 'গ্রাহকদের জন্য ০% প্ল্যাটফর্ম ফি · কাজ শেষে নিরাপদ পেমেন্ট এবং কর্পোরেট প্রতিষ্ঠানের জন্য চাহিদামাফিক বাল্ক কর্মী সরবরাহ সেবা।',
+  footerDisclaimerEN: '0% platform fee for citizens with safe payment after work, plus structured B2B bulk manpower contracting nationwide.',
+  b2bTitleBN: 'ভেরিফাইড কর্মী ও কর্পোরেট ঠিকাদারি সলিউশন — আজই অর্ডার করুন',
+  b2bTitleEN: 'Verified Workers & Corporate Contracting Solutions — Order Today',
+  b2bDescBN: 'ঠিকাদারি প্রতিষ্ঠান, ফ্যাক্টরি, কনস্ট্রাকশন ফার্ম বা মার্চেন্ট হিসেবে আমাদের সাথে যুক্ত হোন। আপনার প্রজেক্টের প্রয়োজন অনুযায়ী নির্দিষ্ট দক্ষতার বাল্ক কর্মী সাপ্লাই অথবা সাব-কন্ট্রাক্ট টিম পান।',
+  b2bDescEN: 'Partner with us as a contractor, factory, or merchant. Order custom bulk skilled teams or commission-based contracting support.',
   broadcastBanner: {
     active: false,
     messageBN: 'স্বাগতম! লগইন ছাড়াই কাজ পোস্ট করুন এবং নিরাপদ ইন-অ্যাপ চ্যাটে যাচাইকৃত কর্মীর সাথে যোগাযোগ করুন।',
@@ -146,8 +153,8 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     b2bRatePercent: 8,
     escrowRatePercent: 5,
     minContractWorkers: 10,
-    contractingNoteBN: 'সাধারণ গ্রাহকদের জন্য ফ্রি ও অলাভজনক। বাণিজ্যিক B2B ঠিকাদারি ও এসক্রো প্রজেক্টের ক্ষেত্রে কমিশন কাঠামো প্রযোজ্য।',
-    contractingNoteEN: 'Free & non-profit for everyday citizens; structured commission tiers apply to B2B contracting and escrow projects.',
+    contractingNoteBN: 'সাধারণ গ্রাহকদের জন্য ০% প্ল্যাটফর্ম ফি · কাজ শেষে নিরাপদ পেমেন্ট। বাণিজ্যিক B2B ঠিকাদারি ও এসক্রো প্রজেক্টের ক্ষেত্রে কমিশন কাঠামো প্রযোজ্য।',
+    contractingNoteEN: '0% platform fee for everyday customers with safe payment after work; structured commission tiers apply to B2B contracting and escrow projects.',
   },
   pluginsConfig: {
     enableInAppChat: true,
@@ -176,54 +183,108 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   testimonials: [
     {
       id: 't_1',
-      quote: '“খুবিই ভালো কাজ করছেন”',
-      customer: 'Rubel Choiyal',
-      category: 'ইলেকট্রিক',
-      artisan: 'Nahid Choiyal',
-      query: 'category=electrician',
+      slug: 'ac-fridge-servicing-center',
+      quote: '“কাজের মান ভালোই ছিলো, সময়মতো এসে পুরো এসি ইউনিট চেক করে ঠিক করে দিয়েছেন।”',
+      quoteBN: '“কাজের মান ভালোই ছিলো, সময়মতো এসে পুরো এসি ইউনিট চেক করে ঠিক করে দিয়েছেন।”',
+      quoteEN: '“Great service quality — arrived on time, inspected the full AC unit, and fixed everything cleanly.”',
+      customer: 'সিফাত হোসেন',
+      customerEN: 'Sifat Hossan',
+      category: 'এসি সার্ভিসিং',
+      categoryBN: 'এসি সার্ভিসিং',
+      categoryEN: 'AC Servicing',
+      artisan: 'এসি ফ্রিজ সার্ভিসিং সেন্টার',
+      artisanEN: 'AC Fridge Servicing Center',
+      query: 'category=ac_technician',
+      rating: 5,
+      verifiedHire: true,
     },
     {
       id: 't_2',
-      quote: '“হাতের কাজ সুন্দর”',
-      customer: 'Rafi',
-      category: 'এসি',
-      artisan: 'MD.Ismail',
+      slug: 'md-al-amin-sarker',
+      quote: '“দ্রুত এসে ওয়াশিং মেশিনের সমস্যা ঠিক করে দিয়েছেন। ব্যবহার খুবই ভদ্র ও পেশাদার।”',
+      quoteBN: '“দ্রুত এসে ওয়াশিং মেশিনের সমস্যা ঠিক করে দিয়েছেন। ব্যবহার খুবই ভদ্র ও পেশাদার।”',
+      quoteEN: '“Arrived quickly and fixed the washing machine issue neatly. Polite and professional behavior.”',
+      customer: 'নাদিয়া চৌধুরী',
+      customerEN: 'Nadia Chowdhury',
+      category: 'ওয়াশিং মেশিন ও এসি',
+      categoryBN: 'ওয়াশিং মেশিন ও এসি',
+      categoryEN: 'Appliance Repair',
+      artisan: 'MD Al Amin Sarker',
+      artisanEN: 'MD Al Amin Sarker',
       query: 'category=ac_technician',
+      rating: 5,
+      verifiedHire: true,
     },
     {
       id: 't_3',
-      quote: '“আলহামদুলিল্লাহ, সব কিছু ঠিক মত এবং সময় মত পেয়েছি, ধন্যবাদ টেকনিশিয়ান ভাইকে, ধন্যবাদ আমাদের প্ল্যাটফর্মকে”',
-      customer: 'Mis jahan',
-      category: 'ইলেকট্রিক',
-      artisan: 'Nazmul Suzan Biswas',
-      query: 'category=electrician',
+      slug: 'mohammad-shamim',
+      quote: '“খুব যত্ন নিয়ে কাজ করেন এবং খরচও সাশ্রয়ী। নির্ধারিত সময়ের আগেই কাজ শেষ করেছেন।”',
+      quoteBN: '“খুব যত্ন নিয়ে কাজ করেন এবং খরচও সাশ্রয়ী। নির্ধারিত সময়ের আগেই কাজ শেষ করেছেন।”',
+      quoteEN: '“Works with great care at an affordable rate — finished the job ahead of schedule.”',
+      customer: 'মাহমুদুল হাসান',
+      customerEN: 'Mahmudul Hasan',
+      category: 'ইলেকট্রিক ও এসি',
+      categoryBN: 'ইলেকট্রিক ও এসি',
+      categoryEN: 'Electrical & AC',
+      artisan: 'Mohammad Shamim',
+      artisanEN: 'Mohammad Shamim',
+      query: 'category=ac_technician',
+      rating: 5,
+      verifiedHire: true,
     },
     {
       id: 't_4',
-      quote: '“আলহামদুলিল্লাহ টেকনিশিয়ান ভাই খুব ভালো তার কাজে আমি ১০০% খুশি”',
-      customer: 'Maruf Hossain',
-      category: 'সিসিটিভি ও নিরাপত্তা',
-      artisan: 'HT technology',
-      query: 'category=security_guard',
+      slug: 'ac-repairing-centre',
+      quote: '“সময়মতো এসে এসি সুন্দরভাবে সার্ভিসিং করে দিয়েছেন। কমার্শিয়াল ইউনিটের কাজে খুব দক্ষ।”',
+      quoteBN: '“সময়মতো এসে এসি সুন্দরভাবে সার্ভিসিং করে দিয়েছেন। কমার্শিয়াল ইউনিটের কাজে খুব দক্ষ।”',
+      quoteEN: '“Arrived right on time and serviced the AC thoroughly — very skilled with commercial units.”',
+      customer: 'তারিকুল ইসলাম',
+      customerEN: 'Tariqul Islam',
+      category: 'এসি সার্ভিসিং',
+      categoryBN: 'এসি সার্ভিসিং',
+      categoryEN: 'AC Servicing',
+      artisan: 'Ac repairing centre',
+      artisanEN: 'Ac repairing centre',
+      query: 'category=ac_technician',
+      rating: 5,
+      verifiedHire: true,
     },
     {
       id: 't_5',
-      quote: '“বলার আগেই কাজ ঠিকঠাক ভাবে করে দিয়েছে সবকিছু তার মতো মানুষ হয় না অত্যন্ত ভদ্রলোক”',
-      customer: 'Anamul Hasan',
+      slug: 'rahim-electrician-khulna',
+      quote: '“হাউজ ওয়্যারিং ও আইপিএস সংযোগের কাজ পরিচ্ছন্নভাবে এবং ন্যায্য দামে সম্পন্ন করে দিয়েছেন।”',
+      quoteBN: '“হাউজ ওয়্যারিং ও আইপিএস সংযোগের কাজ পরিচ্ছন্নভাবে এবং ন্যায্য দামে সম্পন্ন করে দিয়েছেন।”',
+      quoteEN: '“Completed full house wiring and IPS setup neatly at a fair, transparent price.”',
+      customer: 'কামরুল ইসলাম (খুলনা)',
+      customerEN: 'Kamrul Islam (Khulna)',
       category: 'ইলেকট্রিক',
-      artisan: 'Md Ridoy',
+      categoryBN: 'ইলেকট্রিক',
+      categoryEN: 'Electrical',
+      artisan: 'আব্দুর রহিম',
+      artisanEN: 'Abdur Rahim',
       query: 'category=electrician',
+      rating: 5,
+      verifiedHire: true,
     },
     {
       id: 't_6',
-      quote: '“হাতের কাজ খুব ভালো তার ব্যবহার খুব ভালো এবং কাজও ছিল একদম নিখুঁত”',
-      customer: 'Rana',
-      category: 'ইলেকট্রিক',
-      artisan: 'ইলেকট্রিশিয়ান রবিন মন্ডল',
-      query: 'category=electrician',
+      slug: 'amit-civil-engineer',
+      quote: '“বিল্ডিং ড্রয়িং থেকে সাইট সুপারভিশন—প্রতিটি ধাপে নির্ভুল ও দায়িত্বশীল পরামর্শ পেয়েছি।”',
+      quoteBN: '“বিল্ডিং ড্রয়িং থেকে সাইট সুপারভিশন—প্রতিটি ধাপে নির্ভুল ও দায়িত্বশীল পরামর্শ পেয়েছি।”',
+      quoteEN: '“From structural drawing to site supervision, every stage was handled accurately and responsibly.”',
+      customer: 'শহীদুল হক (কুষ্টিয়া)',
+      customerEN: 'Shahidul Haque (Kushtia)',
+      category: 'নির্মাণ ও ইঞ্জিনিয়ারিং',
+      categoryBN: 'নির্মাণ ও ইঞ্জিনিয়ারিং',
+      categoryEN: 'Civil & Construction',
+      artisan: 'অমিত কুমার বিশ্বাস',
+      artisanEN: 'Amit Kumar Biswas',
+      query: 'category=civil_engineer',
+      rating: 5,
+      verifiedHire: true,
     },
   ],
-  updatedAt: '2026-11-26T00:00:00.000Z',
+  updatedAt: '2026-12-03T00:00:00.000Z',
 };
 
 // Pre-hashed passwords for seed users
@@ -247,18 +308,18 @@ export function sanitizePhoneNumber(phone: string, idForFallback?: string): stri
 }
 
 const SEED_USERS = [
-  { id: 'usr_admin', email: 'admin@manpowerhub.com', role: 'admin' as UserRole, passwordHash: ADMIN_PASSHASH, plainPassword: 'AdminSecure2026!', isActive: true, createdAt: '2026-01-10T08:00:00.000Z' },
-  { id: 'usr_1', email: 'dr.masud@manpowerhub.com', role: 'doctor' as UserRole, passwordHash: SEED_PASSHASH, plainPassword: 'password123', isActive: true, createdAt: '2026-02-14T09:00:00.000Z' },
-  { id: 'usr_2', email: 'jesmin.tailor@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, plainPassword: 'password123', isActive: true, createdAt: '2026-03-02T10:00:00.000Z' },
-  { id: 'usr_3', email: 'rahim.electrician@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, plainPassword: 'password123', isActive: true, createdAt: '2026-03-20T11:00:00.000Z' },
-  { id: 'usr_4', email: 'amit.engineer@manpowerhub.com', role: 'contractor' as UserRole, passwordHash: SEED_PASSHASH, plainPassword: 'password123', isActive: true, createdAt: '2026-04-05T10:30:00.000Z' },
-  { id: 'usr_5', email: 'care.pharmacy@manpowerhub.com', role: 'business' as UserRole, passwordHash: SEED_PASSHASH, plainPassword: 'password123', isActive: true, createdAt: '2026-04-18T12:00:00.000Z' },
-  { id: 'usr_6', email: 'acfridge@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, plainPassword: 'password123', isActive: true, createdAt: '2026-08-06T08:30:00.000Z' },
-  { id: 'usr_7', email: 'sahin.ac@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, plainPassword: 'password123', isActive: true, createdAt: '2026-07-12T09:15:00.000Z' },
-  { id: 'usr_8', email: 'tayub.tech@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, plainPassword: 'password123', isActive: true, createdAt: '2026-09-01T11:20:00.000Z' },
-  { id: 'usr_9', email: 'acrepairing.badda@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, plainPassword: 'password123', isActive: true, createdAt: '2026-06-15T10:00:00.000Z' },
-  { id: 'usr_10', email: 'shamim.ac@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, plainPassword: 'password123', isActive: true, createdAt: '2026-06-28T14:00:00.000Z' },
-  { id: 'usr_11', email: 'alamin.mirpur@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, plainPassword: 'password123', isActive: true, createdAt: '2026-07-22T15:30:00.000Z' }
+  { id: 'usr_admin', email: 'admin@manpowerhub.com', role: 'admin' as UserRole, passwordHash: ADMIN_PASSHASH, isActive: true, createdAt: '2026-01-10T08:00:00.000Z' },
+  { id: 'usr_1', email: 'dr.masud@manpowerhub.com', role: 'doctor' as UserRole, passwordHash: SEED_PASSHASH, isActive: true, createdAt: '2026-02-14T09:00:00.000Z' },
+  { id: 'usr_2', email: 'jesmin.tailor@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, isActive: true, createdAt: '2026-03-02T10:00:00.000Z' },
+  { id: 'usr_3', email: 'rahim.electrician@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, isActive: true, createdAt: '2026-03-20T11:00:00.000Z' },
+  { id: 'usr_4', email: 'amit.engineer@manpowerhub.com', role: 'contractor' as UserRole, passwordHash: SEED_PASSHASH, isActive: true, createdAt: '2026-04-05T10:30:00.000Z' },
+  { id: 'usr_5', email: 'care.pharmacy@manpowerhub.com', role: 'business' as UserRole, passwordHash: SEED_PASSHASH, isActive: true, createdAt: '2026-04-18T12:00:00.000Z' },
+  { id: 'usr_6', email: 'acfridge@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, isActive: true, createdAt: '2026-08-06T08:30:00.000Z' },
+  { id: 'usr_7', email: 'sahin.ac@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, isActive: true, createdAt: '2026-07-12T09:15:00.000Z' },
+  { id: 'usr_8', email: 'tayub.tech@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, isActive: true, createdAt: '2026-09-01T11:20:00.000Z' },
+  { id: 'usr_9', email: 'acrepairing.badda@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, isActive: true, createdAt: '2026-06-15T10:00:00.000Z' },
+  { id: 'usr_10', email: 'shamim.ac@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, isActive: true, createdAt: '2026-06-28T14:00:00.000Z' },
+  { id: 'usr_11', email: 'alamin.mirpur@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, isActive: true, createdAt: '2026-07-22T15:30:00.000Z' }
 ];
 
 const SEED_PROFILES: Profile[] = [
@@ -375,6 +436,15 @@ const SEED_PROFILES: Profile[] = [
     supportedBrands: ['Gree', 'LG', 'General', 'Walton', 'Samsung', 'Midea', 'Singer', 'Carrier', 'Haier', 'Daikin', 'Panasonic', 'Hitachi', 'Chigo', 'Minister', 'Vision'],
     trainingCert: 'RSC (২০২৪)',
     workPhotos: [WORK_IMG_AC, WORK_IMG_ELEC, WORK_IMG_PLUMB, WORK_IMG_AC, WORK_IMG_CARP],
+    beforeAfterSamples: [
+      {
+        id: 'ba_prof6_1',
+        titleBN: 'এসি ও বোর্ড সার্ভিসিং (আগে ও পরে)',
+        titleEN: 'AC & Distribution Board Servicing (Before & After)',
+        beforeImage: WORK_IMG_ELEC,
+        afterImage: WORK_IMG_AC,
+      },
+    ],
     priceList: [
       { service: 'এসি সার্ভিসিং', priceFrom: 800 },
       { service: 'এসি মেরামত (দেখা)', priceFrom: 1000 },
@@ -412,11 +482,20 @@ const SEED_PROFILES: Profile[] = [
         id: 'rev_seed_sh',
         reviewerName: 'Sifat Hossan',
         reviewerPhone: '01711002233',
+        employerCompany: 'গ্রীনভিউ অ্যাপার্টমেন্টস, কুষ্টিয়া',
+        employerRole: 'বিল্ডিং সুপারভাইজার',
+        wouldRecommend: true,
+        verifiedHire: true,
+        helpfulCount: 6,
         rating: 5,
-        comment: 'কাজের মান ভালোই ছিলো',
+        comment: 'কাজের মান ভালোই ছিলো, সময়মতো এসে পুরো এসি ইউনিট চেক করে ঠিক করে দিয়েছেন।',
         createdAt: '2026-10-12T14:20:00.000Z',
         jobTag: 'এসি',
-        subRatings: { quality: 5, pricing: 5, punctuality: 5, behavior: 5 }
+        subRatings: { quality: 5, pricing: 5, punctuality: 5, behavior: 5 },
+        workerReply: {
+          text: 'ধন্যবাদ সিফাত ভাই! ভবিষ্যতেও যেকোনো প্রয়োজনে পাশে পাবেন।',
+          repliedAt: '2026-10-13T09:00:00.000Z'
+        }
       }
     ]
   },
@@ -464,6 +543,15 @@ const SEED_PROFILES: Profile[] = [
     supportedBrands: ['Walton', 'Gree', 'Samsung', 'LG', 'Singer', 'Minister', 'Vision'],
     trainingCert: 'বিটিইবি টেকনিক্যাল সার্টিফিকেট',
     workPhotos: [WORK_IMG_ELEC, WORK_IMG_AC, WORK_IMG_CARP, WORK_IMG_PLUMB],
+    beforeAfterSamples: [
+      {
+        id: 'ba_prof7_1',
+        titleBN: 'ইলেকট্রিক ওয়্যারিং ও সুইচ বোর্ড ফিনিশিং',
+        titleEN: 'Electrical Wiring & Switchboard Finish',
+        beforeImage: WORK_IMG_CARP,
+        afterImage: WORK_IMG_ELEC,
+      },
+    ],
     priceList: [
       { service: 'ফ্যান বা লাইট লাগানো', priceFrom: 300 },
       { service: 'এসি সার্ভিসিং', priceFrom: 800 },
@@ -499,7 +587,7 @@ const SEED_PROFILES: Profile[] = [
     jobsCompleted: 11,
     bio: 'মিরপুর এলাকায় ৩ বছরের অভিজ্ঞতায় ফ্রিজ, স্মার্ট এলইডি টিভি ও প্লাম্বিং সার্ভিসিং কাজ করি। নির্ধারিত সময়ে নির্ভরযোগ্য ও সাশ্রয়ী সমাধান।',
     socialLinks: {},
-    profilePhoto: WORK_IMG_PLUMB,
+    profilePhoto: WORK_IMG_AC,
     slug: 'md-tayub-ali',
     verification: { nidVerified: true, skillVerified: true, trustedWorker: true, premiumUser: false, approved: true, phoneVerified: true, approvedAt: '2026-09-01T11:20:00.000Z' },
     profileViews: 192,
@@ -520,6 +608,15 @@ const SEED_PROFILES: Profile[] = [
     warrantyText: '৭ দিন',
     supportedBrands: ['Samsung', 'Walton', 'Sony', 'LG', 'Singer', 'Vision'],
     workPhotos: [WORK_IMG_PLUMB, WORK_IMG_CARP, WORK_IMG_AC, WORK_IMG_ELEC],
+    beforeAfterSamples: [
+      {
+        id: 'ba_prof8_1',
+        titleBN: 'প্লাম্বিং ও পাইপলাইন রিপিয়ার (আগে ও পরে)',
+        titleEN: 'Plumbing & Pipeline Overhaul (Before & After)',
+        beforeImage: WORK_IMG_CARP,
+        afterImage: WORK_IMG_PLUMB,
+      },
+    ],
     priceList: [
       { service: 'ফ্রিজ চেকআপ ও মেরামত', priceFrom: 500 },
       { service: 'ফ্রিজের গ্যাস রিফিল', priceFrom: 2400 },
@@ -589,8 +686,13 @@ const SEED_PROFILES: Profile[] = [
       {
         id: 'rev_seed_badda',
         reviewerName: 'Tariqul Islam',
+        employerCompany: 'বাড্ডা ডায়াগনস্টিক সেন্টার',
+        employerRole: 'অপারেশনস ম্যানেজার',
+        wouldRecommend: true,
+        verifiedHire: true,
+        helpfulCount: 4,
         rating: 5,
-        comment: 'সময়মতো এসে এসি সুন্দরভাবে সার্ভিসিং করে দিয়েছেন।',
+        comment: 'সময়মতো এসে এসি সুন্দরভাবে সার্ভিসিং করে দিয়েছেন। কমার্শিয়াল ইউনিটের কাজে খুব দক্ষ।',
         createdAt: '2026-09-18T11:00:00.000Z',
         jobTag: 'এসি',
         subRatings: { quality: 5, pricing: 5, punctuality: 5, behavior: 5 }
@@ -653,8 +755,13 @@ const SEED_PROFILES: Profile[] = [
       {
         id: 'rev_seed_shamim_1',
         reviewerName: 'Mahmudul Hasan',
+        employerCompany: 'তালতলা রেসিডেন্স',
+        employerRole: 'ফ্ল্যাট মালিক',
+        wouldRecommend: true,
+        verifiedHire: true,
+        helpfulCount: 5,
         rating: 5,
-        comment: 'খুব যত্ন নিয়ে কাজ করেন এবং খরচও সাশ্রয়ী।',
+        comment: 'খুব যত্ন নিয়ে কাজ করেন এবং খরচও সাশ্রয়ী। নির্ধারিত সময়ের আগেই কাজ শেষ করেছেন।',
         createdAt: '2026-10-02T15:30:00.000Z',
         jobTag: 'এসি',
         subRatings: { quality: 5, pricing: 5, punctuality: 5, behavior: 5 }
@@ -717,8 +824,13 @@ const SEED_PROFILES: Profile[] = [
       {
         id: 'rev_seed_alamin_1',
         reviewerName: 'Nadia Chowdhury',
+        employerCompany: 'মিরপুর-১ গৃহস্থালি সেবা',
+        employerRole: 'নিয়োগদাতা',
+        wouldRecommend: true,
+        verifiedHire: true,
+        helpfulCount: 3,
         rating: 5,
-        comment: 'দ্রুত এসে ওয়াশিং মেশিনের সমস্যা ঠিক করে দিয়েছেন।',
+        comment: 'দ্রুত এসে ওয়াশিং মেশিনের সমস্যা ঠিক করে দিয়েছেন। ব্যবহার খুবই ভদ্র ও পেশাদার।',
         createdAt: '2026-10-08T10:15:00.000Z',
         jobTag: 'ওয়াশিং মেশিন',
         subRatings: { quality: 5, pricing: 5, punctuality: 5, behavior: 5 }
@@ -1204,9 +1316,115 @@ class DBStore {
           this.schema.siteSettings = {
             ...JSON.parse(JSON.stringify(DEFAULT_SITE_SETTINGS)),
             ...cleanSettings,
-            navLinks: Array.isArray(cleanSettings.navLinks) && cleanSettings.navLinks.length > 0
-              ? cleanSettings.navLinks
-              : DEFAULT_NAV_LINKS,
+            heroTitleBN:
+              !cleanSettings.heroTitleBN ||
+              cleanSettings.heroTitleBN.includes('এখন আপনার এলাকাতেই') ||
+              cleanSettings.heroTitleBN.includes('সারা বাংলাদেশ (৬৪ জেলা)') ||
+              cleanSettings.heroTitleBN.includes('মাত্র ৫ মিনিটে')
+                ? DEFAULT_SITE_SETTINGS.heroTitleBN
+                : cleanSettings.heroTitleBN,
+            heroTitleEN:
+              !cleanSettings.heroTitleEN ||
+              cleanSettings.heroTitleEN.includes('in 5 Minutes')
+                ? DEFAULT_SITE_SETTINGS.heroTitleEN
+                : cleanSettings.heroTitleEN,
+            heroSubDescBN:
+              !cleanSettings.heroSubDescBN ||
+              cleanSettings.heroSubDescBN.includes('ভবিষ্যতে বাল্ক কর্মী সরবরাহকারী') ||
+              cleanSettings.heroSubDescBN.includes('কাজ দেখে সাশ্রয়ী রেট') ||
+              cleanSettings.heroSubDescBN.includes('~৫ মি. রেসপন্স') ||
+              cleanSettings.heroSubDescBN.includes('এসক্রো পেমেন্ট') ||
+              !cleanSettings.heroSubDescBN.includes('০%')
+                ? DEFAULT_SITE_SETTINGS.heroSubDescBN
+                : cleanSettings.heroSubDescBN,
+            heroSubDescEN:
+              !cleanSettings.heroSubDescEN ||
+              cleanSettings.heroSubDescEN.includes('~5 Min Response') ||
+              cleanSettings.heroSubDescEN.includes('or Escrow')
+                ? DEFAULT_SITE_SETTINGS.heroSubDescEN
+                : cleanSettings.heroSubDescEN,
+            showCardPricing:
+              cleanSettings.updatedAt && cleanSettings.updatedAt >= '2026-12-03T00:00:00.000Z'
+                ? cleanSettings.showCardPricing
+                : true,
+            featuredProfileSlugs:
+              !Array.isArray(cleanSettings.featuredProfileSlugs) ||
+              cleanSettings.featuredProfileSlugs.length === 0 ||
+              (cleanSettings.featuredProfileSlugs.length === 3 &&
+                cleanSettings.featuredProfileSlugs.includes('ac-fridge-servicing-center') &&
+                cleanSettings.featuredProfileSlugs.includes('sahin-ahmed') &&
+                cleanSettings.featuredProfileSlugs.includes('md-tayub-ali'))
+                ? DEFAULT_SITE_SETTINGS.featuredProfileSlugs
+                : cleanSettings.featuredProfileSlugs,
+            heroSubtitleBN:
+              !cleanSettings.heroSubtitleBN ||
+              cleanSettings.heroSubtitleBN.includes('রাজশাহীসহ সারা দেশের ৬৪ জেলার থানা ও ইউনিয়নের') ||
+              cleanSettings.heroSubtitleBN.includes('৬৪ জেলার NID-যাচাইকৃত কর্মী ও ঠিকাদারি টিমের')
+                ? DEFAULT_SITE_SETTINGS.heroSubtitleBN
+                : cleanSettings.heroSubtitleBN,
+            heroSubtitleEN:
+              !cleanSettings.heroSubtitleEN ||
+              cleanSettings.heroSubtitleEN.includes('across all 64 districts of Bangladesh')
+                ? DEFAULT_SITE_SETTINGS.heroSubtitleEN
+                : cleanSettings.heroSubtitleEN,
+            missionBodyBN:
+              cleanSettings.missionBodyBN?.includes('অলাভজনক') ||
+              cleanSettings.missionBodyBN?.includes('উদ্ভাবনী ডিজিটাল প্ল্যাটফর্ম')
+                ? DEFAULT_SITE_SETTINGS.missionBodyBN
+                : cleanSettings.missionBodyBN,
+            footerDisclaimerBN:
+              cleanSettings.footerDisclaimerBN?.includes('সম্পূর্ণ বিনা খরচে নিরাপদ কর্মী সংযোগ') ||
+              cleanSettings.footerDisclaimerBN?.includes('অলাভজনক')
+                ? DEFAULT_SITE_SETTINGS.footerDisclaimerBN
+                : cleanSettings.footerDisclaimerBN,
+            commissionConfig: {
+              ...DEFAULT_SITE_SETTINGS.commissionConfig!,
+              ...(cleanSettings.commissionConfig || {}),
+              contractingNoteBN:
+                cleanSettings.commissionConfig?.contractingNoteBN?.includes('অলাভজনক')
+                  ? DEFAULT_SITE_SETTINGS.commissionConfig!.contractingNoteBN
+                  : cleanSettings.commissionConfig?.contractingNoteBN ||
+                    DEFAULT_SITE_SETTINGS.commissionConfig!.contractingNoteBN,
+              contractingNoteEN:
+                cleanSettings.commissionConfig?.contractingNoteEN?.includes('non-profit')
+                  ? DEFAULT_SITE_SETTINGS.commissionConfig!.contractingNoteEN
+                  : cleanSettings.commissionConfig?.contractingNoteEN ||
+                    DEFAULT_SITE_SETTINGS.commissionConfig!.contractingNoteEN,
+            },
+            b2bTitleBN: cleanSettings.b2bTitleBN?.includes('ব্যবসায়িক পার্টনারশিপ, মার্চেন্ট ও ঠিকাদারি')
+              ? DEFAULT_SITE_SETTINGS.b2bTitleBN
+              : cleanSettings.b2bTitleBN,
+            missionKickerBN: cleanSettings.missionKickerBN?.includes('ভবিষ্যৎ রূপকল্প')
+              ? DEFAULT_SITE_SETTINGS.missionKickerBN
+              : cleanSettings.missionKickerBN,
+            navLinks: (() => {
+              if (!Array.isArray(cleanSettings.navLinks) || cleanSettings.navLinks.length === 0) {
+                return DEFAULT_NAV_LINKS;
+              }
+              const mapped = cleanSettings.navLinks
+                .filter((l: CmsNavLink) => l.to !== '/outreach')
+                .map((l: CmsNavLink) =>
+                  l.to === '/profile?tab=orders' || l.id === 'nav_orders'
+                    ? {
+                        id: 'nav_how',
+                        to: '/#how-it-works-section',
+                        labelBN: 'কীভাবে কাজ করে',
+                        labelEN: 'How It Works',
+                        visible: true,
+                      }
+                    : l
+                );
+              if (!mapped.some((l: CmsNavLink) => l.to === '/#how-it-works-section')) {
+                mapped.push({
+                  id: 'nav_how',
+                  to: '/#how-it-works-section',
+                  labelBN: 'কীভাবে কাজ করে',
+                  labelEN: 'How It Works',
+                  visible: true,
+                });
+              }
+              return mapped;
+            })(),
             dynamicCategories: mergedCats,
             popularAreas: Array.isArray(cleanSettings.popularAreas) && cleanSettings.popularAreas.length > 0
               ? cleanSettings.popularAreas
@@ -1215,13 +1433,28 @@ class DBStore {
               ...DEFAULT_SITE_SETTINGS.sectionsVisibility,
               ...(this.schema.siteSettings.sectionsVisibility || {})
             },
-            testimonials: Array.isArray(this.schema.siteSettings.testimonials) && this.schema.siteSettings.testimonials.length > 0
-              ? this.schema.siteSettings.testimonials.map((tm) => ({
+            testimonials: (() => {
+              const savedList = Array.isArray(this.schema.siteSettings.testimonials)
+                ? this.schema.siteSettings.testimonials
+                : [];
+              const hasLegacyUnlinked =
+                savedList.length === 0 ||
+                savedList.some((tm) => !tm.slug && ['Nahid Choiyal', 'নাহিদ চোয়াল', 'MD.Ismail', 'মোঃ ইসমাইল'].includes(tm.artisan));
+              if (hasLegacyUnlinked) {
+                return DEFAULT_SITE_SETTINGS.testimonials;
+              }
+              return savedList.map((tm) => {
+                const defMatch = DEFAULT_SITE_SETTINGS.testimonials.find((d) => d.id === tm.id);
+                return {
+                  ...defMatch,
                   ...tm,
-                  quote: replaceWorkerTerm(tm.quote || ''),
-                  artisan: replaceWorkerTerm(tm.artisan || ''),
-                }))
-              : DEFAULT_SITE_SETTINGS.testimonials
+                  quote: replaceWorkerTerm(tm.quote || defMatch?.quote || ''),
+                  quoteBN: replaceWorkerTerm(tm.quoteBN || tm.quote || defMatch?.quoteBN || ''),
+                  quoteEN: tm.quoteEN || defMatch?.quoteEN || tm.quote,
+                  artisan: replaceWorkerTerm(tm.artisan || defMatch?.artisan || ''),
+                };
+              });
+            })()
           };
         }
         if (!this.schema.analytics) {
@@ -1247,12 +1480,12 @@ class DBStore {
           }
         }
 
-        // Retrofill plainPassword for users if missing
+        // Purge any legacy plaintext passwords stored on user records
         if (this.schema.users) {
           Object.keys(this.schema.users).forEach(id => {
             const user = this.schema.users[id];
-            if (!user.plainPassword) {
-              user.plainPassword = user.email === 'admin@manpowerhub.com' ? 'AdminSecure2026!' : 'password123';
+            if (user && 'plainPassword' in user) {
+              delete user.plainPassword;
             }
           });
         }
@@ -1296,6 +1529,7 @@ class DBStore {
             if (!profile.supportedBrands && matchedSeed.supportedBrands) profile.supportedBrands = matchedSeed.supportedBrands;
             if (!profile.trainingCert && matchedSeed.trainingCert) profile.trainingCert = matchedSeed.trainingCert;
             if (!profile.workPhotos && matchedSeed.workPhotos) profile.workPhotos = matchedSeed.workPhotos;
+            if (!profile.beforeAfterSamples && matchedSeed.beforeAfterSamples) profile.beforeAfterSamples = matchedSeed.beforeAfterSamples;
             if (!profile.priceList && matchedSeed.priceList) profile.priceList = matchedSeed.priceList;
             if (!profile.serviceDetails && matchedSeed.serviceDetails) profile.serviceDetails = matchedSeed.serviceDetails;
             if (!profile.lastActiveAt && matchedSeed.lastActiveAt) profile.lastActiveAt = matchedSeed.lastActiveAt;
@@ -1305,6 +1539,7 @@ class DBStore {
           }
         });
 
+        this.reconcileChatHistory(false);
         this.save();
       } catch (e) {
         console.error("Failed to parse database, reset with updated seeds:", e);
@@ -1471,6 +1706,18 @@ class DBStore {
     return list.find((u) => u.email.trim().toLowerCase() === clean) || null;
   }
 
+  public getUserByPhone(phone: string): any | null {
+    const digits = phone.replace(/\D/g, '');
+    if (digits.length < 6) return null;
+    const profiles = this.getProfilesList();
+    const matchedProf = profiles.find((p) => p.phone && p.phone.replace(/\D/g, '') === digits);
+    if (matchedProf) {
+      return this.getUserById(matchedProf.user);
+    }
+    const syntheticEmail = `${digits}@phone.manpowerhub.local`;
+    return this.getUserByEmail(syntheticEmail);
+  }
+
   public getProfileByUserId(userId: string): Profile | null {
     const list = this.getProfilesList();
     return list.find((p) => p.user === userId) || null;
@@ -1481,7 +1728,7 @@ class DBStore {
     return list.find((p) => p.slug === slug) || null;
   }
 
-  public createUser(email: string, passwordHash: string, role: UserRole, fullName: string, phone: string, plainPassword?: string): { user: any, profile: Profile } {
+  public createUser(email: string, passwordHash: string, role: UserRole, fullName: string, phone: string): { user: any, profile: Profile } {
     const idNum = Object.keys(this.schema.users).length + 10;
     const userId = `usr_${idNum}`;
     const profId = `prof_${idNum}`;
@@ -1491,7 +1738,6 @@ class DBStore {
       email: email.trim().toLowerCase(),
       role,
       passwordHash,
-      plainPassword: plainPassword || '',
       isActive: true,
       createdAt: new Date().toISOString()
     };
@@ -1587,10 +1833,15 @@ class DBStore {
   public incrementProfileViews(slug: string): void {
     const profile = this.getProfileBySlug(slug);
     if (profile) {
+      const todayStr = new Date().toISOString().split('T')[0];
       profile.profileViews = (profile.profileViews || 0) + 1;
+      if (!profile.dailyViews) {
+        profile.dailyViews = {};
+      }
+      profile.dailyViews[todayStr] = (profile.dailyViews[todayStr] || 0) + 1;
       this.save();
       if (this.db) {
-        this.db.collection('profiles').doc(profile.id).update({ profileViews: profile.profileViews }).catch((e: any) => console.error('Firestore view increment error:', e));
+        this.db.collection('profiles').doc(profile.id).update({ profileViews: profile.profileViews, dailyViews: profile.dailyViews }).catch((e: any) => console.error('Firestore view increment error:', e));
       }
     }
   }
@@ -1634,7 +1885,15 @@ class DBStore {
       this.schema.jobs = {};
     }
     this.schema.jobs[jobId] = newJob;
-    this.addActivityLog(newJob.postedByName || 'সম্মানিত ইউজার', `নতুন কাজের নিয়োগ বিজ্ঞপ্তি "${newJob.title}" পোস্ট করেছেন`, `published a new job offer "${newJob.title}"`);
+    this.addActivityLog(
+      newJob.postedByName || 'সম্মানিত ইউজার',
+      newJob.isUrgent
+        ? `জরুরি কাজের অনুরোধ (২ ঘণ্টায়) "${newJob.title}" পোস্ট করেছেন`
+        : `নতুন কাজের নিয়োগ বিজ্ঞপ্তি "${newJob.title}" পোস্ট করেছেন`,
+      newJob.isUrgent
+        ? `posted an URGENT dispatch request "${newJob.title}"`
+        : `published a new job offer "${newJob.title}"`
+    );
     this.save();
     if (this.db) {
       this.db.collection('jobs').doc(jobId).set(newJob).catch((e: any) => console.error('Firestore createJob write error:', e));
@@ -1673,6 +1932,49 @@ class DBStore {
     this.save();
     if (this.db) {
       this.db.collection('jobs').doc(jobId).set(job).catch((e: any) => console.error('Firestore adminUpdateJob error:', e));
+    }
+    return job;
+  }
+
+  public addJobProposal(jobId: string, proposal: Omit<JobProposal, 'id' | 'jobId' | 'createdAt' | 'status'>): Job | null {
+    const job = this.schema.jobs?.[jobId];
+    if (!job) return null;
+    if (!Array.isArray(job.proposals)) {
+      job.proposals = [];
+    }
+    const newProposal: JobProposal = {
+      ...proposal,
+      id: `prop_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+      jobId,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+    job.proposals.unshift(newProposal);
+    this.addActivityLog(
+      newProposal.workerName,
+      `"${job.title}" কাজে একটি প্রস্তাব পাঠিয়েছেন`,
+      `submitted a quote for job "${job.title}"`
+    );
+    this.save();
+    if (this.db) {
+      this.db.collection('jobs').doc(jobId).set(job).catch((e: any) => console.error('Firestore addJobProposal error:', e));
+    }
+    return job;
+  }
+
+  public updateJobProposalStatus(
+    jobId: string,
+    proposalId: string,
+    status: 'pending' | 'shortlisted' | 'accepted'
+  ): Job | null {
+    const job = this.schema.jobs?.[jobId];
+    if (!job || !Array.isArray(job.proposals)) return null;
+    const prop = job.proposals.find((p) => p.id === proposalId);
+    if (!prop) return null;
+    prop.status = status;
+    this.save();
+    if (this.db) {
+      this.db.collection('jobs').doc(jobId).set(job).catch((e: any) => console.error('Firestore updateJobProposalStatus error:', e));
     }
     return job;
   }
@@ -1824,13 +2126,12 @@ class DBStore {
     const userId = `usr_adm_${idNum}`;
     const profId = `prof_adm_${idNum}`;
 
-    const passwordHash = bcrypt.hashSync('password123', 10);
+    const passwordHash = bcrypt.hashSync(profileData.initialPassword || 'password123', 10);
     const newUser = {
       id: userId,
       email: profileData.email.trim().toLowerCase(),
       role: profileData.role || 'worker',
       passwordHash,
-      plainPassword: 'password123',
       isActive: true,
       createdAt: new Date().toISOString()
     };
@@ -1883,7 +2184,8 @@ class DBStore {
         approved: profileData.approved ?? true,
         phoneVerified: true
       },
-      profileViews: Math.floor(Math.random() * 50),
+      profileViews: 0,
+      dailyViews: {},
       shareCount: { facebook: 0, whatsapp: 0, messenger: 0, native: 0, total: 0 },
       isPublic: profileData.isPublic ?? true,
       isActive: profileData.isActive ?? true,
@@ -2034,7 +2336,60 @@ class DBStore {
     return false;
   }
 
-  public adminBulkRestore(users: any[], profiles: any[]): void {
+  public updateUserPassword(userId: string, newPasswordHash: string): boolean {
+    const user = this.schema.users[userId];
+    if (!user) return false;
+    user.passwordHash = newPasswordHash;
+    if ('plainPassword' in user) {
+      delete user.plainPassword;
+    }
+    this.save();
+    if (this.db) {
+      this.db.collection('users').doc(user.id).set(user).catch((e: any) => console.error('Firestore password update error:', e));
+    }
+    return true;
+  }
+
+  public adminBulkUpdateApproval(profileIds: string[], approved: boolean): number {
+    let updatedCount = 0;
+    const nowIso = new Date().toISOString();
+    profileIds.forEach((pid) => {
+      const profile = this.schema.profiles[pid] || this.getProfilesList().find((p) => p.id === pid);
+      if (profile) {
+        profile.verification = {
+          ...(profile.verification || {
+            nidVerified: false,
+            skillVerified: false,
+            trustedWorker: false,
+            premiumUser: Boolean(profile.isPremium),
+          }),
+          approved,
+          ...(approved ? { approvedAt: nowIso } : {}),
+        };
+        profile.lastActiveAt = nowIso;
+        updatedCount++;
+        if (this.db) {
+          this.db.collection('profiles').doc(profile.id).set(profile).catch((e: any) => console.error('Firestore bulk approval error:', e));
+        }
+      }
+    });
+    if (updatedCount > 0) {
+      this.addActivityLog(
+        'সিস্টেম এডমিন (Admin)',
+        `${updatedCount}টি প্রোফাইল বাল্ক অ্যাকশনের মাধ্যমে ${approved ? 'অনুমোদন' : 'হোল্ড'} করেছেন`,
+        `${approved ? 'bulk-approved' : 'bulk-held'} ${updatedCount} member profiles`
+      );
+      this.save();
+    }
+    return updatedCount;
+  }
+
+  public adminBulkRestore(
+    users: any[],
+    profiles: any[],
+    conversations?: Record<string, ChatConversation> | ChatConversation[],
+    chatMessages?: Record<string, ChatMessage[]>
+  ): void {
     for (const u of users) {
       if (u && u.id) {
         this.schema.users[u.id] = {
@@ -2042,7 +2397,6 @@ class DBStore {
           email: u.email,
           role: u.role || 'worker',
           passwordHash: u.passwordHash || bcrypt.hashSync('password123', 10),
-          plainPassword: u.plainPassword || 'password123',
           isActive: u.isActive !== false,
           createdAt: u.createdAt || new Date().toISOString()
         };
@@ -2088,6 +2442,35 @@ class DBStore {
       }
     }
 
+    if (conversations) {
+      if (!this.schema.conversations) this.schema.conversations = {};
+      if (Array.isArray(conversations)) {
+        conversations.forEach((c) => {
+          if (c && c.id) this.schema.conversations![c.id] = c;
+        });
+      } else if (typeof conversations === 'object') {
+        Object.entries(conversations).forEach(([cid, conv]) => {
+          if (conv && cid) this.schema.conversations![cid] = conv;
+        });
+      }
+    }
+
+    if (chatMessages && typeof chatMessages === 'object') {
+      if (!this.schema.chatMessages) this.schema.chatMessages = {};
+      Object.entries(chatMessages).forEach(([cid, msgs]) => {
+        if (!Array.isArray(msgs)) return;
+        const existing = this.schema.chatMessages![cid] || [];
+        const byId = new Map<string, ChatMessage>();
+        [...existing, ...msgs].forEach((m) => {
+          if (m && m.id) byId.set(m.id, m);
+        });
+        this.schema.chatMessages![cid] = Array.from(byId.values()).sort(
+          (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+        );
+      });
+    }
+
+    this.reconcileChatHistory(false);
     this.save();
 
     if (this.db) {
@@ -2319,11 +2702,151 @@ class DBStore {
     return newConv;
   }
 
+  private sortMessagesChronological(messages: ChatMessage[] = []): ChatMessage[] {
+    return [...messages].sort(
+      (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+    );
+  }
+
+  public reconcileChatHistory(saveIfChanged = true): boolean {
+    if (!this.schema.conversations) this.schema.conversations = {};
+    if (!this.schema.chatMessages) this.schema.chatMessages = {};
+
+    let changed = false;
+    const allConvIds = new Set<string>([
+      ...Object.keys(this.schema.conversations),
+      ...Object.keys(this.schema.chatMessages),
+    ]);
+
+    for (const convId of allConvIds) {
+      const rawMsgs = this.schema.chatMessages[convId] || [];
+      const sortedMsgs = this.sortMessagesChronological(rawMsgs);
+      if (
+        rawMsgs.length !== sortedMsgs.length ||
+        rawMsgs.some((m, idx) => m?.id !== sortedMsgs[idx]?.id)
+      ) {
+        this.schema.chatMessages[convId] = sortedMsgs;
+        changed = true;
+      }
+
+      let conv = this.schema.conversations[convId];
+
+      // Recover orphaned message threads that exist in chatMessages without a conversation header
+      if (!conv && sortedMsgs.length > 0) {
+        const participantMap = new Map<string, ChatParticipant>();
+        for (const msg of sortedMsgs) {
+          if (!participantMap.has(msg.senderId)) {
+            const prof =
+              this.getProfileByUserId(msg.senderId) ||
+              this.getProfilesList().find((p) => p.slug === msg.senderId || p.id === msg.senderId);
+            participantMap.set(msg.senderId, {
+              id: msg.senderId,
+              name: prof?.fullName || msg.senderName || 'ব্যবহারকারী',
+              role: prof?.role || msg.senderRole || 'guest',
+              phone: prof?.phone || '',
+              slug: prof?.slug,
+            });
+          }
+        }
+        const participants = Array.from(participantMap.values());
+        if (participants.length === 1) {
+          const adminProf = this.getProfileByUserId('usr_admin');
+          participants.push({
+            id: 'usr_admin',
+            name: adminProf?.fullName || 'ম্যানপাওয়ার হাব সাপোর্ট',
+            role: 'admin',
+            phone: adminProf?.phone || '',
+            slug: adminProf?.slug,
+          });
+        }
+        const firstMsg = sortedMsgs[0];
+        const lastMsg = sortedMsgs[sortedMsgs.length - 1];
+        const callReqMsg = sortedMsgs.find((m) => m.messageType === 'call_request');
+        const workerPart = participants.find((p) => p.role !== 'guest' && p.role !== 'user' && p.id !== 'usr_admin');
+        const workerProf = workerPart ? this.getProfileByUserId(workerPart.id) : undefined;
+
+        conv = {
+          id: convId,
+          participantIds: participants.map((p) => p.id),
+          participants,
+          artisanProfileId: workerProf?.id,
+          artisanSlug: workerProf?.slug || workerPart?.slug,
+          artisanName: workerProf?.fullName || workerPart?.name || participants[participants.length - 1]?.name,
+          lastMessage: lastMsg.text,
+          lastMessageAt: lastMsg.createdAt,
+          createdAt: firstMsg.createdAt,
+          unreadCount: {},
+          callRequested: Boolean(callReqMsg),
+          callRequestedAt: callReqMsg?.createdAt,
+          callRequestedBy: callReqMsg?.senderId,
+          callPermissionGranted: false,
+        };
+        this.schema.conversations[convId] = conv;
+        changed = true;
+      }
+
+      if (conv) {
+        // Keep participant phone/name metadata synced with latest registered profiles
+        const enrichedParticipants = (conv.participants || []).map((p) => {
+          if (p.id && !p.id.startsWith('guest_')) {
+            const prof = this.getProfileByUserId(p.id);
+            if (prof && ((!p.phone && prof.phone) || (!p.slug && prof.slug))) {
+              changed = true;
+              return {
+                ...p,
+                phone: p.phone || prof.phone,
+                slug: p.slug || prof.slug,
+              };
+            }
+          }
+          return p;
+        });
+        conv.participants = enrichedParticipants;
+
+        if (sortedMsgs.length > 0) {
+          const latestMsg = sortedMsgs[sortedMsgs.length - 1];
+          const latestTime = new Date(latestMsg.createdAt).getTime();
+          const convLastTime = new Date(conv.lastMessageAt || 0).getTime();
+          if (!conv.lastMessage || latestTime > convLastTime) {
+            conv.lastMessage = latestMsg.text;
+            conv.lastMessageAt = latestMsg.createdAt;
+            changed = true;
+          }
+          if (!conv.callRequested && sortedMsgs.some((m) => m.messageType === 'call_request')) {
+            const callMsg = sortedMsgs.find((m) => m.messageType === 'call_request')!;
+            conv.callRequested = true;
+            conv.callRequestedAt = callMsg.createdAt;
+            conv.callRequestedBy = callMsg.senderId;
+            changed = true;
+          }
+        }
+      }
+    }
+
+    if (changed && saveIfChanged) {
+      this.save();
+    }
+    return changed;
+  }
+
+  public getChatBackupData(): {
+    conversations: Record<string, ChatConversation>;
+    chatMessages: Record<string, ChatMessage[]>;
+  } {
+    this.reconcileChatHistory(false);
+    return {
+      conversations: this.schema.conversations || {},
+      chatMessages: this.schema.chatMessages || {},
+    };
+  }
+
   public getConversationById(convId: string): ChatConversation | null {
+    this.reconcileChatHistory(true);
     return this.schema.conversations?.[convId] || null;
   }
 
   public getUserConversations(userId: string): ChatConversation[] {
+    this.reconcileChatHistory(true);
     const list = Object.values(this.schema.conversations || {}).filter((c) =>
       c.participantIds.includes(userId)
     );
@@ -2336,17 +2859,24 @@ class DBStore {
     conversation: ChatConversation;
     messages: ChatMessage[];
   }[] {
-    const convs = Object.values(this.schema.conversations || {}).sort(
-      (a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime()
-    );
-    return convs.map((c) => ({
-      conversation: c,
-      messages: this.schema.chatMessages?.[c.id] || [],
-    }));
+    this.reconcileChatHistory(true);
+    const items = Object.values(this.schema.conversations || {}).map((c) => {
+      const messages = this.sortMessagesChronological(this.schema.chatMessages?.[c.id] || []);
+      return { conversation: c, messages };
+    });
+    return items.sort((a, b) => {
+      const aTime = new Date(
+        a.messages[a.messages.length - 1]?.createdAt || a.conversation.lastMessageAt || a.conversation.createdAt
+      ).getTime();
+      const bTime = new Date(
+        b.messages[b.messages.length - 1]?.createdAt || b.conversation.lastMessageAt || b.conversation.createdAt
+      ).getTime();
+      return bTime - aTime;
+    });
   }
 
   public getMessagesByConversationId(convId: string): ChatMessage[] {
-    return this.schema.chatMessages?.[convId] || [];
+    return this.sortMessagesChronological(this.schema.chatMessages?.[convId] || []);
   }
 
   public addChatMessage(params: {

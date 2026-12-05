@@ -29,12 +29,20 @@ import {
   Users,
   Check,
   ZoomIn,
+  Bookmark,
+  QrCode,
+  Copy,
+  PackageCheck,
 } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useSiteSettings } from '../../context/SiteSettingsContext';
 import { LOCATIONS_BN, LOCATIONS_EN } from '../../data/translations';
-import { Profile, Review } from '../../types';
+import { Profile } from '../../types';
+import { useSavedWorkers } from '../../utils/savedWorkers';
 import ShareButtons from './ShareButtons';
+import ProfileReviewsSection, { StarRatingDisplay } from './ProfileReviewsSection';
+import BeforeAfterSlider from './BeforeAfterSlider';
 import QuickJobModal from '../home/QuickJobModal';
 import DirectChatModal from '../chat/DirectChatModal';
 import BookingPaymentModal from '../orders/BookingPaymentModal';
@@ -69,14 +77,6 @@ const formatBnDate = (iso?: string, isBN = true): string => {
   } catch {
     return isBN ? 'সম্প্রতি' : 'Recently';
   }
-};
-
-const getInitials = (name: string): string => {
-  const parts = (name || 'U').trim().split(/\s+/);
-  if (parts.length >= 2) {
-    return (parts[0][0] + parts[1][0]).toUpperCase();
-  }
-  return (parts[0]?.slice(0, 2) || 'U').toUpperCase();
 };
 
 const getCompletenessDetails = (p: Profile, isBN: boolean) => {
@@ -123,6 +123,7 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
 
   const [profile, setProfile] = useState<Profile>(initialProfile);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [currentUserId, setCurrentUserId] = useState<string>('');
 
   // Nearby workers
   const [nearbyProfiles, setNearbyProfiles] = useState<Profile[]>([]);
@@ -142,6 +143,9 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
   const [mapModalOpen, setMapModalOpen] = useState(false);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
   const [showShareDrawer, setShowShareDrawer] = useState(false);
+  const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [qrCopied, setQrCopied] = useState(false);
+  const { isSaved, toggle: toggleSaved } = useSavedWorkers();
 
   // Report state
   const [reportReason, setReportReason] = useState('ভুল তথ্য বা প্রতারণার সন্দেহ');
@@ -149,22 +153,6 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
   const [reportContact, setReportContact] = useState('');
   const [reportSubmitting, setReportSubmitting] = useState(false);
   const [reportFeedback, setReportFeedback] = useState('');
-
-  // Review state
-  const [visitorRating, setVisitorRating] = useState<number>(5);
-  const [subRatings, setSubRatings] = useState({
-    quality: 5,
-    pricing: 5,
-    punctuality: 5,
-    behavior: 5,
-  });
-  const [jobTag, setJobTag] = useState('');
-  const [reviewerName, setReviewerName] = useState('');
-  const [reviewerPhone, setReviewerPhone] = useState('');
-  const [reviewComment, setReviewComment] = useState('');
-  const [submittingReview, setSubmittingReview] = useState(false);
-  const [reviewSuccess, setReviewSuccess] = useState('');
-  const [reviewError, setReviewError] = useState('');
 
   // Active expanded service detail
   const [expandedServiceIdx, setExpandedServiceIdx] = useState<number | null>(0);
@@ -179,11 +167,14 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
       try {
         const payload = JSON.parse(atob(token.split('.')[1]));
         setIsAdmin(payload.role === 'admin');
+        setCurrentUserId(String(payload.id || ''));
       } catch {
         setIsAdmin(false);
+        setCurrentUserId('');
       }
     } else {
       setIsAdmin(false);
+      setCurrentUserId('');
     }
   }, []);
 
@@ -213,73 +204,7 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
       .catch(() => {});
   }, [profile.slug, profile.id, profile.primaryCategory]);
 
-  const handleSubmitReview = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!reviewComment.trim()) {
-      setReviewError(
-        isBN
-          ? 'অনুগ্রহ করে আপনার মূল্যবান মতামত বা মন্তব্য লিখুন।'
-          : 'Please write your review comment.'
-      );
-      return;
-    }
-    setSubmittingReview(true);
-    setReviewError('');
-    setReviewSuccess('');
-    try {
-      const res = await fetch(`/api/profiles/${profile.id}/reviews`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          reviewerName,
-          reviewerPhone,
-          rating: visitorRating,
-          comment: reviewComment,
-          jobTag: jobTag || t('jobCategories', profile.primaryCategory || 'electrician'),
-          subRatings,
-        }),
-      });
-      const data = await res.json();
-      if (data.success && data.data) {
-        setProfile(data.data);
-        onProfileUpdated?.(data.data);
-        setReviewComment('');
-        setReviewerName('');
-        setReviewerPhone('');
-        setJobTag('');
-        setReviewSuccess(
-          isBN
-            ? 'আপনার রিভিউ ও রেটিং সফলভাবে যুক্ত হয়েছে!'
-            : 'Review and rating submitted successfully!'
-        );
-        setTimeout(() => setReviewSuccess(''), 4000);
-      } else {
-        setReviewError(data.message || (isBN ? 'রিভিউ জমা ব্যর্থ হয়েছে।' : 'Failed to submit review.'));
-      }
-    } catch {
-      setReviewError(isBN ? 'সংযোগ ত্রুটি হয়েছে।' : 'Connection error.');
-    } finally {
-      setSubmittingReview(false);
-    }
-  };
-
-  const handleDeleteReview = async (reviewId: string) => {
-    const token = localStorage.getItem('authToken');
-    if (!token) return;
-    try {
-      const res = await fetch(`/api/admin/profiles/${profile.id}/reviews/${reviewId}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await res.json();
-      if (data.success && data.data) {
-        setProfile(data.data);
-        onProfileUpdated?.(data.data);
-      }
-    } catch {
-      // silent
-    }
-  };
+  const isOwner = Boolean(currentUserId && profile.user && currentUserId === profile.user);
 
   const handleSubmitReport = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -395,30 +320,7 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
       : FALLBACK_WORK_IMAGES
   ).slice(0, 5);
 
-  const reviewsList: Review[] = Array.isArray(profile.reviews) ? profile.reviews : [];
-  const reviewCount = reviewsList.length;
-
-  const avgSub = (() => {
-    if (reviewsList.length === 0) {
-      const base = profile.rating || 5.0;
-      return { quality: base, pricing: base, punctuality: base, behavior: base };
-    }
-    const sums = { quality: 0, pricing: 0, punctuality: 0, behavior: 0 };
-    reviewsList.forEach((r) => {
-      const s = r.subRatings;
-      sums.quality += s?.quality ?? r.rating;
-      sums.pricing += s?.pricing ?? r.rating;
-      sums.punctuality += s?.punctuality ?? r.rating;
-      sums.behavior += s?.behavior ?? r.rating;
-    });
-    const n = reviewsList.length;
-    return {
-      quality: Number((sums.quality / n).toFixed(1)),
-      pricing: Number((sums.pricing / n).toFixed(1)),
-      punctuality: Number((sums.punctuality / n).toFixed(1)),
-      behavior: Number((sums.behavior / n).toFixed(1)),
-    };
-  })();
+  const reviewCount = Array.isArray(profile.reviews) ? profile.reviews.length : 0;
 
   const hasExplicitPricing = Boolean(
     (profile.priceList && profile.priceList.length > 0) ||
@@ -470,7 +372,7 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
   const isTrustedWorker = Boolean(profile.verification?.trustedWorker);
   const isPremiumUser = Boolean(profile.verification?.premiumUser || profile.isPremium);
   const responseEstimateText =
-    profile.responseTimeText || (isBN ? 'আনুমানিক ~৫ মি. মধ্যে উত্তর দেন' : 'Replies in ~5 mins');
+    profile.responseTimeText || (isBN ? 'সক্রিয় প্রোফাইল · দ্রুত উত্তর দেন' : 'Active Profile · Replies Promptly');
 
   const resolvedMapUrl =
     profile.mapLink && profile.mapLink.trim().startsWith('http')
@@ -525,11 +427,39 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
             </span>
           </nav>
 
-          <div className="flex items-center gap-2 print:hidden">
+          <div className="flex flex-wrap items-center gap-1.5 print:hidden">
+            <button
+              type="button"
+              onClick={() => toggleSaved(profile)}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold transition-colors cursor-pointer font-bangla ${
+                isSaved(profile.id) || isSaved(profile.slug)
+                  ? 'bg-teal-700 text-white border-teal-700'
+                  : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-850 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+              }`}
+            >
+              <Bookmark className={`w-3.5 h-3.5 ${isSaved(profile.id) || isSaved(profile.slug) ? 'fill-current' : ''}`} />
+              <span>
+                {isSaved(profile.id) || isSaved(profile.slug)
+                  ? isBN
+                    ? 'সংরক্ষিত'
+                    : 'Saved'
+                  : isBN
+                  ? 'সংরক্ষণ'
+                  : 'Save'}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setQrModalOpen(true)}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-850 text-xs font-bold text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer font-bangla"
+            >
+              <QrCode className="w-3.5 h-3.5" />
+              <span>{isBN ? 'QR কার্ড' : 'QR'}</span>
+            </button>
             <button
               type="button"
               onClick={() => setShowShareDrawer((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-gray-850 text-xs font-bold text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-850 text-xs font-bold text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
             >
               <Share2 className="w-3.5 h-3.5" />
               <span>{isBN ? 'শেয়ার' : 'Share'}</span>
@@ -537,18 +467,20 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
             <button
               type="button"
               onClick={() => setReportModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-gray-850 text-xs font-bold text-slate-900 dark:text-slate-100 hover:bg-rose-50 hover:text-rose-800 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-850 text-xs font-bold text-slate-800 dark:text-slate-200 hover:bg-rose-50 hover:text-rose-800 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+              title={isBN ? 'রিপোর্ট' : 'Report'}
             >
               <Flag className="w-3.5 h-3.5" />
-              <span>{isBN ? 'রিপোর্ট' : 'Report'}</span>
+              <span className="hidden sm:inline">{isBN ? 'রিপোর্ট' : 'Report'}</span>
             </button>
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-gray-850 text-xs font-bold text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-850 text-xs font-bold text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              title={isBN ? 'প্রিন্ট' : 'Print'}
             >
               <Printer className="w-3.5 h-3.5" />
-              <span>{isBN ? 'প্রিন্ট' : 'Print'}</span>
+              <span className="hidden sm:inline">{isBN ? 'প্রিন্ট' : 'Print'}</span>
             </button>
             {isModal && onClose && (
               <button
@@ -587,12 +519,6 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
                   }}
                   className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl object-cover border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800"
                 />
-                {profile.availableToday && (
-                  <div className="mt-2 inline-flex items-center gap-1 text-xs font-extrabold text-emerald-900 dark:text-emerald-300 font-bangla">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
-                    <span>{isBN ? 'আজই কাজ করেন' : 'Available Today'}</span>
-                  </div>
-                )}
               </div>
 
               {/* Identity, Role, 5 Verification Badges & Core Stats */}
@@ -645,13 +571,26 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
 
                 {/* Key Metrics Row (Rating, Review Count, Completed Jobs, Experience Years, Response Estimate) */}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm font-bold text-slate-900 dark:text-slate-100 font-bangla tabular-nums pt-1">
-                  <span className="inline-flex items-center gap-1 text-slate-950 dark:text-white font-extrabold">
-                    <Star className="w-4 h-4 text-amber-600 fill-current" />
-                    {isBN ? toBengaliDigits((profile.rating || 5.0).toFixed(1)) : (profile.rating || 5.0).toFixed(1)}
-                  </span>
-                  <span className="text-slate-800 dark:text-slate-200">
-                    ({isBN ? `${toBengaliDigits(reviewCount)}টি রিভিউ` : `${reviewCount} reviews`})
-                  </span>
+                  {reviewCount > 0 ? (
+                    <StarRatingDisplay
+                      rating={profile.rating || 0}
+                      size="sm"
+                      showNumeric
+                      reviewCount={reviewCount}
+                      isBN={isBN}
+                    />
+                  ) : (
+                    <a
+                      href="#reviews-section"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        document.getElementById('reviews-section')?.scrollIntoView({ behavior: 'smooth' });
+                      }}
+                      className="text-xs font-extrabold text-teal-800 dark:text-teal-400 hover:underline"
+                    >
+                      {isBN ? 'নতুন যুক্ত · প্রথম রিভিউ দিন' : 'Newly Joined · Be first to review'}
+                    </a>
+                  )}
                   <span aria-hidden="true" className="text-slate-700 dark:text-slate-300">·</span>
                   <span>
                     {isBN
@@ -696,25 +635,37 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200 font-bangla">
                     {minStartingPrice
                       ? isBN
-                        ? 'শুরুর দাম (ঐচ্ছিক রেট)'
-                        : 'Starting Price'
+                        ? 'শুরুর দাম (কোনো অগ্রিম ফি নেই)'
+                        : 'Starting Price (No Upfront Fee)'
                       : isBN
-                      ? 'দাম (আলোচনা সাপেক্ষ)'
-                      : 'Pricing (Negotiable)'}
+                      ? 'কাজ দেখে সাশ্রয়ী রেট · কোনো অগ্রিম ফি নেই'
+                      : 'Job-Site Rate · No Upfront Fee'}
                   </span>
                   <span className="inline-flex items-center gap-1 text-2xl font-extrabold text-slate-950 dark:text-white tabular-nums group-hover:text-teal-800 dark:group-hover:text-teal-300 transition-colors">
                     {minStartingPrice
                       ? formatCurrency(minStartingPrice, isBN)
                       : isBN
-                      ? 'আলোচনা সাপেক্ষ'
-                      : 'Negotiable'}
+                      ? 'সাশ্রয়ী রেট'
+                      : 'Job-Site Rate'}
                     <ChevronRight className="w-4 h-4" />
                   </span>
                 </a>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2 w-full">
-                {/* 1. Book & Pay */}
+              {/* Tier 1: Primary Connection & Booking CTAs */}
+              <div className="space-y-2.5 w-full">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFocusCallRequest(false);
+                    setMessageModalOpen(true);
+                  }}
+                  className="w-full px-5 py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-bold transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer font-bangla shadow-sm"
+                >
+                  <MessageSquare className="w-4 h-4 shrink-0" />
+                  <span>{isBN ? 'সরাসরি চ্যাট ও রেট জানুন' : 'Direct Chat & Rate'}</span>
+                </button>
+
                 <button
                   type="button"
                   onClick={() => {
@@ -724,59 +675,55 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
                     });
                     setBookingModalOpen(true);
                   }}
-                  className="w-full px-5 py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-bold transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer font-bangla shadow-sm"
+                  className="w-full px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white text-sm font-bold transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer font-bangla"
                 >
-                  <CreditCard className="w-4 h-4" />
-                  <span>{isBN ? 'বুক ও পেমেন্ট করুন' : 'Book & Pay Now'}</span>
+                  <CreditCard className="w-4 h-4 shrink-0" />
+                  <span>{isBN ? 'বুকিং ও ক্যাশ/এসক্রো অর্ডার' : 'Book Service (Cash / Escrow)'}</span>
                 </button>
 
-                {/* 2. Direct Chat + 3. Call Request */}
-                <div className="grid grid-cols-2 gap-2 w-full">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFocusCallRequest(false);
-                      setMessageModalOpen(true);
-                    }}
-                    className="px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs sm:text-sm font-bold transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer font-bangla"
-                  >
-                    <MessageSquare className="w-4 h-4 shrink-0" />
-                    <span>{isBN ? 'সরাসরি চ্যাট' : 'Direct Chat'}</span>
-                  </button>
+                {/* Tier 2: Compact Secondary Actions */}
+                <div className="flex items-center justify-between gap-2 pt-1 text-xs font-bold font-bangla">
                   <button
                     type="button"
                     onClick={() => {
                       setFocusCallRequest(true);
                       setMessageModalOpen(true);
                     }}
-                    className="px-3.5 py-2.5 rounded-xl border border-emerald-700 dark:border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-950 dark:text-emerald-200 text-xs sm:text-sm font-bold transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer font-bangla"
+                    className="inline-flex items-center gap-1.5 text-emerald-800 dark:text-emerald-400 hover:underline cursor-pointer whitespace-nowrap"
                   >
-                    <PhoneCall className="w-4 h-4 shrink-0" />
+                    <PhoneCall className="w-3.5 h-3.5 shrink-0" />
                     <span>{isBN ? 'কল রিকোয়েস্ট' : 'Call Request'}</span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setJobModalDefaults({
+                        title: `${primaryCategoryLabel} সার্ভিস প্রয়োজন — ${areaLabel}`,
+                        category: profile.primaryCategory || 'electrician',
+                        district: profile.district || 'Kushtia',
+                      });
+                      setJobModalOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400 hover:underline cursor-pointer whitespace-nowrap"
+                  >
+                    <Send className="w-3.5 h-3.5 shrink-0" />
+                    <span>{isBN ? 'কাছের সবাইকে জানান' : 'Notify Nearby'}</span>
+                  </button>
                 </div>
-
-                {/* 4. Notify All Nearby */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setJobModalDefaults({
-                      title: `${primaryCategoryLabel} সার্ভিস প্রয়োজন — ${areaLabel}`,
-                      category: profile.primaryCategory || 'electrician',
-                      district: profile.district || 'Kushtia',
-                    });
-                    setJobModalOpen(true);
-                  }}
-                  className="sm:col-span-2 lg:col-span-1 w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-950 dark:text-slate-100 text-xs sm:text-sm font-bold transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer font-bangla"
-                >
-                  <Send className="w-3.5 h-3.5 shrink-0" />
-                  <span>{isBN ? 'কাছের সবাইকে জানান' : 'Notify All Nearby'}</span>
-                </button>
               </div>
 
-              <p className="text-[11px] font-bold text-emerald-900 dark:text-emerald-300 font-bangla lg:text-right">
-                {isBN ? 'অ্যাডমিন এসক্রো সুরক্ষিত বুকিং ও নিরাপদ ইন-অ্যাপ চ্যাট' : 'Escrow-protected booking & direct in-app chat'}
-              </p>
+              <div className="flex flex-col lg:items-end gap-1">
+                <p className="text-[11px] font-bold text-emerald-900 dark:text-emerald-300 font-bangla lg:text-right">
+                  {isBN ? 'অ্যাডমিন এসক্রো সুরক্ষিত বুকিং ও নিরাপদ ইন-অ্যাপ চ্যাট' : 'Escrow-protected booking & direct in-app chat'}
+                </p>
+                <Link
+                  to="/profile?tab=orders"
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-teal-800 dark:text-teal-300 hover:underline font-bangla"
+                >
+                  <PackageCheck className="w-3.5 h-3.5" />
+                  <span>{isBN ? 'লাইভ অর্ডার ও বুকিং স্ট্যাটাস ট্র্যাক করুন →' : 'Track Live Booking Status →'}</span>
+                </Link>
+              </div>
             </div>
           </div>
         </section>
@@ -825,6 +772,10 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
               </button>
             ))}
           </div>
+
+          {profile.beforeAfterSamples && profile.beforeAfterSamples.length > 0 && (
+            <BeforeAfterSlider samples={profile.beforeAfterSamples} isBN={isBN} />
+          )}
         </section>
 
         {/* TWO-COLUMN CONTENT GRID */}
@@ -1026,253 +977,17 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
             </section>
 
             {/* ═══════════════════════════════════════════════════════════════════════
-                ধাপ ৩: রিভিউ ও রেটিং ব্রেকডাউন (Reviews & Feedback)
+                ধাপ ৩: নিয়োগদাতাদের রিভিউ ও স্টার রেটিং (Employer Trust & Feedback)
                ═══════════════════════════════════════════════════════════════════════ */}
-            <section className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-gray-850 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-extrabold text-slate-950 dark:text-white font-bangla">
-                    {isBN ? 'রিভিউ ও রেটিং ব্রেকডাউন' : 'Reviews & Rating Breakdown'}
-                  </h2>
-                  <p className="text-sm font-bold text-slate-900 dark:text-slate-100 font-bangla tabular-nums mt-0.5">
-                    <span className="text-xl font-extrabold text-slate-950 dark:text-white">
-                      {isBN ? toBengaliDigits((profile.rating || 5.0).toFixed(1)) : (profile.rating || 5.0).toFixed(1)}
-                    </span>{' '}
-                    / {isBN ? '৫' : '5'} ·{' '}
-                    {isBN ? `${toBengaliDigits(reviewCount)}টি রিভিউ` : `${reviewCount} reviews`}
-                  </p>
-                </div>
-              </div>
-
-              {/* 4 Sub-rating Breakdown Cards */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                {[
-                  { label: isBN ? 'কাজের মান' : 'Work Quality', score: avgSub.quality },
-                  { label: isBN ? 'দাম ও স্বচ্ছতা' : 'Pricing & Clarity', score: avgSub.pricing },
-                  { label: isBN ? 'সময়ানুবর্তিতা' : 'Punctuality', score: avgSub.punctuality },
-                  { label: isBN ? 'ব্যবহার ও আচরণ' : 'Behavior', score: avgSub.behavior },
-                ].map((metric, i) => (
-                  <div
-                    key={i}
-                    className="p-3 rounded-xl bg-slate-100/80 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800"
-                  >
-                    <div className="text-xs font-bold text-slate-900 dark:text-slate-100 font-bangla">
-                      {metric.label}
-                    </div>
-                    <div className="text-base font-extrabold text-slate-950 dark:text-white tabular-nums mt-0.5">
-                      {isBN ? toBengaliDigits(metric.score.toFixed(1)) : metric.score.toFixed(1)} / {isBN ? '৫' : '5'}
-                    </div>
-                    <div className="w-full h-1.5 rounded-full bg-slate-300 dark:bg-slate-700 mt-1.5 overflow-hidden">
-                      <div
-                        className="h-full bg-teal-700 dark:bg-teal-500 rounded-full"
-                        style={{ width: `${Math.min(100, (metric.score / 5) * 100)}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Existing Reviews List */}
-              {reviewsList.length === 0 ? (
-                <div className="p-6 text-center rounded-xl bg-slate-100/70 dark:bg-slate-900/40 border border-dashed border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200 font-bangla">
-                  {isBN
-                    ? 'এই প্রোফাইলে এখনো কোনো রিভিউ যোগ করা হয়নি। নিচের ফর্ম থেকে প্রথম রিভিউ দিন।'
-                    : 'No reviews yet. Be the first to leave a review below.'}
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {reviewsList.map((rev) => (
-                    <div
-                      key={rev.id}
-                      className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 space-y-2.5"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-full bg-teal-700 text-white text-xs font-bold flex items-center justify-center shrink-0">
-                            {getInitials(rev.reviewerName || 'U')}
-                          </div>
-                          <div>
-                            <div className="text-sm font-extrabold text-slate-950 dark:text-white font-bangla">
-                              {rev.reviewerName}
-                            </div>
-                            <div className="text-xs font-semibold text-slate-800 dark:text-slate-300 font-bangla">
-                              {formatBnDate(rev.createdAt, isBN)}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <div className="flex items-center gap-0.5 text-amber-600 text-xs">
-                            {Array.from({ length: 5 }).map((_, i) => (
-                              <Star
-                                key={i}
-                                className={`w-3.5 h-3.5 ${
-                                  i < rev.rating ? 'fill-current text-amber-600' : 'text-slate-400 dark:text-slate-600'
-                                }`}
-                              />
-                            ))}
-                          </div>
-                          {isAdmin && (
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteReview(rev.id)}
-                              className="text-[11px] font-bold text-rose-700 dark:text-rose-400 hover:underline cursor-pointer"
-                            >
-                              {isBN ? 'মুছুন' : 'Delete'}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-
-                      <p className="text-sm font-medium text-slate-900 dark:text-slate-100 font-bangla leading-relaxed">
-                        {rev.comment}
-                      </p>
-
-                      {rev.jobTag && (
-                        <div className="text-xs font-bold text-slate-800 dark:text-slate-200 font-bangla">
-                          {isBN ? `কাজ: ${rev.jobTag}` : `Job: ${rev.jobTag}`}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Visitor Review Submission Form */}
-              <form
-                onSubmit={handleSubmitReview}
-                className="p-4 sm:p-5 rounded-xl bg-slate-100/80 dark:bg-slate-900/60 border border-slate-300 dark:border-slate-700 space-y-4"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-extrabold text-slate-950 dark:text-white font-bangla">
-                    {isBN ? 'রিভিউ ও মতামত দিন' : 'Write a Review'}
-                  </h3>
-                  <div className="flex items-center gap-1">
-                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200 mr-1 font-bangla">
-                      {isBN ? 'সামগ্রিক রেটিং:' : 'Overall:'}
-                    </span>
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <button
-                        key={star}
-                        type="button"
-                        onClick={() => {
-                          setVisitorRating(star);
-                          setSubRatings({ quality: star, pricing: star, punctuality: star, behavior: star });
-                        }}
-                        aria-label={`Rate ${star} stars`}
-                        className="p-1 cursor-pointer hover:scale-110 transition-transform"
-                      >
-                        <Star
-                          className={`w-5 h-5 ${
-                            star <= visitorRating
-                              ? 'text-amber-500 fill-current'
-                              : 'text-slate-400 dark:text-slate-600'
-                          }`}
-                        />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* 4 Category Star Selectors */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                  {([
-                    { key: 'quality', label: isBN ? 'কাজের মান' : 'Quality' },
-                    { key: 'pricing', label: isBN ? 'দাম ও স্বচ্ছতা' : 'Pricing' },
-                    { key: 'punctuality', label: isBN ? 'সময়ানুবর্তিতা' : 'Punctuality' },
-                    { key: 'behavior', label: isBN ? 'ব্যবহার ও আচরণ' : 'Behavior' },
-                  ] as const).map((item) => (
-                    <div
-                      key={item.key}
-                      className="p-2.5 rounded-lg bg-white dark:bg-gray-850 border border-slate-200 dark:border-slate-700"
-                    >
-                      <div className="text-[11px] font-bold text-slate-900 dark:text-slate-100 font-bangla mb-1">
-                        {item.label}
-                      </div>
-                      <div className="flex items-center gap-0.5">
-                        {[1, 2, 3, 4, 5].map((s) => (
-                          <button
-                            key={s}
-                            type="button"
-                            onClick={() =>
-                              setSubRatings((prev) => ({ ...prev, [item.key]: s }))
-                            }
-                            className="p-0.5 cursor-pointer"
-                          >
-                            <Star
-                              className={`w-3.5 h-3.5 ${
-                                s <= subRatings[item.key]
-                                  ? 'text-amber-500 fill-current'
-                                  : 'text-slate-400 dark:text-slate-600'
-                              }`}
-                            />
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  <input
-                    type="text"
-                    value={reviewerName}
-                    onChange={(e) => setReviewerName(e.target.value)}
-                    placeholder={isBN ? 'আপনার নাম' : 'Your Name'}
-                    className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-gray-850 text-xs font-semibold text-slate-950 dark:text-white placeholder:text-slate-700 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-600"
-                  />
-                  <input
-                    type="tel"
-                    value={reviewerPhone}
-                    onChange={(e) => setReviewerPhone(e.target.value)}
-                    placeholder={isBN ? 'মোবাইল নম্বর (ঐচ্ছিক)' : 'Mobile (optional)'}
-                    className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-gray-850 text-xs font-semibold text-slate-950 dark:text-white placeholder:text-slate-700 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-600"
-                  />
-                  <input
-                    type="text"
-                    value={jobTag}
-                    onChange={(e) => setJobTag(e.target.value)}
-                    placeholder={isBN ? `কাজের ধরন (যেমন: ${primaryCategoryLabel})` : 'Job type'}
-                    className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-gray-850 text-xs font-semibold text-slate-950 dark:text-white placeholder:text-slate-700 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-600"
-                  />
-                </div>
-
-                <textarea
-                  rows={3}
-                  value={reviewComment}
-                  onChange={(e) => setReviewComment(e.target.value)}
-                  placeholder={
-                    isBN
-                      ? 'কাজের মান, দাম ও সময়ানুবর্তিতা সম্পর্কে আপনার অভিজ্ঞতা লিখুন...'
-                      : 'Share your experience with quality, pricing, and punctuality...'
-                  }
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-gray-850 text-xs font-semibold text-slate-950 dark:text-white placeholder:text-slate-700 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-600"
-                />
-
-                {reviewError && (
-                  <p className="text-xs font-bold text-rose-800 dark:text-rose-400 font-bangla">{reviewError}</p>
-                )}
-                {reviewSuccess && (
-                  <p className="text-xs font-bold text-emerald-900 dark:text-emerald-400 font-bangla">
-                    {reviewSuccess}
-                  </p>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={submittingReview}
-                  className="px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white text-xs font-bold cursor-pointer transition-colors font-bangla"
-                >
-                  {submittingReview
-                    ? isBN
-                      ? 'জমা হচ্ছে...'
-                      : 'Submitting...'
-                    : isBN
-                    ? 'রিভিউ সাবমিট করুন'
-                    : 'Submit Review'}
-                </button>
-              </form>
-            </section>
+            <ProfileReviewsSection
+              profile={profile}
+              onProfileUpdated={(updated) => {
+                setProfile(updated);
+                onProfileUpdated?.(updated);
+              }}
+              isAdmin={isAdmin}
+              isOwner={isOwner}
+            />
 
             {/* ═══════════════════════════════════════════════════════════════════════
                 ধাপ ৪: পরিচিতি, সিকিউরিটি ও যোগাযোগ (Bio, Security & Contact)
@@ -1306,16 +1021,26 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
                 </span>
               </div>
 
-              {/* Security, NID Status & Profile Completeness (%) Card */}
+              {/* Security, NID Status (and Profile Completeness for owner/admin) */}
               <div className="p-4 rounded-xl bg-slate-100/80 dark:bg-slate-900/60 border border-slate-300 dark:border-slate-700 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-xs sm:text-sm font-extrabold text-slate-950 dark:text-white font-bangla flex items-center gap-1.5">
                     <Shield className="w-4 h-4 text-teal-800 dark:text-teal-400" />
-                    <span>{isBN ? 'সিকিউরিটি, NID স্ট্যাটাস ও প্রোফাইল সম্পূর্ণতা' : 'Security, NID Status & Profile Completeness'}</span>
+                    <span>
+                      {(isOwner || isAdmin)
+                        ? isBN
+                          ? 'সিকিউরিটি, NID স্ট্যাটাস ও প্রোফাইল সম্পূর্ণতা'
+                          : 'Security, NID Status & Profile Completeness'
+                        : isBN
+                        ? 'সিকিউরিটি ও NID যাচাই তথ্য'
+                        : 'Security & NID Verification Status'}
+                    </span>
                   </h3>
-                  <span className="text-sm font-extrabold text-teal-900 dark:text-teal-300 tabular-nums">
-                    {isBN ? `${toBengaliDigits(completeness)}%` : `${completeness}%`}
-                  </span>
+                  {(isOwner || isAdmin) && (
+                    <span className="text-sm font-extrabold text-teal-900 dark:text-teal-300 tabular-nums">
+                      {isBN ? `${toBengaliDigits(completeness)}%` : `${completeness}%`}
+                    </span>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-bangla">
@@ -1345,22 +1070,23 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
                   </div>
                 </div>
 
-                {/* Progress bar + Next items to reach ~100% */}
-                <div>
-                  <div className="w-full h-2 rounded-full bg-slate-300 dark:bg-slate-700 overflow-hidden">
-                    <div
-                      className="h-full bg-teal-700 dark:bg-teal-500 rounded-full transition-all"
-                      style={{ width: `${completeness}%` }}
-                    />
+                {(isOwner || isAdmin) && (
+                  <div>
+                    <div className="w-full h-2 rounded-full bg-slate-300 dark:bg-slate-700 overflow-hidden">
+                      <div
+                        className="h-full bg-teal-700 dark:bg-teal-500 rounded-full transition-all"
+                        style={{ width: `${completeness}%` }}
+                      />
+                    </div>
+                    {completeness < 100 && missingCompletenessItems.length > 0 && (
+                      <p className="text-[11px] font-bold text-slate-800 dark:text-slate-200 font-bangla mt-2">
+                        {isBN
+                          ? `১০০%-এর কাছাকাছি সম্পূর্ণ করতে বাকি: ${missingCompletenessItems.join(', ')}`
+                          : `Remaining for 100%: ${missingCompletenessItems.join(', ')}`}
+                      </p>
+                    )}
                   </div>
-                  {completeness < 100 && missingCompletenessItems.length > 0 && (
-                    <p className="text-[11px] font-bold text-slate-800 dark:text-slate-200 font-bangla mt-2">
-                      {isBN
-                        ? `১০০%-এর কাছাকাছি সম্পূর্ণ করতে বাকি: ${missingCompletenessItems.join(', ')}`
-                        : `Remaining for 100%: ${missingCompletenessItems.join(', ')}`}
-                    </p>
-                  )}
-                </div>
+                )}
               </div>
 
               {/* Platform Protection & Disclaimer */}
@@ -1639,8 +1365,8 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
                       {np.startingPrice
                         ? `${isBN ? 'শুরু' : 'From'} ${formatCurrency(np.startingPrice, isBN)}`
                         : isBN
-                        ? 'আলোচনা সাপেক্ষ'
-                        : 'Negotiable'}
+                        ? 'কাজ দেখে সাশ্রয়ী রেট'
+                        : 'Job-Site Rate'}
                     </span>
                     <span className="text-teal-900 dark:text-teal-300 inline-flex items-center gap-1">
                       {isBN ? 'প্রোফাইল দেখুন' : 'View Profile'}
@@ -1854,6 +1580,110 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* DIGITAL VISITING CARD & QR MODAL */}
+      {qrModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setQrModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-md bg-white dark:bg-gray-850 rounded-3xl border border-slate-200 dark:border-slate-700 p-6 space-y-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3 print:hidden">
+              <h3 className="text-base font-extrabold text-slate-950 dark:text-white font-bangla flex items-center gap-2">
+                <QrCode className="w-4 h-4 text-teal-700 dark:text-teal-400" />
+                <span>{isBN ? 'কর্মী ডিজিটাল ভিজিটিং কার্ড' : 'Digital Worker Card & QR'}</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setQrModalOpen(false)}
+                aria-label="Close QR Card"
+                className="p-1.5 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {(() => {
+              const profilePublicUrl =
+                typeof window !== 'undefined'
+                  ? `${window.location.origin}/workers/${profile.slug}`
+                  : `/workers/${profile.slug}`;
+              return (
+                <>
+                  <div className="p-5 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-850 to-teal-950 text-white space-y-4 border border-slate-700">
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="space-y-1 min-w-0">
+                        <p className="text-xs font-bold text-teal-300 font-bangla">
+                          {primaryCategoryLabel}
+                        </p>
+                        <h4 className="text-lg font-black text-white font-bangla leading-snug">
+                          {profile.fullName}
+                        </h4>
+                        <p className="text-xs text-slate-200 font-bangla">
+                          {locationDisplay}
+                        </p>
+                        <div className="pt-1 flex flex-wrap items-center gap-x-2 text-xs text-emerald-300 font-bold font-bangla">
+                          {isIdentityVerified && (
+                            <span>✓ {isBN ? 'পরিচয় যাচাইকৃত' : 'ID Verified'}</span>
+                          )}
+                          <span>·</span>
+                          <span>
+                            ★ {isBN ? toBengaliDigits((profile.rating || 5).toFixed(1)) : (profile.rating || 5).toFixed(1)}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="p-2.5 bg-white rounded-xl shrink-0">
+                        <QRCodeSVG value={profilePublicUrl} size={110} />
+                      </div>
+                    </div>
+
+                    <div className="pt-3 border-t border-white/15 flex items-center justify-between text-xs text-slate-300 font-bangla">
+                      <span>{isBN ? 'ক্লায়েন্ট স্ক্যান করে প্রোফাইল দেখুন' : 'Scan QR to view full profile'}</span>
+                      <span className="font-mono text-teal-300">/workers/{profile.slug}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-end gap-2 print:hidden">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(profilePublicUrl).then(() => {
+                          setQrCopied(true);
+                          window.setTimeout(() => setQrCopied(false), 2000);
+                        });
+                      }}
+                      className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer font-bangla"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>
+                        {qrCopied
+                          ? isBN
+                            ? 'লিংক কপি হয়েছে!'
+                            : 'Copied!'
+                          : isBN
+                          ? 'প্রোফাইল লিংক কপি'
+                          : 'Copy Profile Link'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => window.print()}
+                      className="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer font-bangla"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>{isBN ? 'কার্ড প্রিন্ট / PDF' : 'Print / Save PDF'}</span>
+                    </button>
+                  </div>
+                </>
+              );
+            })()}
           </div>
         </div>
       )}

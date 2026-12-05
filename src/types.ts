@@ -13,11 +13,20 @@ export interface User {
 
 export interface CmsTestimonial {
   id: string;
+  slug?: string;
   quote: string;
+  quoteBN?: string;
+  quoteEN?: string;
   customer: string;
+  customerEN?: string;
   category: string;
+  categoryBN?: string;
+  categoryEN?: string;
   artisan: string;
+  artisanEN?: string;
   query: string;
+  rating?: number;
+  verifiedHire?: boolean;
 }
 
 export interface CmsNavLink {
@@ -184,6 +193,15 @@ export interface Review {
   reviewerName?: string;
   reviewerPhone?: string;
   customerInitials?: string;
+  employerCompany?: string;
+  employerRole?: string;
+  wouldRecommend?: boolean;
+  verifiedHire?: boolean;
+  helpfulCount?: number;
+  workerReply?: {
+    text: string;
+    repliedAt: string;
+  };
   rating: number;
   qualityRating?: number;
   pricingRating?: number;
@@ -196,8 +214,17 @@ export interface Review {
     behavior: number;
   };
   jobTag?: string;
+  highlightTags?: string[];
   comment: string;
   createdAt: string;
+}
+
+export interface BeforeAfterSample {
+  id?: string;
+  titleBN?: string;
+  titleEN?: string;
+  beforeImage: string;
+  afterImage: string;
 }
 
 export interface Profile {
@@ -236,6 +263,7 @@ export interface Profile {
     approvedAt?: string;
   };
   profileViews: number;
+  dailyViews?: Record<string, number>;
   shareCount?: {
     facebook: number;
     whatsapp: number;
@@ -266,6 +294,7 @@ export interface Profile {
   priceList?: { service: string; priceFrom: number }[];
   serviceDetails?: { categoryKey: string; title: string; items: string[] }[];
   workPhotos?: string[];
+  beforeAfterSamples?: BeforeAfterSample[];
   trainingCert?: string;
   adminFeedback?: string;
   reports?: {
@@ -295,6 +324,22 @@ export interface AuthState {
   token: string | null;
 }
 
+export interface JobProposal {
+  id: string;
+  jobId: string;
+  workerUserId: string;
+  workerProfileId?: string;
+  workerSlug?: string;
+  workerName: string;
+  workerCategory?: string;
+  proposedBudget: string;
+  estimatedTime: string;
+  message: string;
+  workerPhone?: string;
+  status?: 'pending' | 'shortlisted' | 'accepted';
+  createdAt: string;
+}
+
 export interface Job {
   id: string;
   userId?: string;
@@ -311,9 +356,11 @@ export interface Job {
   contactPhone: string;
   contactEmail?: string;
   status: 'open' | 'closed';
+  isUrgent?: boolean;
   createdAt: string;
   postedBy?: string;
   isGuest?: boolean;
+  proposals?: JobProposal[];
 }
 
 export interface OutreachLead {

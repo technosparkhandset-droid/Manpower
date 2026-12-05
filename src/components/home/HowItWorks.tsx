@@ -109,7 +109,7 @@ const HowItWorks: React.FC = () => {
             <h2 className="text-2xl sm:text-3xl font-bold text-slate-950 dark:text-white font-bangla tracking-tight">
               {isBN ? 'কীভাবে কাজ করে?' : 'How It Works?'}
             </h2>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-bangla">
+            <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 font-bangla font-medium">
               {isBN
                 ? 'গ্রাহক, কর্মী বা ঠিকাদারি প্রতিষ্ঠান — সহজ কয়েকটি ধাপে নিরাপদ সংযোগ।'
                 : 'Simple, verified steps for citizens, workers, and contractors.'}
@@ -123,7 +123,7 @@ const HowItWorks: React.FC = () => {
               className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer font-bangla ${
                 audience === 'customer'
                   ? 'bg-white dark:bg-gray-850 text-slate-950 dark:text-white shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400'
+                  : 'text-slate-700 dark:text-slate-300'
               }`}
             >
               {isBN ? 'কর্মী খুঁজছেন?' : 'For Customers'}
@@ -134,7 +134,7 @@ const HowItWorks: React.FC = () => {
               className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer font-bangla ${
                 audience === 'artisan'
                   ? 'bg-white dark:bg-gray-850 text-slate-950 dark:text-white shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400'
+                  : 'text-slate-700 dark:text-slate-300'
               }`}
             >
               {isBN ? 'কর্মী হিসেবে' : 'For Workers'}
@@ -154,12 +154,12 @@ const HowItWorks: React.FC = () => {
               className="group p-4 bg-slate-50/80 dark:bg-gray-850 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-teal-600 dark:hover:border-teal-500 transition-all duration-300 flex flex-col justify-between gap-3 bento-card-glow"
             >
               <div className="flex items-center justify-between">
-                <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-teal-50 dark:bg-teal-950/50 text-sm font-extrabold text-teal-700 dark:text-teal-400 font-bangla tabular-nums">
+                <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-teal-50 dark:bg-teal-950/50 text-sm font-extrabold text-teal-800 dark:text-teal-400 font-bangla tabular-nums">
                   {isBN ? st.num : st.numEN}
                 </span>
                 <span
                   aria-hidden="true"
-                  className="text-2xl leading-none select-none inline-block transition-transform duration-300 group-hover:scale-125 group-hover:-translate-y-1 animate-pulse"
+                  className="text-2xl leading-none select-none inline-block transition-transform duration-300 group-hover:scale-125 group-hover:-translate-y-1"
                 >
                   {st.emoji}
                 </span>
@@ -169,7 +169,7 @@ const HowItWorks: React.FC = () => {
                 <h3 className="text-sm sm:text-base font-bold text-slate-950 dark:text-white font-bangla">
                   {isBN ? st.titleBN : st.titleEN}
                 </h3>
-                <p className="text-xs text-slate-600 dark:text-slate-400 font-bangla leading-relaxed">
+                <p className="text-xs text-slate-700 dark:text-slate-300 font-bangla leading-relaxed">
                   {isBN ? st.subtitleBN : st.subtitleEN}
                 </p>
               </div>

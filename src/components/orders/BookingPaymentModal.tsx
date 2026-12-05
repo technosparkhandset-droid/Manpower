@@ -8,9 +8,12 @@ import {
   Loader2,
   ArrowRight,
   Lock,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
+import { useSiteSettings } from '../../context/SiteSettingsContext';
 import { getActorHeaders, setStoredGuestName } from '../../context/RealtimeContext';
 import { PaymentMethod, Profile, ServiceOrder } from '../../types';
 
@@ -30,6 +33,7 @@ const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
   defaultAmount,
 }) => {
   const { isBN } = useLanguage();
+  const { settings } = useSiteSettings();
   const navigate = useNavigate();
 
   const [serviceTitle, setServiceTitle] = useState(
@@ -44,9 +48,10 @@ const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
   const [customerPhone, setCustomerPhone] = useState('');
   const [serviceArea, setServiceArea] = useState(profile.serviceArea || profile.district || '');
   const [notes, setNotes] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('bkash');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
   const [senderWalletNumber, setSenderWalletNumber] = useState('');
   const [transactionId, setTransactionId] = useState('');
+  const [copiedWallet, setCopiedWallet] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [createdOrder, setCreatedOrder] = useState<ServiceOrder | null>(null);
@@ -59,11 +64,19 @@ const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
       setAmount(
         String(defaultAmount || profile.priceList?.[0]?.priceFrom || profile.startingPrice || 500)
       );
+      setPaymentMethod('cash');
       setError('');
       setCreatedOrder(null);
       setTransactionId('');
+      setCopiedWallet(false);
     }
   }, [isOpen, defaultServiceTitle, defaultAmount, profile]);
+
+  const escrowWalletNumber = (() => {
+    const raw = (settings.whatsappNumber || settings.contactPhone || '01717968098').replace(/\D/g, '');
+    if (raw.startsWith('880') && raw.length >= 13) return raw.slice(2);
+    return raw || '01717968098';
+  })();
 
   if (!isOpen) return null;
 
@@ -134,11 +147,11 @@ const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
   };
 
   const methods: { id: PaymentMethod; label: string; color: string }[] = [
+    { id: 'cash', label: isBN ? 'ক্যাশ (কাজ শেষে)' : 'Cash (After Work)', color: 'border-emerald-600 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300' },
     { id: 'bkash', label: 'bKash', color: 'border-pink-500 bg-pink-50 text-pink-700 dark:bg-pink-950/30 dark:text-pink-300' },
     { id: 'nagad', label: 'Nagad', color: 'border-orange-500 bg-orange-50 text-orange-700 dark:bg-orange-950/30 dark:text-orange-300' },
     { id: 'rocket', label: 'Rocket', color: 'border-purple-500 bg-purple-50 text-purple-700 dark:bg-purple-950/30 dark:text-purple-300' },
     { id: 'card', label: 'Card', color: 'border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-950/30 dark:text-blue-300' },
-    { id: 'cash', label: isBN ? 'ক্যাশ (কাজের পর)' : 'Cash', color: 'border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300' },
   ];
 
   return (
@@ -317,14 +330,36 @@ const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
               </div>
             </div>
 
-            {isDigital && (
+            {isDigital ? (
               <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-white dark:bg-slate-800 border border-teal-200 dark:border-teal-800">
+                  <div className="text-xs font-bangla">
+                    <span className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      {isBN ? 'অ্যাডমিন এসক্রো ওয়ালেট নম্বর (Send Money):' : 'Escrow Wallet Number (Send Money):'}
+                    </span>
+                    <span className="text-sm font-extrabold font-mono text-teal-800 dark:text-teal-300 tabular-nums">
+                      {escrowWalletNumber}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(escrowWalletNumber).catch(() => {});
+                      setCopiedWallet(true);
+                      window.setTimeout(() => setCopiedWallet(false), 1800);
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 text-xs font-bold cursor-pointer font-bangla"
+                  >
+                    {copiedWallet ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedWallet ? (isBN ? 'কপি হয়েছে' : 'Copied') : (isBN ? 'কপি' : 'Copy')}</span>
+                  </button>
+                </div>
                 <div className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300 font-bangla">
                   <Lock className="w-4 h-4 text-teal-600 shrink-0 mt-0.5" />
                   <span>
                     {isBN
-                      ? `অ্যাডমিন এসক্রো নম্বর (01717968098)-এ ৳${amount || 0} সেন্ড মানি/পেমেন্ট করে ট্রানজেকশন আইডি (TxID) লিখুন। কাজ সম্পন্ন হওয়ার পর কর্মীকে টাকা ছাড় করা হবে।`
-                      : `Send ৳${amount || 0} to Escrow Merchant (01717968098) and enter the Transaction ID below. Funds stay protected until job completion.`}
+                      ? `উপরের নম্বরে ৳${amount || 0} পাঠিয়ে ট্রানজেকশন আইডি (TxID) লিখুন। কাজ সম্পন্ন হওয়ার পর কর্মীকে টাকা ছাড় করা হবে।`
+                      : `Send ৳${amount || 0} to the Escrow number above and enter your Transaction ID below. Funds remain protected until completion.`}
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -343,6 +378,12 @@ const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
                     className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-white"
                   />
                 </div>
+              </div>
+            ) : (
+              <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 text-xs text-emerald-900 dark:text-emerald-300 font-bangla">
+                {isBN
+                  ? 'কোনো অগ্রিম পেমেন্ট ছাড়াই বুকিং নিশ্চিত করুন — কাজ সন্তোষজনকভাবে শেষ হওয়ার পর সরাসরি কর্মীকে ক্যাশ পরিশোধ করবেন।'
+                  : 'Confirm booking with zero upfront payment — pay directly in cash once the job is satisfactorily completed.'}
               </div>
             )}
 

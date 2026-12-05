@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { 
   Sparkles, Search, Mail, Settings, Send, FileSpreadsheet, 
-  Trash2, Play, CheckCircle, AlertOctagon, ArrowRight, 
-  Clock, Plus, RefreshCw, Sliders, ShieldCheck, HelpCircle,
-  Copy, Edit, Check, Globe, HelpCircle as InfoIcon
+  Trash2, CheckCircle, AlertOctagon, Lock,
+  Clock, RefreshCw, Sliders, ShieldCheck,
+  Edit, Check, Globe, HelpCircle as InfoIcon
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import ConfirmModal from '../components/common/ConfirmModal';
 
 interface OutreachLead {
   id: string;
@@ -36,8 +38,25 @@ interface OutreachCampaign {
   createdAt: string;
 }
 
-export default function OutreachAgent() {
+interface OutreachAgentProps {
+  embedded?: boolean;
+}
+
+const getAuthHeaders = (withJson = false): Record<string, string> => {
+  const token = localStorage.getItem('authToken');
+  const headers: Record<string, string> = {};
+  if (withJson) headers['Content-Type'] = 'application/json';
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  return headers;
+};
+
+export default function OutreachAgent({ embedded = false }: OutreachAgentProps) {
   const { isBN } = useLanguage();
+
+  // Admin Authorization Gate
+  const [authState, setAuthState] = useState<'checking' | 'authorized' | 'unauthorized'>(
+    embedded ? 'authorized' : 'checking'
+  );
   
   // Tabs
   const [activeTab, setActiveTab] = useState<'collector' | 'crm' | 'outreach'>('collector');
@@ -81,8 +100,8 @@ Manpower Hub Bangladesh
 Contact Sourcing: [Contact Us]`,
     smtpHost: "smtp.gmail.com",
     smtpPort: 587,
-    smtpUser: "demo@manpowerhub.com",
-    smtpPass: "demo_pass",
+    smtpUser: "contact@manpowerhub.com",
+    smtpPass: "",
     antiSpamDelay: 3
   });
 
@@ -102,6 +121,11 @@ Contact Sourcing: [Contact Us]`,
   // Lead Sorters & Filters
   const [crmSearch, setCrmSearch] = useState("");
   const [crmStatusFilter, setCrmStatusFilter] = useState("all");
+  const [confirmState, setConfirmState] = useState<{
+    mode: 'single' | 'all';
+    leadId?: string;
+  } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
 
   const showNotification = (type: 'success' | 'res' | 'error', text: string) => {
     setServerAlert({ type, text });
@@ -112,7 +136,9 @@ Contact Sourcing: [Contact Us]`,
   const fetchAllLeads = async () => {
     setIsLoadingLeads(true);
     try {
-      const res = await fetch('/api/outreach/leads');
+      const res = await fetch('/api/outreach/leads', {
+        headers: getAuthHeaders(),
+      });
       const json = await res.json();
       if (json.success) {
         setLeads(json.data);
@@ -126,7 +152,9 @@ Contact Sourcing: [Contact Us]`,
 
   const fetchCampaigns = async () => {
     try {
-      const res = await fetch('/api/outreach/campaigns');
+      const res = await fetch('/api/outreach/campaigns', {
+        headers: getAuthHeaders(),
+      });
       const json = await res.json();
       if (json.success) {
         setCampaigns(json.data);
@@ -137,9 +165,32 @@ Contact Sourcing: [Contact Us]`,
   };
 
   useEffect(() => {
-    fetchAllLeads();
-    fetchCampaigns();
-  }, []);
+    if (embedded) {
+      setAuthState('authorized');
+      fetchAllLeads();
+      fetchCampaigns();
+      return;
+    }
+
+    const token = localStorage.getItem('authToken');
+    if (!token) {
+      setAuthState('unauthorized');
+      return;
+    }
+
+    fetch('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.success && data.data?.role === 'admin') {
+          setAuthState('authorized');
+          fetchAllLeads();
+          fetchCampaigns();
+        } else {
+          setAuthState('unauthorized');
+        }
+      })
+      .catch(() => setAuthState('unauthorized'));
+  }, [embedded]);
 
   // Format and process pasted inputs
   const parsePastedBrands = () => {
@@ -179,7 +230,7 @@ Contact Sourcing: [Contact Us]`,
       try {
         const res = await fetch('/api/outreach/research', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: getAuthHeaders(true),
           body: JSON.stringify({ brandName: brand })
         });
         const json = await res.json();
@@ -227,7 +278,7 @@ Contact Sourcing: [Contact Us]`,
     try {
       const res = await fetch('/api/outreach/send', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(true),
         body: JSON.stringify({
           leadIds: selectedLeadIds,
           subject: campaignForm.subject,
@@ -307,7 +358,7 @@ Contact Sourcing: [Contact Us]`,
     try {
       await fetch('/api/outreach/leads/bulk', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(true),
         body: JSON.stringify({ leads: updatedLeads })
       });
       showNotification('success', isBN ? 'লিড তথ্য সফলভাবে ম্যানুয়ালি আপডেট হয়েছে!' : 'Lead details updated successfully!');
@@ -316,10 +367,14 @@ Contact Sourcing: [Contact Us]`,
     }
   };
 
-  // Delete lead
-  const handleDeleteLead = async (id: string) => {
+  // Delete lead (with confirmation modal)
+  const executeDeleteLead = async (id: string) => {
+    setConfirmBusy(true);
     try {
-      const res = await fetch(`/api/outreach/leads/${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/outreach/leads/${id}`, {
+        method: 'DELETE',
+        headers: getAuthHeaders(),
+      });
       const json = await res.json();
       if (json.success) {
         setLeads(leads.filter(l => l.id !== id));
@@ -328,14 +383,19 @@ Contact Sourcing: [Contact Us]`,
       }
     } catch (e) {
       console.error(e);
+    } finally {
+      setConfirmBusy(false);
     }
   };
 
-  // Clear all leads
-  const handleClearAllLeads = async () => {
-    if (!window.confirm(isBN ? "আপনি কি নিশ্চিত যে সমস্ত লিড ডিলিট করতে চান?" : "Are you sure you want to wipe all collected leads?")) return;
+  // Clear all leads (with confirmation modal)
+  const executeClearAllLeads = async () => {
+    setConfirmBusy(true);
     try {
-      const res = await fetch('/api/outreach/leads', { method: 'DELETE' });
+      const res = await fetch('/api/outreach/leads', {
+        method: 'DELETE',
+        headers: getAuthHeaders(),
+      });
       const json = await res.json();
       if (json.success) {
         setLeads([]);
@@ -344,7 +404,17 @@ Contact Sourcing: [Contact Us]`,
       }
     } catch (e) {
       console.error(e);
+    } finally {
+      setConfirmBusy(false);
     }
+  };
+
+  const handleDeleteLead = (id: string) => {
+    setConfirmState({ mode: 'single', leadId: id });
+  };
+
+  const handleClearAllLeads = () => {
+    setConfirmState({ mode: 'all' });
   };
 
   // Prepopulate Campaign Templates
@@ -414,39 +484,83 @@ Admin Director`
     return matchesSearch && matchesStatus;
   });
 
+  if (authState === 'checking') {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-20 text-center space-y-3">
+        <RefreshCw className="w-6 h-6 animate-spin text-teal-700 mx-auto" />
+        <p className="text-sm font-bold text-slate-800 dark:text-slate-200 font-bangla">
+          {isBN ? 'অ্যাডমিন অনুমোদন যাচাই করা হচ্ছে...' : 'Checking admin authorization...'}
+        </p>
+      </div>
+    );
+  }
+
+  if (authState === 'unauthorized') {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-16">
+        <div className="bg-white dark:bg-gray-850 border border-slate-200 dark:border-slate-800 rounded-3xl p-8 text-center shadow-sm space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 flex items-center justify-center mx-auto">
+            <Lock className="w-6 h-6" />
+          </div>
+          <h1 className="text-xl font-black text-slate-950 dark:text-white font-bangla">
+            {isBN ? 'শুধুমাত্র অ্যাডমিনের জন্য সংরক্ষিত সেকশন' : 'Admin-Only Outreach CRM'}
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 font-bangla leading-relaxed">
+            {isBN
+              ? 'কর্পোরেট B2B লিড সংগ্রহ ও ইমেইল আউটরিচ টুলটি শুধু প্ল্যাটফর্ম অ্যাডমিন প্যানেল থেকে ব্যবহারের জন্য। সাধারণ গ্রাহক ও কর্মীরা হোমপেজ, কর্মী তালিকা বা জব বোর্ড ব্যবহার করতে পারেন।'
+              : 'This B2B Lead Sourcing & Outreach CRM is restricted to platform administrators. Please sign in with an admin account or return to the directory.'}
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <Link
+              to="/auth?mode=login"
+              className="px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold font-bangla"
+            >
+              {isBN ? 'অ্যাডমিন লগইন করুন' : 'Admin Login'}
+            </Link>
+            <Link
+              to="/"
+              className="px-5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200 font-bangla"
+            >
+              {isBN ? 'হোমপেজে ফিরুন' : 'Back to Home'}
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-in" id="outreach-dashboard">
-      
-      {/* EXQUISITE BILLBOARD HERO */}
-      <div className="relative mb-8 bg-gradient-to-br from-slate-900 via-blue-950 to-slate-950 text-white rounded-3xl p-6 md:p-10 shadow-2xl overflow-hidden border border-slate-800">
-        <div className="absolute right-0 top-0 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl pointer-events-none"></div>
-        <div className="absolute left-1/3 bottom-0 w-96 h-96 bg-emerald-500/5 rounded-full blur-3xl pointer-events-none"></div>
-        
+    <div
+      className={embedded ? 'space-y-6' : 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-fade-in'}
+      id="outreach-dashboard"
+    >
+      {/* Header */}
+      <div className="relative bg-gradient-to-br from-slate-900 via-blue-950 to-slate-950 text-white rounded-3xl p-6 md:p-8 shadow-xl overflow-hidden border border-slate-800">
         <div className="relative flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="flex-1">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-gradient-to-r from-blue-500/20 to-emerald-500/20 text-blue-400 text-xs font-black rounded-full border border-blue-500/30 uppercase tracking-widest mb-3.5">
+            <p className="text-xs font-bold text-teal-300 uppercase tracking-wider mb-2 font-bangla flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-              {isBN ? "এআই-চালিত মার্কেটিং আউটরিচ" : "AI-Powered Business Intelligence Sourcing"}
-            </span>
-            <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-white mb-2 font-bangla">
-              {isBN ? "কর্পোরেট লিড জেনারেশন ও বাল্ক আউটরিচ এজেন্ট" : "Corporate Lead Sourcing & Bulk Outreach Agent"}
+              <span>{isBN ? 'অ্যাডমিন B2B কর্পোরেট আউটরিচ CRM' : 'Admin B2B Corporate Outreach CRM'}</span>
+            </p>
+            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-white mb-2 font-bangla">
+              {isBN ? 'কর্পোরেট লিড জেনারেশন ও B2B আউটরিচ এজেন্ট' : 'Corporate Lead Sourcing & B2B Outreach Agent'}
             </h1>
-            <p className="text-sm font-semibold text-gray-300 max-w-3xl leading-relaxed">
-              {isBN 
-                ? "খুলনা ও কুষ্টিয়ার শীর্ষস্থানীয় ম্যানপাওয়ার নেটওয়ার্কের জন্য গুগল সার্চ গ্রাউন্ডেড কৃত্রিম মেধার সাহায্যে ১০০+ কোম্পানি রিসার্চ করুন, অথেন্টিক ব্যবসায়িক মেইল কালেক্ট করুন এবং স্বয়ংক্রিয় cold outreach পিচ জেনারেট করুন।" 
-                : "Harness Gemini Google-Grounding to research brands, scrap official business directories cleanly, reject generic mailboxes, and run anti-spam safe cold outreach pipelines."}
+            <p className="text-xs sm:text-sm font-medium text-slate-200 max-w-3xl leading-relaxed font-bangla">
+              {isBN
+                ? 'কারখানা, ঠিকাদারি প্রতিষ্ঠান ও কর্পোরেট ক্লায়েন্টদের অফিশিয়াল ওয়েবসাইট ও ইমেইল সংগ্রহ করে বাল্ক কর্মী সরবরাহের প্রস্তাব পাঠান।'
+                : 'Research target companies, curate verified corporate contacts, export CSV leads, and send B2B manpower partnership proposals.'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <div className="bg-white/10 backdrop-blur border border-white/10 rounded-2xl px-5 py-3 text-center min-w-[110px]">
-              <span className="block text-xl font-bold text-emerald-400">{leads.length}</span>
-              <span className="text-[10px] uppercase tracking-wider text-gray-300 font-bold">{isBN ? 'টোটাল লিডস' : 'Total Leads'}</span>
+            <div className="bg-white/10 backdrop-blur border border-white/15 rounded-2xl px-5 py-3 text-center min-w-[110px]">
+              <span className="block text-xl font-bold text-emerald-400 tabular-nums">{leads.length}</span>
+              <span className="text-xs text-slate-200 font-bold font-bangla">{isBN ? 'মোট লিড' : 'Total Leads'}</span>
             </div>
-            <div className="bg-white/10 backdrop-blur border border-white/10 rounded-2xl px-5 py-3 text-center min-w-[110px]">
-              <span className="block text-xl font-bold text-blue-400">
+            <div className="bg-white/10 backdrop-blur border border-white/15 rounded-2xl px-5 py-3 text-center min-w-[110px]">
+              <span className="block text-xl font-bold text-sky-400 tabular-nums">
                 {leads.filter(l => l.status === 'sent').length}
               </span>
-              <span className="text-[10px] uppercase tracking-wider text-gray-300 font-bold">{isBN ? 'মেইল প্রেরিত' : 'Emails Dispatched'}</span>
+              <span className="text-xs text-slate-200 font-bold font-bangla">{isBN ? 'মেইল প্রেরিত' : 'Dispatched'}</span>
             </div>
           </div>
         </div>
@@ -568,46 +682,45 @@ Admin Director`
 
           {/* Sourcing Intelligence Live Logger sidebar */}
           <div className="bg-white dark:bg-slate-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-6 shadow-sm flex flex-col gap-4">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-gray-900 dark:text-gray-200 flex items-center gap-2">
-              <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full animate-ping"></span>
-              {isBN ? "লাইভ এআই রিসার্চ কনসোল" : "Sourcing Console Stream"}
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100 flex items-center gap-2 font-bangla">
+              <span className="w-2 h-2 bg-emerald-600 rounded-full"></span>
+              {isBN ? "রিসার্চ কনসোল লগ" : "Sourcing Console Stream"}
             </h3>
             
-            {/* Active loading anim card */}
+            {/* Active loading card */}
             {isResearching && (
-              <div className="bg-gradient-to-r from-blue-500/10 to-emerald-500/10 border border-blue-500/20 rounded-xl p-4 flex flex-col gap-2.5">
-                <p className="text-xs font-black text-blue-600 dark:text-blue-400 capitalize">
-                  {isBN ? `কোম্পানি অনুসন্ধান করা হচ্ছে...` : `Actively Extracting Web Records...`}
+              <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 rounded-xl p-4 flex flex-col gap-2">
+                <p className="text-xs font-black text-blue-700 dark:text-blue-400 font-bangla">
+                  {isBN ? `কোম্পানি অনুসন্ধান করা হচ্ছে...` : `Extracting Web Records...`}
                 </p>
-                <div className="text-lg font-bold text-gray-900 dark:text-white animate-pulse">
+                <div className="text-base font-bold text-slate-950 dark:text-white">
                   {activeResearchBrand}
                 </div>
-                {/* Micro Progress Bar */}
-                <div className="w-full bg-gray-200 dark:bg-gray-800 rounded-full h-2 overflow-hidden mt-1">
+                <div className="w-full bg-slate-200 dark:bg-gray-800 rounded-full h-2 overflow-hidden mt-1">
                   <div 
                     className="bg-gradient-to-r from-blue-600 to-emerald-500 h-2 transition-all duration-300" 
                     style={{ width: `${(researchIndex / cleanedBrands.length) * 100}%` }}
                   />
                 </div>
-                <div className="text-[10px] text-gray-500 dark:text-gray-400 flex justify-between font-bold">
-                  <span>{researchIndex} / {cleanedBrands.length} processed</span>
+                <div className="text-xs text-slate-700 dark:text-slate-300 flex justify-between font-bold">
+                  <span>{researchIndex} / {cleanedBrands.length}</span>
                   <span>{Math.round((researchIndex / cleanedBrands.length) * 100)}%</span>
                 </div>
               </div>
             )}
 
             {/* Scrollable logs */}
-            <div className="flex-1 min-h-[220px] max-h-[350px] overflow-y-auto bg-gray-50 dark:bg-gray-950 rounded-xl p-3 border border-gray-100 dark:border-gray-850 font-mono text-[10px] text-gray-600 dark:text-gray-300 space-y-1.5 leading-relaxed">
+            <div className="flex-1 min-h-[220px] max-h-[350px] overflow-y-auto bg-slate-50 dark:bg-gray-950 rounded-xl p-3 border border-slate-200 dark:border-gray-800 font-mono text-xs text-slate-800 dark:text-slate-200 space-y-1.5 leading-relaxed">
               {researchLogs.map((log, index) => (
-                <div key={index} className={index === 0 ? "text-blue-600 dark:text-blue-400 font-bold" : ""}>
+                <div key={index} className={index === 0 ? "text-blue-700 dark:text-blue-400 font-bold" : ""}>
                   {log}
                 </div>
               ))}
               {researchLogs.length === 0 && (
-                <div className="h-full flex items-center justify-center text-center text-gray-400 dark:text-gray-600 max-w-[200px] mx-auto py-12">
+                <div className="h-full flex items-center justify-center text-center text-slate-600 dark:text-slate-400 max-w-[220px] mx-auto py-12 font-bangla">
                   {isBN 
-                    ? "কোম্পানি নাম লিখে 'এআই রিসার্চ শুরু করুন' ট্যাব ট্রিগার করুন।" 
-                    : "Ready. Paste BD Brands list and click AI research to see live grounding logs."}
+                    ? "কোম্পানির নাম লিখে 'রিসার্চ শুরু করুন' বাটনে ক্লিক করুন।" 
+                    : "Paste target companies and start research."}
                 </div>
               )}
             </div>
@@ -1017,24 +1130,24 @@ Admin Director`
           </div>
 
           {/* Active campaign execution logger stream */}
-          <div className="bg-white dark:bg-slate-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-6 shadow-sm flex flex-col gap-4">
-            <h3 className="text-xs font-black uppercase text-gray-900 dark:text-white flex items-center gap-2">
-              <span className="w-2.5 h-2.5 bg-indigo-500 rounded-full animate-pulse" />
-              {isBN ? 'আউটরিচ মেলিং ইঞ্জিন ট্র্যাকার' : 'Camp Mailing Engine Stream'}
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-gray-800 rounded-2xl p-6 shadow-sm flex flex-col gap-4">
+            <h3 className="text-xs font-black uppercase text-slate-900 dark:text-white flex items-center gap-2 font-bangla">
+              <span className="w-2 h-2 bg-indigo-600 rounded-full" />
+              {isBN ? 'আউটরিচ মেলিং ইঞ্জিন ট্র্যাকার' : 'Mailing Engine Tracker'}
             </h3>
 
             {/* Micro loading widget */}
             {isSendingCampaign && (
-              <div className="bg-gradient-to-r from-indigo-500/10 to-blue-500/10 border border-indigo-500/20 rounded-xl p-4 flex flex-col gap-2.5 font-bold">
-                <span className="text-[10px] text-indigo-600 dark:text-indigo-400 uppercase tracking-widest block font-black">
-                  {isBN ? 'মেইল কিউ সক্রিয় রয়েছে...' : 'Cold-queue socket operational...'}
+              <div className="bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 rounded-xl p-4 flex flex-col gap-2 font-bold">
+                <span className="text-xs text-indigo-700 dark:text-indigo-400 uppercase tracking-wider block font-black">
+                  {isBN ? 'মেইল কিউ চলমান...' : 'Dispatching campaign...'}
                 </span>
-                <span className="text-xs text-gray-800 dark:text-gray-200">
-                  {isBN ? `মোট প্রেরণ সম্পন্ন: ${sendProgress.current}/${sendProgress.total}` : `${sendProgress.current} out of ${sendProgress.total} successfully targeted`}
+                <span className="text-xs text-slate-900 dark:text-slate-100">
+                  {isBN ? `মোট প্রেরণ সম্পন্ন: ${sendProgress.current}/${sendProgress.total}` : `${sendProgress.current} of ${sendProgress.total} processed`}
                 </span>
-                <div className="w-full bg-gray-200 dark:bg-gray-800 h-2 rounded-full overflow-hidden">
+                <div className="w-full bg-slate-200 dark:bg-gray-800 h-2 rounded-full overflow-hidden">
                   <div 
-                    className="bg-indigo-500 h-2 transition-all duration-300"
+                    className="bg-indigo-600 h-2 transition-all duration-300"
                     style={{ width: `${(sendProgress.current / sendProgress.total) * 100}%` }}
                   />
                 </div>
@@ -1042,15 +1155,15 @@ Admin Director`
             )}
 
             {/* Campaign Console */}
-            <div className="flex-1 min-h-[300px] overflow-y-auto bg-gray-50 dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-xl p-3.5 font-mono text-[9px] text-slate-700 dark:text-gray-300 leading-relaxed space-y-2">
+            <div className="flex-1 min-h-[300px] overflow-y-auto bg-slate-50 dark:bg-gray-950 border border-slate-200 dark:border-gray-800 rounded-xl p-3.5 font-mono text-xs text-slate-800 dark:text-gray-200 leading-relaxed space-y-2">
               {sendLogs.map((log, index) => (
-                <div key={index} className={index === 0 ? "text-indigo-600 dark:text-indigo-400 font-bold" : ""}>
+                <div key={index} className={index === 0 ? "text-indigo-700 dark:text-indigo-400 font-bold" : ""}>
                   {log}
                 </div>
               ))}
               {sendLogs.length === 0 && (
-                <div className="h-full flex items-center justify-center text-center text-slate-600 dark:text-slate-400 max-w-[200px] mx-auto py-16">
-                  {isBN ? 'আউটরিচ শুরু করুন। মেলিং সকেট সিকোয়েন্স এবং প্রক্সি ডিস্ট্রিবিউশন এখানে লাইভ দেখাবে।' : 'Campaign console ready. Action cold-outreach to see SMTP handshakes, delivery reports, and logs.'}
+                <div className="h-full flex items-center justify-center text-center text-slate-600 dark:text-slate-400 max-w-[220px] mx-auto py-16 font-bangla">
+                  {isBN ? 'আউটরিচ শুরু করলে মেইলিং রিপোর্ট এখানে দেখাবে।' : 'Start outreach to inspect SMTP delivery reports here.'}
                 </div>
               )}
             </div>
@@ -1074,6 +1187,42 @@ Admin Director`
         </div>
       </div>
 
+      <ConfirmModal
+        isOpen={Boolean(confirmState)}
+        tone="danger"
+        busy={confirmBusy}
+        title={
+          confirmState?.mode === 'all'
+            ? isBN
+              ? 'সব লিড মুছে ফেলতে চান?'
+              : 'Purge all collected leads?'
+            : isBN
+            ? 'লিডটি মুছে ফেলতে চান?'
+            : 'Delete this lead?'
+        }
+        message={
+          confirmState?.mode === 'all'
+            ? isBN
+              ? 'তালিকায় থাকা সব কর্পোরেট আউটরিচ লিড স্থায়ীভাবে মুছে যাবে।'
+              : 'All collected corporate outreach leads will be permanently deleted.'
+            : isBN
+            ? 'নির্বাচিত এই কর্পোরেট লিডটি তালিকা থেকে স্থায়ীভাবে মুছে যাবে।'
+            : 'This corporate outreach lead will be permanently removed.'
+        }
+        confirmLabel={isBN ? 'হ্যাঁ, মুছে ফেলুন' : 'Yes, Delete'}
+        cancelLabel={isBN ? 'বাতিল করুন' : 'Cancel'}
+        onCancel={() => setConfirmState(null)}
+        onConfirm={async () => {
+          const target = confirmState;
+          if (!target) return;
+          if (target.mode === 'all') {
+            await executeClearAllLeads();
+          } else if (target.leadId) {
+            await executeDeleteLead(target.leadId);
+          }
+          setConfirmState(null);
+        }}
+      />
     </div>
   );
 }

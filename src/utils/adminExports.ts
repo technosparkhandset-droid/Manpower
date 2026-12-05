@@ -389,3 +389,87 @@ export const printMasterPdfDatasheet = (
   printHtmlViaIframe(htmlContent);
   onSuccess?.('সকল প্রোফাইলের প্রিন্ট/PDF ডকুমেন্ট প্রস্তুত হয়েছে!');
 };
+
+const csvEscape = (value: unknown): string => {
+  const str = String(value ?? '').replace(/\r?\n/g, ' ');
+  if (/[",]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+};
+
+export const downloadMembersCsv = (
+  profiles: any[],
+  onSuccess?: (msg: string) => void,
+  onError?: (msg: string) => void
+) => {
+  if (!profiles || profiles.length === 0) {
+    onError?.('এক্সপোর্ট করার মতো কোনো মেম্বার প্রোফাইল পাওয়া যায়নি।');
+    return;
+  }
+
+  try {
+    const headers = [
+      'ID',
+      'Slug',
+      'FullName',
+      'Phone',
+      'Email',
+      'Role',
+      'Category',
+      'Division',
+      'District',
+      'ServiceArea',
+      'Approved',
+      'NIDVerified',
+      'SkillVerified',
+      'NIDNumber',
+      'Rating',
+      'JobsCompleted',
+      'ProfileViews',
+      'CompletenessPct',
+      'RegisteredAt',
+    ];
+
+    const rows = profiles.map((p) => {
+      const regAt = p.registrationDate || p.createdAt || '';
+      return [
+        csvEscape(p.id),
+        csvEscape(p.slug),
+        csvEscape(p.fullName),
+        csvEscape(p.phone || ''),
+        csvEscape(p.email || ''),
+        csvEscape(p.role || 'worker'),
+        csvEscape(p.primaryCategory || ''),
+        csvEscape(p.division || ''),
+        csvEscape(p.district || ''),
+        csvEscape(p.serviceArea || ''),
+        csvEscape(p.verification?.approved !== false ? 'Yes' : 'No'),
+        csvEscape(p.verification?.nidVerified ? 'Yes' : 'No'),
+        csvEscape(p.verification?.skillVerified ? 'Yes' : 'No'),
+        csvEscape(p.nidNumber || ''),
+        csvEscape(p.rating ?? 5.0),
+        csvEscape(p.jobsCompleted ?? 0),
+        csvEscape(p.profileViews ?? 0),
+        csvEscape(calculateProfileCompletenessPct(p)),
+        csvEscape(regAt ? String(regAt).substring(0, 16).replace('T', ' ') : ''),
+      ].join(',');
+    });
+
+    const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `manpower-hub-members-${new Date().toISOString().split('T')[0]}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    onSuccess?.(`${profiles.length} জন মেম্বারের CSV ফাইল ডাউনলোড হয়েছে!`);
+  } catch {
+    onError?.('CSV এক্সপোর্ট তৈরি করতে সমস্যা হয়েছে।');
+  }
+};
+

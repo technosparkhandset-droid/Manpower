@@ -6,16 +6,35 @@ import { LOCATIONS_BN, LOCATIONS_EN } from '../data/translations';
 import { BANGLADESH_LOCATIONS, DIVISIONS_LIST } from '../data/bangladeshData';
 import { groupCategories, normalizeCategoriesList } from '../data/categoryCatalog';
 import {
-  Star,
   MapPin,
   Award,
   ShieldCheck,
   Clock,
   ArrowRight,
   MessageSquare,
+  Bookmark,
+  SlidersHorizontal,
+  X,
+  Trash2,
+  GitCompareArrows,
+  Zap,
+  Calculator,
+  PlusCircle,
+  LocateFixed,
+  ChevronDown,
+  ChevronUp,
+  CheckCircle2,
+  Send,
 } from 'lucide-react';
 import { Profile } from '../types';
 import WorkerProfileView from '../components/profile/WorkerProfileView';
+import { StarRatingDisplay } from '../components/profile/ProfileReviewsSection';
+import SearchBarWithHistory from '../components/common/SearchBarWithHistory';
+import { saveSearchQuery } from '../utils/searchHistory';
+import { useSavedWorkers } from '../utils/savedWorkers';
+import { getServiceEstimate } from '../data/serviceEstimates';
+import { detectNearestDistrict } from '../utils/geoDistrict';
+import { getActorHeaders, setStoredGuestName } from '../context/RealtimeContext';
 import QuickJobModal from '../components/home/QuickJobModal';
 import DirectChatModal from '../components/chat/DirectChatModal';
 import Spinner from '../components/common/Spinner';
@@ -40,29 +59,27 @@ const KUSHTIA_QUICK_AREAS = [
 const toBengaliDigits = (val: string | number): string =>
   String(val).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[Number(d)]);
 
-const calculateCompletenessForProfile = (p: Profile) => {
-  const totalFields = 10;
-  let filledFields = 0;
-
-  if (p.fullName && p.fullName.trim().length > 0) filledFields++;
-  if (p.phone && p.phone.trim().length > 0) filledFields++;
-  if (p.bio && p.bio.trim().length > 10) filledFields++;
-  if (
-    p.profilePhoto &&
-    p.profilePhoto.trim().length > 0 &&
-    !p.profilePhoto.includes('photo-1515713875002') &&
-    !p.profilePhoto.includes('photo-1535713875002')
-  ) {
-    filledFields++;
+const findDivisionByDistrict = (districtParam: string): string => {
+  const cleaned = districtParam.trim();
+  const lower = cleaned.toLowerCase();
+  if (!lower) return '';
+  for (const div of Object.values(BANGLADESH_LOCATIONS)) {
+    if (div.districts.some((d) => d.en.toLowerCase() === lower || d.bn === cleaned)) {
+      return div.en;
+    }
   }
-  if (p.age && String(p.age).trim().length > 0) filledFields++;
-  if (p.gender && p.gender.trim().length > 0) filledFields++;
-  if (p.serviceArea && p.serviceArea.trim().length > 0) filledFields++;
-  if (p.nidNumber && p.nidNumber.trim().length > 0) filledFields++;
-  if (p.primaryCategory && p.primaryCategory.trim().length > 0) filledFields++;
-  if (p.experienceYears && Number(p.experienceYears) > 0) filledFields++;
+  return '';
+};
 
-  return Math.min(Math.floor((filledFields / totalFields) * 100), 100);
+const resolveDistrictEnglishName = (districtParam: string): string => {
+  const cleaned = districtParam.trim();
+  const lower = cleaned.toLowerCase();
+  if (!lower) return '';
+  for (const div of Object.values(BANGLADESH_LOCATIONS)) {
+    const found = div.districts.find((d) => d.en.toLowerCase() === lower || d.bn === cleaned);
+    if (found) return found.en;
+  }
+  return cleaned;
 };
 
 const WorkerList: React.FC = () => {
@@ -79,6 +96,7 @@ const WorkerList: React.FC = () => {
   const [singleError, setSingleError] = useState<string>('');
 
   const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [fallbackProfiles, setFallbackProfiles] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>('');
 
@@ -96,15 +114,84 @@ const WorkerList: React.FC = () => {
   const [districtFilter, setDistrictFilter] = useState('');
   const [searchKeyword, setSearchKeyword] = useState('');
 
+  // Quick filters & sorting
+  const [availableTodayOnly, setAvailableTodayOnly] = useState(false);
+  const [urgentOnly, setUrgentOnly] = useState(false);
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [minRating, setMinRating] = useState<string>('');
+  const [sortBy, setSortBy] = useState<string>('default');
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [showComparePanel, setShowComparePanel] = useState(false);
+  const [detectingLoc, setDetectingLoc] = useState(false);
+  const [detectedLabel, setDetectedLabel] = useState('');
+  const [locError, setLocError] = useState('');
+  const [suggestedDistrict, setSuggestedDistrict] = useState<{ division: string; district: string } | null>(null);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  const [quickReqName, setQuickReqName] = useState(() => localStorage.getItem('guestName') || '');
+  const [quickReqPhone, setQuickReqPhone] = useState('');
+  const [quickReqArea, setQuickReqArea] = useState('');
+  const [quickReqSubmitting, setQuickReqSubmitting] = useState(false);
+  const [quickReqSuccess, setQuickReqSuccess] = useState('');
+  const [quickReqError, setQuickReqError] = useState('');
+
+  const { savedWorkers, savedCount, isSaved, toggle: toggleSaved, remove: removeSaved, clear: clearSaved } =
+    useSavedWorkers();
+
   useEffect(() => {
     const urlCategory = searchParams.get('category') || '';
     const urlSearch = searchParams.get('search') || '';
+    const urlDivision = searchParams.get('division') || '';
     const urlDistrict = searchParams.get('district') || '';
     const urlRole = searchParams.get('role') || '';
+    const urlSort = searchParams.get('sort') || '';
+    const urlAvailable = searchParams.get('availableToday') === 'true';
+    const urlUrgent = searchParams.get('urgent') === '1';
+    const urlVerified = searchParams.get('verifiedOnly') === 'true';
+    const urlMinRating = searchParams.get('minRating') || '';
+    const urlSaved = searchParams.get('saved') === 'true';
+
     if (urlCategory) setCategoryFilter(urlCategory);
     if (urlSearch) setSearchKeyword(urlSearch);
-    if (urlDistrict) setDistrictFilter(urlDistrict);
     if (urlRole) setRoleFilter(urlRole);
+    if (urlSort) setSortBy(urlSort);
+    if (urlUrgent) {
+      setUrgentOnly(true);
+      setAvailableTodayOnly(true);
+    } else if (urlAvailable) {
+      setAvailableTodayOnly(true);
+    }
+    if (urlVerified) setVerifiedOnly(true);
+    if (urlMinRating) setMinRating(urlMinRating);
+    if (urlSaved) setSavedOnly(true);
+
+    if (urlDistrict) {
+      const normalizedDist = resolveDistrictEnglishName(urlDistrict);
+      setDistrictFilter(normalizedDist);
+      setSuggestedDistrict(null);
+      const resolvedDivision = urlDivision || findDivisionByDistrict(normalizedDist);
+      if (resolvedDivision) {
+        setDivisionFilter(resolvedDivision);
+      }
+    } else if (urlDivision) {
+      setDivisionFilter(urlDivision);
+    } else if (searchParams.toString() === '') {
+      // Suggest previously saved district via an explicit dismissible bar instead of silently trapping all directory results
+      try {
+        const rawPref = localStorage.getItem('mh_preferred_district');
+        if (rawPref) {
+          const parsed = JSON.parse(rawPref);
+          if (parsed?.district) {
+            setSuggestedDistrict({
+              division: parsed.division || findDivisionByDistrict(parsed.district),
+              district: parsed.district,
+            });
+          }
+        }
+      } catch {
+        // ignore storage error
+      }
+    }
   }, [searchParams]);
 
   useEffect(() => {
@@ -162,7 +249,11 @@ const WorkerList: React.FC = () => {
       if (divisionFilter) q.set('division', divisionFilter);
       if (districtFilter) q.set('district', districtFilter);
       if (searchKeyword) q.set('search', searchKeyword);
-      q.set('limit', '50');
+      if (availableTodayOnly) q.set('availableToday', 'true');
+      if (verifiedOnly) q.set('verifiedOnly', 'true');
+      if (minRating) q.set('minRating', minRating);
+      if (sortBy && sortBy !== 'default') q.set('sort', sortBy);
+      q.set('limit', '60');
 
       const token = localStorage.getItem('authToken');
       const headers: Record<string, string> = {};
@@ -184,11 +275,78 @@ const WorkerList: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [activeProfileSlug, roleFilter, categoryFilter, divisionFilter, districtFilter, searchKeyword, isBN]);
+  }, [
+    activeProfileSlug,
+    roleFilter,
+    categoryFilter,
+    divisionFilter,
+    districtFilter,
+    searchKeyword,
+    availableTodayOnly,
+    verifiedOnly,
+    minRating,
+    sortBy,
+    isBN,
+  ]);
 
   useEffect(() => {
     loadDirectory();
   }, [loadDirectory]);
+
+  // Save meaningful typed search queries to localStorage after typing pauses
+  useEffect(() => {
+    const trimmed = searchKeyword.trim();
+    if (trimmed.length < 2) return;
+    const timer = window.setTimeout(() => {
+      saveSearchQuery(trimmed);
+    }, 1400);
+    return () => window.clearTimeout(timer);
+  }, [searchKeyword]);
+
+  // Persist explicit district preference in localStorage
+  useEffect(() => {
+    if (districtFilter) {
+      try {
+        localStorage.setItem(
+          'mh_preferred_district',
+          JSON.stringify({
+            division: divisionFilter || findDivisionByDistrict(districtFilter),
+            district: districtFilter,
+          })
+        );
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }, [districtFilter, divisionFilter]);
+
+  // Fetch nearby/available fallback workers whenever filtered query returns 0
+  useEffect(() => {
+    if (loading || profiles.length > 0 || activeProfileSlug || savedOnly) {
+      setFallbackProfiles([]);
+      return;
+    }
+    const q = new URLSearchParams();
+    if (categoryFilter) q.set('category', categoryFilter);
+    q.set('limit', '6');
+    fetch(`/api/profiles?${q.toString()}`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.success && Array.isArray(d.data) && d.data.length > 0) {
+          setFallbackProfiles(d.data.slice(0, 6));
+        } else {
+          fetch('/api/profiles?limit=6')
+            .then((r2) => r2.json())
+            .then((d2) => {
+              if (d2?.success && Array.isArray(d2.data)) {
+                setFallbackProfiles(d2.data.slice(0, 6));
+              }
+            })
+            .catch(() => {});
+        }
+      })
+      .catch(() => {});
+  }, [loading, profiles.length, activeProfileSlug, savedOnly, categoryFilter]);
 
   const resetFilters = () => {
     setRoleFilter('');
@@ -196,7 +354,119 @@ const WorkerList: React.FC = () => {
     setDivisionFilter('');
     setDistrictFilter('');
     setSearchKeyword('');
+    setAvailableTodayOnly(false);
+    setUrgentOnly(false);
+    setVerifiedOnly(false);
+    setMinRating('');
+    setSortBy('default');
+    setSavedOnly(false);
+    setDetectedLabel('');
+    setLocError('');
+    setSuggestedDistrict(null);
+    setQuickReqSuccess('');
+    setQuickReqError('');
+    try {
+      localStorage.removeItem('mh_preferred_district');
+    } catch {
+      // ignore
+    }
     setSearchParams({});
+  };
+
+  const handleZeroResultQuickSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setQuickReqError('');
+    setQuickReqSuccess('');
+    if (!quickReqName.trim() || !quickReqPhone.trim()) {
+      setQuickReqError(
+        isBN ? 'আপনার নাম এবং মোবাইল নম্বর লিখুন।' : 'Please enter your name and phone number.'
+      );
+      return;
+    }
+    const tradeLabel = categoryFilter ? getCatLabel(categoryFilter) : (isBN ? 'দক্ষ কর্মী' : 'Skilled Worker');
+    const locLabel = [quickReqArea.trim(), districtFilter || 'Kushtia'].filter(Boolean).join(', ');
+
+    if (!localStorage.getItem('authToken') && quickReqName.trim()) {
+      setStoredGuestName(quickReqName.trim());
+    }
+
+    setQuickReqSubmitting(true);
+    try {
+      const res = await fetch('/api/jobs', {
+        method: 'POST',
+        headers: getActorHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          title: isBN ? `${tradeLabel} প্রয়োজন (${locLabel})` : `${tradeLabel} needed in ${locLabel}`,
+          description: isBN
+            ? `${locLabel} এলাকায় দ্রুত ${tradeLabel} সার্ভিস প্রয়োজন।`
+            : `Looking for ${tradeLabel} service in ${locLabel}.`,
+          category: categoryFilter || 'electrician',
+          division: divisionFilter || 'Khulna',
+          district: districtFilter || 'Kushtia',
+          serviceArea: quickReqArea.trim(),
+          budget: isBN ? 'কাজ দেখে সাশ্রয়ী রেট' : 'Fair rate on site',
+          contactPhone: quickReqPhone.trim(),
+          postedByName: quickReqName.trim(),
+          isUrgent: urgentOnly,
+        }),
+      });
+      const data = await res.json();
+      if (!data.success) {
+        throw new Error(data.message || 'Failed to submit request');
+      }
+      if (data.guestId && !localStorage.getItem('authToken')) {
+        localStorage.setItem('guestId', data.guestId);
+      }
+      try {
+        localStorage.setItem('mh_last_track_query', quickReqPhone.trim());
+      } catch {
+        // ignore
+      }
+      setQuickReqSuccess(
+        isBN
+          ? `অনুরোধ গৃহীত হয়েছে! ট্র্যাকিং কোড: ${data.data?.id || ''} — নিকটস্থ কর্মীরা চ্যাটে যোগাযোগ করবেন।`
+          : `Request submitted! Tracking ID: ${data.data?.id || ''} — nearby workers will reply in chat.`
+      );
+    } catch (err: any) {
+      setQuickReqError(
+        err?.message || (isBN ? 'অনুরোধ পাঠাতে সমস্যা হয়েছে।' : 'Failed to send request.')
+      );
+    } finally {
+      setQuickReqSubmitting(false);
+    }
+  };
+
+  const handleAutoLocate = async () => {
+    setLocError('');
+    setDetectingLoc(true);
+    try {
+      const geo = await detectNearestDistrict(isBN);
+      setDivisionFilter(geo.division);
+      setDistrictFilter(geo.district);
+      setSearchKeyword('');
+      try {
+        localStorage.setItem(
+          'mh_preferred_district',
+          JSON.stringify({ division: geo.division, district: geo.district })
+        );
+      } catch {
+        // ignore
+      }
+      setDetectedLabel(
+        isBN
+          ? `আপনার নিকটবর্তী জেলা: ${geo.districtBN} (~${toBengaliDigits(geo.distanceKm)} কিমি)`
+          : `Detected near ${geo.district} (~${geo.distanceKm} km)`
+      );
+      const next = new URLSearchParams(searchParams);
+      next.set('division', geo.division);
+      next.set('district', geo.district);
+      next.delete('search');
+      setSearchParams(next, { replace: true });
+    } catch (err: any) {
+      setLocError(err?.message || (isBN ? 'লোকেশন শনাক্ত করা যায়নি।' : 'Location unavailable.'));
+    } finally {
+      setDetectingLoc(false);
+    }
   };
 
   const normalizedCats = normalizeCategoriesList(settings.dynamicCategories);
@@ -207,6 +477,28 @@ const WorkerList: React.FC = () => {
     if (found) return isBN ? found.labelBN : found.labelEN;
     return t('jobCategories', key);
   };
+
+  const displayedProfiles = savedOnly
+    ? profiles.filter((p) => isSaved(p.id) || isSaved(p.slug))
+    : profiles;
+
+  const activeCategoryEstimate = categoryFilter ? getServiceEstimate(categoryFilter) : null;
+
+  const activeFilterCount = [
+    roleFilter,
+    categoryFilter,
+    divisionFilter,
+    districtFilter,
+    searchKeyword,
+    availableTodayOnly,
+    urgentOnly,
+    verifiedOnly,
+    minRating,
+    savedOnly,
+    sortBy && sortBy !== 'default',
+  ].filter(Boolean).length;
+
+  const hasActiveFilter = activeFilterCount > 0;
 
   if (activeProfileSlug) {
     if (singleLoading) {
@@ -219,7 +511,7 @@ const WorkerList: React.FC = () => {
     if (singleError || !singleProfile) {
       return (
         <div className="min-h-[60vh] flex flex-col items-center justify-center px-4 text-center space-y-4">
-          <Award className="w-12 h-12 text-slate-300 dark:text-slate-600" />
+          <Award className="w-12 h-12 text-slate-400 dark:text-slate-500" />
           <h2 className="text-xl font-bold text-slate-900 dark:text-white font-bangla">
             {singleError || (isBN ? 'প্রোফাইলটি খুঁজে পাওয়া যায়নি' : 'Profile not found')}
           </h2>
@@ -257,59 +549,167 @@ const WorkerList: React.FC = () => {
           </p>
         </div>
 
-        {/* Kushtia Quick Area Bar */}
-        <div className="bg-white dark:bg-gray-850 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 mb-4 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-bold text-teal-700 dark:text-teal-400 font-bangla flex items-center gap-1 mr-1">
-            <MapPin className="w-3.5 h-3.5" />
-            {isBN ? 'কুষ্টিয়া ও পার্শ্ববর্তী এলাকা:' : 'Kushtia & Nearby:'}
-          </span>
-          {KUSHTIA_QUICK_AREAS.map((area) => {
-            const active = searchKeyword.toLowerCase() === area.query.toLowerCase();
-            return (
-              <button
-                key={area.en}
-                type="button"
-                onClick={() => setSearchKeyword(active ? '' : area.query)}
-                className={`px-3 py-1 rounded-xl text-xs font-bold font-bangla cursor-pointer transition-colors ${
-                  active
-                    ? 'bg-teal-700 text-white'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-teal-50'
-                }`}
-              >
-                {isBN ? area.bn : area.en}
-              </button>
-            );
-          })}
+        {/* Mobile Compact Filter & Near-Me Bar (keeps workers visible above the fold on mobile) */}
+        <div className="md:hidden flex items-center gap-2 mb-3">
+          <button
+            type="button"
+            onClick={() => setMobileFiltersOpen((prev) => !prev)}
+            className="flex-1 px-3.5 py-2.5 rounded-xl bg-white dark:bg-gray-850 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-xs font-bold font-bangla flex items-center justify-between gap-2 shadow-xs cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <SlidersHorizontal className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
+              <span>
+                {isBN ? 'ফিল্টার ও এলাকা' : 'Filters & Area'}
+                {activeFilterCount > 0
+                  ? ` (${isBN ? toBengaliDigits(activeFilterCount) : activeFilterCount})`
+                  : ''}
+              </span>
+            </span>
+            {mobileFiltersOpen ? (
+              <ChevronUp className="w-4 h-4 text-slate-500" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-slate-500" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={handleAutoLocate}
+            disabled={detectingLoc}
+            className="px-3.5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold font-bangla inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-60"
+          >
+            <LocateFixed className="w-3.5 h-3.5" />
+            <span>{detectingLoc ? (isBN ? 'খুঁজছি...' : '...') : (isBN ? 'কাছাকাছি' : 'Near Me')}</span>
+          </button>
         </div>
 
-        {/* Filter Controls Row */}
-        <div className="bg-white dark:bg-gray-850 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm mb-8 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs font-bold text-teal-700 dark:text-teal-400 uppercase tracking-wider border-b border-slate-100 dark:border-slate-800 pb-2.5">
-            <span className="font-bangla">{isBN ? 'বিভাগ, জেলা ও কর্মী ফিল্টার' : 'Filter Workers'}</span>
-            {(roleFilter || categoryFilter || divisionFilter || districtFilter || searchKeyword) && (
+        {/* Desktop & Expanded Mobile Filters Wrapper */}
+        <div className={`${mobileFiltersOpen ? 'block' : 'hidden'} md:block`}>
+          {/* Kushtia Quick Area Bar + 1-Click Auto-Location */}
+          <div className="bg-white dark:bg-gray-850 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 mb-4 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={resetFilters}
-                className="text-xs text-rose-600 hover:underline font-semibold cursor-pointer font-bangla"
+                onClick={handleAutoLocate}
+                disabled={detectingLoc}
+                className="px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold font-bangla cursor-pointer transition-colors inline-flex items-center gap-1.5 disabled:opacity-60"
               >
-                {isBN ? 'ফিল্টার মুছুন' : 'Clear Filters'}
+                <LocateFixed className="w-3.5 h-3.5" />
+                <span>
+                  {detectingLoc
+                    ? isBN
+                      ? 'অবস্থান খুঁজছি...'
+                      : 'Locating...'
+                    : isBN
+                    ? 'কাছাকাছি এলাকা (Auto)'
+                    : 'Near Me (Auto)'}
+                </span>
               </button>
+              <span className="text-xs font-bold text-teal-800 dark:text-teal-400 font-bangla flex items-center gap-1 mr-1">
+                <MapPin className="w-3.5 h-3.5" />
+                {isBN ? 'কুষ্টিয়া ও পার্শ্ববর্তী এলাকা:' : 'Kushtia & Nearby:'}
+              </span>
+              {KUSHTIA_QUICK_AREAS.map((area) => {
+                const active = searchKeyword.toLowerCase() === area.query.toLowerCase();
+                return (
+                  <button
+                    key={area.en}
+                    type="button"
+                    onClick={() => {
+                      const next = active ? '' : area.query;
+                      setSearchKeyword(next);
+                      if (!active) {
+                        setDivisionFilter('Khulna');
+                        setDistrictFilter('Kushtia');
+                      }
+                    }}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold font-bangla cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-teal-700 text-white'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 hover:bg-teal-50 dark:hover:bg-teal-950/40'
+                    }`}
+                  >
+                    {isBN ? area.bn : area.en}
+                  </button>
+                );
+              })}
+            </div>
+            {detectedLabel && (
+              <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400 font-bangla">
+                ✓ {detectedLabel}
+              </p>
+            )}
+            {locError && (
+              <p className="text-xs font-semibold text-rose-700 dark:text-rose-400 font-bangla">
+                {locError}
+              </p>
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
-            <input
-              type="text"
-              placeholder={isBN ? 'নাম, নিজস্ব এলাকা, থানা বা কাজ লিখুন...' : 'Type name, custom area, or trade...'}
+          {/* Filter & Sorting Controls Card */}
+          <div className="bg-white dark:bg-gray-850 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm mb-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs font-bold text-teal-800 dark:text-teal-400 uppercase tracking-wider border-b border-slate-200 dark:border-slate-800 pb-2.5">
+              <span className="font-bangla flex items-center gap-1.5">
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                {isBN ? 'বিভাগ, জেলা ও কর্মী ফিল্টার' : 'Filter & Sort Workers'}
+              </span>
+            <div className="flex flex-wrap items-center gap-3">
+              {savedCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowComparePanel((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-800 dark:text-teal-400 hover:underline cursor-pointer font-bangla normal-case"
+                >
+                  <GitCompareArrows className="w-3.5 h-3.5" />
+                  <span>
+                    {isBN
+                      ? `তুলনা করুন (${toBengaliDigits(savedCount)})`
+                      : `Compare Shortlist (${savedCount})`}
+                  </span>
+                </button>
+              )}
+              {hasActiveFilter && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="text-xs text-rose-700 dark:text-rose-400 hover:underline font-semibold cursor-pointer font-bangla normal-case"
+                >
+                  {isBN ? 'সব ফিল্টার মুছুন' : 'Clear All Filters'}
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+            <SearchBarWithHistory
+              variant="compact"
+              showSubmitButton
               value={searchKeyword}
-              onChange={(e) => setSearchKeyword(e.target.value)}
-              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-600 placeholder:text-slate-600 dark:placeholder:text-slate-400 font-bangla"
+              onChange={setSearchKeyword}
+              onSearch={(q) => {
+                setSearchKeyword(q);
+                const next = new URLSearchParams(searchParams);
+                if (q) {
+                  next.set('search', q);
+                } else {
+                  next.delete('search');
+                }
+                setSearchParams(next, { replace: true });
+              }}
+              onClear={() => {
+                setSearchKeyword('');
+                const next = new URLSearchParams(searchParams);
+                next.delete('search');
+                setSearchParams(next, { replace: true });
+              }}
+              placeholder={isBN ? 'নাম, নিজস্ব এলাকা, থানা বা কাজ লিখুন...' : 'Type name, custom area, or trade...'}
+              ariaLabel={isBN ? 'কর্মী খুঁজুন' : 'Search workers'}
+              className="sm:col-span-2 lg:col-span-2"
             />
 
             <select
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
-              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-600"
+              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
             >
               <option value="">{t('workerList.allRoles')}</option>
               {['worker', 'business', 'doctor', 'dentist', 'contractor'].map((rl) => (
@@ -320,7 +720,7 @@ const WorkerList: React.FC = () => {
             <select
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-600 font-bangla"
+              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600 font-bangla"
             >
               <option value="">{t('workerList.allCats')}</option>
               {groupedCats.map(({ group, items }) => (
@@ -340,7 +740,7 @@ const WorkerList: React.FC = () => {
                 setDivisionFilter(e.target.value);
                 setDistrictFilter('');
               }}
-              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-600"
+              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
             >
               <option value="">{isBN ? 'সকল বিভাগ (৬৪ জেলা)' : 'All Divisions'}</option>
               {DIVISIONS_LIST.map((div) => (
@@ -352,7 +752,7 @@ const WorkerList: React.FC = () => {
               value={districtFilter}
               onChange={(e) => setDistrictFilter(e.target.value)}
               disabled={!divisionFilter}
-              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-600 disabled:opacity-40"
+              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600 disabled:opacity-50"
             >
               <option value="">{isBN ? 'সকল জেলা' : 'All Districts'}</option>
               {divisionFilter &&
@@ -365,7 +765,330 @@ const WorkerList: React.FC = () => {
                 )}
             </select>
           </div>
+
+          {/* Quick Filters & Sort Row */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const nextUrgent = !urgentOnly;
+                  setUrgentOnly(nextUrgent);
+                  if (nextUrgent) setAvailableTodayOnly(true);
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold font-bangla cursor-pointer transition-colors border inline-flex items-center gap-1.5 ${
+                  urgentOnly
+                    ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
+                    : 'bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-800 hover:bg-amber-100'
+                }`}
+              >
+                <Zap className="w-3.5 h-3.5" />
+                <span>{isBN ? 'জরুরি সেবা (অগ্রাধিকার)' : 'Urgent Priority'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !availableTodayOnly;
+                  setAvailableTodayOnly(next);
+                  if (!next) setUrgentOnly(false);
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold font-bangla cursor-pointer transition-colors border ${
+                  availableTodayOnly
+                    ? 'bg-emerald-700 text-white border-emerald-700'
+                    : 'bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-emerald-600'
+                }`}
+              >
+                {isBN ? 'আজই ফ্রি' : 'Available Today'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setVerifiedOnly((v) => !v)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold font-bangla cursor-pointer transition-colors border ${
+                  verifiedOnly
+                    ? 'bg-teal-700 text-white border-teal-700'
+                    : 'bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-teal-600'
+                }`}
+              >
+                {isBN ? 'পরিচয় যাচাইকৃত' : 'NID Verified'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setMinRating((r) => (r === '4' ? '' : '4'))}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold font-bangla cursor-pointer transition-colors border ${
+                  minRating === '4'
+                    ? 'bg-amber-600 text-white border-amber-600'
+                    : 'bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-amber-500'
+                }`}
+              >
+                {isBN ? '৪+ স্টার রেটিং' : '4+ Stars'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSavedOnly((v) => !v)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold font-bangla cursor-pointer transition-colors border inline-flex items-center gap-1.5 ${
+                  savedOnly
+                    ? 'bg-slate-900 dark:bg-teal-700 text-white border-slate-900 dark:border-teal-700'
+                    : 'bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-slate-500'
+                }`}
+              >
+                <Bookmark className="w-3.5 h-3.5" />
+                <span>
+                  {isBN
+                    ? `সংরক্ষিত (${toBengaliDigits(savedCount)})`
+                    : `Saved (${savedCount})`}
+                </span>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <label
+                htmlFor="worker-sort-select"
+                className="text-xs font-bold text-slate-800 dark:text-slate-200 font-bangla whitespace-nowrap"
+              >
+                {isBN ? 'সাজান:' : 'Sort by:'}
+              </label>
+              <select
+                id="worker-sort-select"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                className="px-3 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600 font-bangla"
+              >
+                <option value="default">{isBN ? 'সেরা ম্যাচ (ডিফল্ট)' : 'Best Match (Default)'}</option>
+                <option value="rating">{isBN ? 'সর্বোচ্চ রেটিং' : 'Highest Rating'}</option>
+                <option value="experience">{isBN ? 'বেশি অভিজ্ঞতা' : 'Most Experienced'}</option>
+                <option value="price_low">{isBN ? 'কম রেট থেকে বেশি' : 'Lowest Starting Rate'}</option>
+                <option value="jobs">{isBN ? 'বেশি সম্পন্ন কাজ' : 'Most Completed Jobs'}</option>
+              </select>
+            </div>
+          </div>
+          </div>
         </div>
+
+        {/* Dismissible Saved District Suggestion Banner (prevents silent empty-district traps) */}
+        {suggestedDistrict && !districtFilter && (
+          <div className="mb-5 px-4 py-2.5 rounded-xl bg-teal-50/90 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-teal-950 dark:text-teal-200 font-bangla flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400 shrink-0" />
+              <span>
+                {isBN
+                  ? `আগের নির্বাচিত জেলা: ${suggestedDistrict.district} — শুধু ওই জেলার কর্মী দেখতে চান?`
+                  : `Previously selected district: ${suggestedDistrict.district} — filter by this district?`}
+              </span>
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setDivisionFilter(suggestedDistrict.division || findDivisionByDistrict(suggestedDistrict.district));
+                  setDistrictFilter(suggestedDistrict.district);
+                  setSuggestedDistrict(null);
+                }}
+                className="px-3 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold cursor-pointer font-bangla"
+              >
+                {isBN ? `${suggestedDistrict.district} দেখুন` : `Show ${suggestedDistrict.district}`}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSuggestedDistrict(null);
+                  try {
+                    localStorage.removeItem('mh_preferred_district');
+                  } catch {
+                    // ignore
+                  }
+                }}
+                className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold cursor-pointer font-bangla"
+              >
+                {isBN ? 'সব জেলায় থাকুন' : 'Dismiss'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Shortlist & Side-by-Side Comparison Drawer */}
+        {showComparePanel && savedWorkers.length > 0 && (
+          <div className="mb-8 bg-white dark:bg-gray-850 rounded-2xl border border-teal-300 dark:border-teal-800 shadow-md p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 mb-4 border-b border-slate-200 dark:border-slate-800">
+              <div>
+                <h2 className="text-base font-bold text-slate-950 dark:text-white font-bangla flex items-center gap-2">
+                  <GitCompareArrows className="w-4 h-4 text-teal-700 dark:text-teal-400" />
+                  <span>
+                    {isBN
+                      ? `সংরক্ষিত কর্মীদের তুলনা (${toBengaliDigits(savedWorkers.length)} জন)`
+                      : `Side-by-Side Worker Comparison (${savedWorkers.length})`}
+                  </span>
+                </h2>
+                <p className="text-xs text-slate-700 dark:text-slate-300 font-bangla mt-0.5">
+                  {isBN
+                    ? 'রেটিং, অভিজ্ঞতা, এলাকা ও শুরুর মূল্য পাশাপাশি দেখে সেরা কর্মী বেছে নিন।'
+                    : 'Compare rating, experience, location, and starting rates side by side.'}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => clearSaved()}
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 inline-flex items-center gap-1 cursor-pointer font-bangla"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>{isBN ? 'সব সরান' : 'Clear All'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowComparePanel(false)}
+                  aria-label="Close comparison"
+                  className="p-1.5 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 font-bangla">
+                    <th className="py-2 pr-4 font-bold">{isBN ? 'কর্মী ও ক্যাটাগরি' : 'Worker & Trade'}</th>
+                    <th className="py-2 px-3 font-bold">{isBN ? 'রেটিং' : 'Rating'}</th>
+                    <th className="py-2 px-3 font-bold">{isBN ? 'অভিজ্ঞতা' : 'Experience'}</th>
+                    <th className="py-2 px-3 font-bold">{isBN ? 'সম্পন্ন কাজ' : 'Jobs Done'}</th>
+                    <th className="py-2 px-3 font-bold">{isBN ? 'শুরুর দর' : 'Starting Rate'}</th>
+                    <th className="py-2 px-3 font-bold">{isBN ? 'এলাকা' : 'Area'}</th>
+                    <th className="py-2 pl-3 text-right font-bold">{isBN ? 'পদক্ষেপ' : 'Actions'}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {savedWorkers.map((w) => (
+                    <tr key={w.id} className="text-slate-900 dark:text-slate-100">
+                      <td className="py-2.5 pr-4">
+                        <Link
+                          to={`/workers/${w.slug}`}
+                          className="font-bold text-teal-800 dark:text-teal-400 hover:underline font-bangla block"
+                        >
+                          {w.fullName}
+                        </Link>
+                        <span className="text-xs text-slate-700 dark:text-slate-300 font-bangla">
+                          {getCatLabel(w.primaryCategory)}
+                          {w.verified ? (isBN ? ' · যাচাইকৃত' : ' · Verified') : ''}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 font-bold tabular-nums font-bangla">
+                        {(w.rating || 0) > 0
+                          ? `★ ${isBN ? toBengaliDigits(w.rating.toFixed(1)) : w.rating.toFixed(1)}`
+                          : isBN
+                          ? 'নতুন যুক্ত'
+                          : 'New'}
+                      </td>
+                      <td className="py-2.5 px-3 font-bangla tabular-nums">
+                        {isBN ? `${toBengaliDigits(w.experienceYears)} বছর` : `${w.experienceYears} yrs`}
+                      </td>
+                      <td className="py-2.5 px-3 font-bangla tabular-nums">
+                        {isBN ? `${toBengaliDigits(w.jobsCompleted)}টি` : w.jobsCompleted}
+                      </td>
+                      <td className="py-2.5 px-3 font-bold font-bangla tabular-nums">
+                        {w.startingPrice
+                          ? isBN
+                            ? `৳${toBengaliDigits(w.startingPrice)}`
+                            : `৳${w.startingPrice}`
+                          : isBN
+                          ? 'কাজ দেখে সাশ্রয়ী রেট'
+                          : 'Job-Site Rate'}
+                      </td>
+                      <td className="py-2.5 px-3 font-bangla">
+                        {[w.serviceArea, w.district].filter(Boolean).join(', ') || (isBN ? 'বাংলাদেশ' : 'BD')}
+                      </td>
+                      <td className="py-2.5 pl-3 text-right whitespace-nowrap space-x-2">
+                        <Link
+                          to={`/workers/${w.slug}`}
+                          className="inline-block px-2.5 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-semibold font-bangla"
+                        >
+                          {isBN ? 'প্রোফাইল' : 'View'}
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => removeSaved(w.id)}
+                          className="inline-block px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-rose-700 cursor-pointer font-bangla"
+                        >
+                          {isBN ? 'বাদ দিন' : 'Remove'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* Instant Category Cost & Time Estimate Strip */}
+        {activeCategoryEstimate && (
+          <div className="mb-5 p-4 rounded-2xl bg-white dark:bg-gray-850 border border-teal-200 dark:border-teal-800/70 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-teal-800 dark:text-teal-300 font-bangla">
+                <Calculator className="w-4 h-4 shrink-0" />
+                <span>
+                  {isBN
+                    ? `${getCatLabel(categoryFilter)} — আনুমানিক খরচ ও সময়`
+                    : `${getCatLabel(categoryFilter)} — Estimated Cost & Time`}
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 font-bangla">
+                {isBN
+                  ? `সাধারণ ভিজিট: ${activeCategoryEstimate.visitFeeBN} · সার্ভিসিং রেট: ${activeCategoryEstimate.typicalRangeBN} · সম্ভাব্য সময়: ${activeCategoryEstimate.estimatedTimeBN}`
+                  : `Visit: ${activeCategoryEstimate.visitFeeEN} · Typical Rate: ${activeCategoryEstimate.typicalRangeEN} · Est. Time: ${activeCategoryEstimate.estimatedTimeEN}`}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setQuickJobDefaults({
+                  title: `${getCatLabel(categoryFilter)} সার্ভিস প্রয়োজন`,
+                  category: categoryFilter,
+                  district: districtFilter || 'Kushtia',
+                });
+                setQuickJobOpen(true);
+              }}
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold whitespace-nowrap cursor-pointer font-bangla shrink-0"
+            >
+              <PlusCircle className="w-3.5 h-3.5" />
+              <span>{isBN ? 'এই ক্যাটাগরিতে ফ্রি কাজ পোস্ট' : 'Post Free Job in Trade'}</span>
+            </button>
+          </div>
+        )}
+
+        {/* Result Count Summary */}
+        {!loading && !error && (
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4 px-1">
+            <p className="text-xs font-bold text-slate-800 dark:text-slate-200 font-bangla">
+              {isBN
+                ? `${toBengaliDigits(displayedProfiles.length)} জন কর্মী পাওয়া গেছে`
+                : `${displayedProfiles.length} workers found`}
+              {urgentOnly && (
+                <span className="ml-2 text-amber-800 dark:text-amber-300">
+                  ({isBN ? 'জরুরি ডিসপ্যাচ সক্রিয়' : 'Urgent filter active'})
+                </span>
+              )}
+            </p>
+            {savedCount > 0 && !showComparePanel && (
+              <button
+                type="button"
+                onClick={() => setShowComparePanel(true)}
+                className="text-xs font-bold text-teal-800 dark:text-teal-400 hover:underline font-bangla inline-flex items-center gap-1 cursor-pointer"
+              >
+                <GitCompareArrows className="w-3.5 h-3.5" />
+                <span>
+                  {isBN
+                    ? `${toBengaliDigits(savedCount)} জন সংরক্ষিত কর্মী পাশাপাশি তুলনা করুন`
+                    : `Compare ${savedCount} saved workers`}
+                </span>
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Profiles Grid */}
         {loading ? (
@@ -391,16 +1114,214 @@ const WorkerList: React.FC = () => {
               {isBN ? 'পুনরায় চেষ্টা করুন' : 'Try Again'}
             </button>
           </div>
-        ) : profiles.length === 0 ? (
-          <div className="text-center py-16 bg-white dark:bg-gray-850 rounded-2xl border border-slate-200 dark:border-slate-800">
-            <Award className="w-10 h-10 text-slate-600 dark:text-slate-400 mx-auto mb-3" />
-            <p className="text-slate-800 dark:text-slate-200 font-semibold text-sm max-w-xs mx-auto font-bangla">
-              {t('workerList.noResults')}
-            </p>
+        ) : displayedProfiles.length === 0 ? (
+          <div className="space-y-6">
+            <div className="py-8 px-5 sm:px-8 bg-white dark:bg-gray-850 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-5">
+              <div className="text-center space-y-1.5 max-w-xl mx-auto">
+                <Award className="w-9 h-9 text-amber-600 mx-auto" />
+                <h3 className="text-base sm:text-lg font-extrabold text-slate-950 dark:text-white font-bangla">
+                  {savedOnly
+                    ? isBN
+                      ? 'সংরক্ষিত তালিকায় এই ফিল্টারে কোনো কর্মী নেই।'
+                      : 'No saved workers match the active filters.'
+                    : districtFilter
+                    ? isBN
+                      ? `${districtFilter} জেলায় এই মুহূর্তে সরাসরি তালিকাভুক্ত কর্মী পাওয়া যায়নি`
+                      : `No directly listed workers found in ${districtFilter} right now`
+                    : t('workerList.noResults')}
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 font-medium font-bangla">
+                  {isBN
+                    ? 'চিন্তা নেই! নিচের ২-লাইনের ফর্মে নম্বর দিলে আমাদের নেটওয়ার্ক থেকে দ্রুত আপনার এলাকায় কর্মী পাঠানো হবে।'
+                    : 'No problem! Leave your name and phone below so our team dispatches a nearby worker to your area.'}
+                </p>
+              </div>
+
+              {/* Inline Zero-Result Fast Dispatch Callback Form */}
+              {!savedOnly && (
+                <form
+                  onSubmit={handleZeroResultQuickSubmit}
+                  className="max-w-2xl mx-auto p-4 rounded-xl bg-teal-50/70 dark:bg-teal-950/25 border border-teal-200 dark:border-teal-800 space-y-3"
+                >
+                  {quickReqSuccess ? (
+                    <div className="flex items-start gap-2.5 text-xs font-bold text-emerald-800 dark:text-emerald-300 font-bangla">
+                      <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+                      <span>{quickReqSuccess}</span>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <input
+                          type="text"
+                          value={quickReqName}
+                          onChange={(e) => setQuickReqName(e.target.value)}
+                          placeholder={isBN ? 'আপনার নাম *' : 'Your Name *'}
+                          className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-600 font-bangla"
+                        />
+                        <input
+                          type="text"
+                          value={quickReqArea}
+                          onChange={(e) => setQuickReqArea(e.target.value)}
+                          placeholder={isBN ? 'এলাকা / থানা (যেমন: ভেড়ামারা)' : 'Area / Thana'}
+                          className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-600 font-bangla"
+                        />
+                        <input
+                          type="tel"
+                          value={quickReqPhone}
+                          onChange={(e) => setQuickReqPhone(e.target.value)}
+                          placeholder={isBN ? 'মোবাইল নম্বর *' : 'Mobile Number *'}
+                          className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-600 tabular-nums"
+                        />
+                      </div>
+                      {quickReqError && (
+                        <p className="text-xs font-semibold text-rose-700 dark:text-rose-400 font-bangla">
+                          {quickReqError}
+                        </p>
+                      )}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs text-slate-700 dark:text-slate-300 font-bangla">
+                          {isBN
+                            ? `কাজ: ${categoryFilter ? getCatLabel(categoryFilter) : 'দক্ষ কর্মী'} · জেলা: ${districtFilter || 'Kushtia'}`
+                            : `Trade: ${categoryFilter ? getCatLabel(categoryFilter) : 'Skilled Worker'} · District: ${districtFilter || 'Kushtia'}`}
+                        </span>
+                        <button
+                          type="submit"
+                          disabled={quickReqSubmitting}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold cursor-pointer font-bangla disabled:opacity-60"
+                        >
+                          <Send className="w-3.5 h-3.5" />
+                          <span>
+                            {quickReqSubmitting
+                              ? isBN
+                                ? 'পাঠানো হচ্ছে...'
+                                : 'Sending...'
+                              : isBN
+                              ? 'কর্মী কলব্যাক অনুরোধ পাঠান'
+                              : 'Request Worker Callback'}
+                          </span>
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </form>
+              )}
+
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+                {!savedOnly && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuickJobDefaults({
+                        title: categoryFilter
+                          ? `${getCatLabel(categoryFilter)} প্রয়োজন`
+                          : districtFilter
+                          ? `${districtFilter} এলাকায় কর্মী প্রয়োজন`
+                          : 'কাজের অনুরোধ',
+                        category: categoryFilter || 'electrician',
+                        district: districtFilter || 'Kushtia',
+                      });
+                      setQuickJobOpen(true);
+                    }}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-amber-500 text-amber-900 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30 text-xs font-bold cursor-pointer font-bangla"
+                  >
+                    <PlusCircle className="w-4 h-4 shrink-0" />
+                    <span>
+                      {isBN
+                        ? 'বিস্তারিত জব পোস্ট করুন'
+                        : 'Open Full Job Form'}
+                    </span>
+                  </button>
+                )}
+                {hasActiveFilter && (
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold cursor-pointer font-bangla"
+                  >
+                    {isBN ? 'সব জেলার কর্মী দেখুন' : 'View All Active Districts'}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Smart Nearby & Active Fallback Workers so 0-result pages never hit a dead end */}
+            {!savedOnly && fallbackProfiles.length > 0 && (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between px-1">
+                  <h4 className="text-sm font-extrabold text-slate-900 dark:text-white font-bangla">
+                    {isBN
+                      ? 'নিকটবর্তী ও অন্যান্য জেলার সক্রিয় যাচাইকৃত কর্মী'
+                      : 'Active Verified Workers From Nearby Districts'}
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="text-xs font-bold text-teal-700 dark:text-teal-400 hover:underline cursor-pointer font-bangla"
+                  >
+                    {isBN ? 'সব ফিল্টার সরান →' : 'Show Full Directory →'}
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {fallbackProfiles.map((fp, fIdx) => {
+                    const fLoc = [fp.serviceArea, fp.district].filter(Boolean).join(', ') || (isBN ? 'বাংলাদেশ' : 'BD');
+                    return (
+                      <article
+                        key={fp.id}
+                        className="bg-white dark:bg-gray-850 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 flex flex-col justify-between gap-3 shadow-xs"
+                      >
+                        <div className="flex items-start gap-3">
+                          <img
+                            src={fp.profilePhoto || FALLBACK_IMAGES[fIdx % FALLBACK_IMAGES.length]}
+                            alt={fp.fullName}
+                            referrerPolicy="no-referrer"
+                            onError={(e) => {
+                              (e.currentTarget as HTMLImageElement).src = FALLBACK_IMAGES[fIdx % FALLBACK_IMAGES.length];
+                            }}
+                            className="w-12 h-12 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <Link
+                              to={`/workers/${fp.slug}`}
+                              className="block text-sm font-bold text-slate-950 dark:text-white hover:text-teal-700 dark:hover:text-teal-400 font-bangla truncate"
+                            >
+                              {fp.fullName}
+                            </Link>
+                            <p className="text-xs font-semibold text-teal-800 dark:text-teal-400 font-bangla truncate">
+                              {getCatLabel(fp.primaryCategory || 'electrician')}
+                            </p>
+                            <p className="text-xs text-slate-700 dark:text-slate-300 font-bangla truncate mt-0.5">
+                              {fLoc}
+                              {(fp.reviews?.length || 0) > 0 && (fp.rating || 0) > 0
+                                ? ` · ★ ${isBN ? toBengaliDigits(fp.rating.toFixed(1)) : fp.rating.toFixed(1)}`
+                                : ` · ${isBN ? 'NID যাচাইকৃত' : 'Verified'}`}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                          <button
+                            type="button"
+                            onClick={() => setChatTarget(fp)}
+                            className="flex-1 py-2 px-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold cursor-pointer font-bangla"
+                          >
+                            {isBN ? 'ফ্রি মেসেজ' : 'Free Chat'}
+                          </button>
+                          <Link
+                            to={`/workers/${fp.slug}`}
+                            className="py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200 font-bangla"
+                          >
+                            {isBN ? 'প্রোফাইল' : 'Profile'}
+                          </Link>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="profiles-grid">
-            {profiles.map((p, idx) => {
+            {displayedProfiles.map((p, idx) => {
               const locationLabel = (() => {
                 const parts: string[] = [];
                 if (p.serviceArea) parts.push(p.serviceArea);
@@ -434,7 +1355,8 @@ const WorkerList: React.FC = () => {
                 ...(p.specialties || []).slice(0, 2).map((s) => getCatLabel(s)),
               ].filter(Boolean);
 
-              const completeness = calculateCompletenessForProfile(p);
+              const bookmarked = isSaved(p.id) || isSaved(p.slug);
+              const latestComment = reviewCount > 0 ? p.reviews?.[0]?.comment : '';
 
               return (
                 <article
@@ -444,7 +1366,7 @@ const WorkerList: React.FC = () => {
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-3">
                       {(p.verification?.nidVerified || p.verification?.approved) ? (
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 dark:text-teal-400 font-bangla">
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-teal-800 dark:text-teal-400 font-bangla">
                           <ShieldCheck className="w-4 h-4 shrink-0" />
                           <span>{isBN ? 'পরিচয় যাচাইকৃত' : 'Identity Verified'}</span>
                         </span>
@@ -453,11 +1375,33 @@ const WorkerList: React.FC = () => {
                           {t('roles', p.role)}
                         </span>
                       )}
-                      {settings.showCardPricing && p.startingPrice ? (
-                        <span className="text-xs font-bold text-slate-900 dark:text-white tabular-nums font-bangla">
-                          {isBN ? `শুরু ৳${toBengaliDigits(p.startingPrice)}` : `From ৳${p.startingPrice}`}
-                        </span>
-                      ) : null}
+
+                      <div className="flex items-center gap-2">
+                        {settings.showCardPricing !== false && (
+                          <span className="text-xs font-bold text-slate-900 dark:text-white tabular-nums font-bangla">
+                            {p.startingPrice
+                              ? isBN
+                                ? `শুরু ৳${toBengaliDigits(p.startingPrice)}`
+                                : `From ৳${p.startingPrice}`
+                              : isBN
+                              ? 'ভিজিট ৳২০০+'
+                              : 'Visit ৳200+'}
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => toggleSaved(p)}
+                          aria-label={bookmarked ? (isBN ? 'সংরক্ষণ সরান' : 'Remove bookmark') : (isBN ? 'সংরক্ষণ করুন' : 'Save worker')}
+                          title={bookmarked ? (isBN ? 'সংরক্ষিত' : 'Saved') : (isBN ? 'সংরক্ষণ করুন' : 'Save worker')}
+                          className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+                            bookmarked
+                              ? 'bg-teal-700 text-white border-teal-700'
+                              : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-teal-600'
+                          }`}
+                        >
+                          <Bookmark className={`w-3.5 h-3.5 ${bookmarked ? 'fill-current' : ''}`} />
+                        </button>
+                      </div>
                     </div>
 
                     <div className="flex items-start gap-3.5 mb-3">
@@ -479,13 +1423,25 @@ const WorkerList: React.FC = () => {
                           {p.fullName}
                         </Link>
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-800 dark:text-slate-200 font-bangla mt-1 tabular-nums">
-                          <span className="inline-flex items-center gap-1 font-bold text-slate-950 dark:text-white">
-                            <Star className="w-3.5 h-3.5 text-amber-500 fill-current" />
-                            {isBN ? toBengaliDigits((p.rating || 5.0).toFixed(1)) : (p.rating || 5.0).toFixed(1)}
-                          </span>
-                          <span className="text-slate-700 dark:text-slate-300">
-                            ({isBN ? `${toBengaliDigits(reviewCount)}টি রিভিউ` : `${reviewCount} reviews`})
-                          </span>
+                          {reviewCount > 0 ? (
+                            <StarRatingDisplay
+                              rating={p.rating || 0}
+                              size="xs"
+                              showNumeric
+                              reviewCount={reviewCount}
+                              isBN={isBN}
+                            />
+                          ) : (
+                            <span className="text-teal-800 dark:text-teal-400 font-semibold">
+                              {(p.jobsCompleted || 0) > 0
+                                ? isBN
+                                  ? `${toBengaliDigits(p.jobsCompleted)}টি কাজ সম্পন্ন`
+                                  : `${p.jobsCompleted} jobs`
+                                : isBN
+                                ? 'নতুন যুক্ত · যাচাইকৃত'
+                                : 'Newly Joined · Verified'}
+                            </span>
+                          )}
                           <span aria-hidden="true">·</span>
                           <span>
                             {isBN
@@ -501,7 +1457,7 @@ const WorkerList: React.FC = () => {
                     </div>
 
                     {p.responseTimeText && (
-                      <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400 font-bangla mb-2">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-400 font-bangla mb-2">
                         <Clock className="w-3.5 h-3.5 shrink-0" />
                         <span>{p.responseTimeText}</span>
                       </div>
@@ -510,6 +1466,12 @@ const WorkerList: React.FC = () => {
                     <div className="text-xs font-medium text-slate-700 dark:text-slate-300 font-bangla mb-3 truncate">
                       {skillLabels.join(' · ')}
                     </div>
+
+                    {latestComment && (
+                      <p className="text-xs text-slate-800 dark:text-slate-200 font-bangla italic bg-slate-50 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800 rounded-lg px-2.5 py-1.5 mb-3 line-clamp-2">
+                        “{latestComment}”
+                      </p>
+                    )}
 
                     <div className="grid grid-cols-3 gap-2 mb-4">
                       {workThumbs.map((imgSrc, i) => (
@@ -536,51 +1498,24 @@ const WorkerList: React.FC = () => {
                         </div>
                       ))}
                     </div>
-
-                    <div className="mb-4">
-                      <div className="flex justify-between text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        <span className="font-bangla">{isBN ? 'প্রোফাইল সম্পূর্ণতা' : 'Profile completeness'}</span>
-                        <span className="tabular-nums font-semibold">{completeness}%</span>
-                      </div>
-                      <div className="w-full h-1 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-teal-600 rounded-full"
-                          style={{ width: `${completeness}%` }}
-                        />
-                      </div>
-                    </div>
                   </div>
 
                   <div className="flex items-center gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => setChatTarget(p)}
+                      className="flex-1 py-2.5 px-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer font-bangla transition-colors"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+                      <span>{isBN ? 'চ্যাট ও রেট' : 'Chat & Rate'}</span>
+                    </button>
                     <Link
                       to={`/workers/${p.slug}`}
-                      className="flex-1 py-2.5 px-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap font-bangla"
+                      className="py-2.5 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap font-bangla"
                     >
                       <span>{isBN ? 'প্রোফাইল' : 'Profile'}</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </Link>
-                    <button
-                      type="button"
-                      onClick={() => setChatTarget(p)}
-                      className="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer font-bangla"
-                    >
-                      <MessageSquare className="w-3.5 h-3.5" />
-                      <span>{isBN ? 'মেসেজ' : 'Chat'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setQuickJobDefaults({
-                          title: `${p.fullName} — ${categoryLabel}`,
-                          category: p.primaryCategory || 'ac_technician',
-                          district: p.district || 'Kushtia',
-                        });
-                        setQuickJobOpen(true);
-                      }}
-                      className="py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer font-bangla"
-                    >
-                      <span>{isBN ? 'অনুরোধ' : 'Request'}</span>
-                    </button>
                   </div>
                 </article>
               );

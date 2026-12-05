@@ -3,6 +3,7 @@ import http from 'http';
 import { execSync } from 'child_process';
 import path from 'path';
 import fs from 'fs';
+import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import cookieParser from 'cookie-parser';
@@ -152,16 +153,25 @@ const redactProfileForPublic = (profile: any, revealPhone = false) => {
     ...profile,
     phone: revealPhone ? profile.phone : '০১৭১৭-****** (কল রিকোয়েস্টের মাধ্যমে সুরক্ষিত)',
     fullAddress: 'এডমিন প্যানেলে সংরক্ষিত (Protected / Admin Only)',
-    email: '******@manpowerhub.com (Protected)'
+    email: '******@manpowerhub.com (Protected)',
+    reviews: Array.isArray(profile.reviews)
+      ? profile.reviews.map((rev: any) => {
+          if (!rev || typeof rev !== 'object') return rev;
+          const { reviewerPhone: _hiddenPhone, ...restRev } = rev;
+          return restRev;
+        })
+      : profile.reviews,
   };
 };
 
-// Sanitizes chat conversation participants so phone numbers stay hidden unless Admin/Premium or Admin granted call permission
+// Sanitizes chat conversation participants so phone numbers stay hidden unless Admin/Premium, maskPhoneNumbers disabled, or call permission granted
 const sanitizeConversationForViewer = (
   conv: ChatConversation,
   viewer: { id: string; isAdmin: boolean; isPremium: boolean }
 ): ChatConversation => {
-  const canRevealPhone = viewer.isAdmin || viewer.isPremium || Boolean(conv.callPermissionGranted);
+  const maskEnabled = dbStore.getSiteSettings()?.pluginsConfig?.maskPhoneNumbers !== false;
+  const canRevealPhone =
+    !maskEnabled || viewer.isAdmin || viewer.isPremium || Boolean(conv.callPermissionGranted);
   return {
     ...conv,
     participants: (conv.participants || []).map((p) => {
@@ -215,13 +225,20 @@ app.post('/api/analytics/ping', (req: Request, res: Response) => {
   res.json({ success: true, message: 'Visitor hit logged.' });
 });
 
+const getPublicActivityFeed = () => {
+  return (dbStore.activityLogs || []).filter((log) => {
+    const n = (log?.name || '').toLowerCase();
+    return !n.includes('সিস্টেম এডমিন') && !n.includes('system admin') && !n.includes('(admin)');
+  });
+};
+
 // GET /api/public/stats - Deliver true live database statistics for homepage widgets
 app.get('/api/public/stats', (req: Request, res: Response) => {
   try {
     const profiles = dbStore.getProfilesList() || [];
     const jobs = dbStore.getJobsList() || [];
     const liveWs = realtimeHub.getLiveVisitorCount();
-    const analytics = dbStore.getAnalyticsSummary(liveWs) || {};
+    dbStore.getAnalyticsSummary(liveWs);
 
     const publicActiveProfiles = profiles.filter(
       (p) => p && p.isPublic && p.isActive && p.verification?.approved !== false
@@ -275,7 +292,7 @@ app.get('/api/public/stats', (req: Request, res: Response) => {
       visitorsToday,
       visitorsLive: liveWs,
       registrationsToday,
-      activities: dbStore.activityLogs,
+      activities: getPublicActivityFeed(),
     });
   } catch {
     res.json({
@@ -289,17 +306,176 @@ app.get('/api/public/stats', (req: Request, res: Response) => {
       visitorsToday: 0,
       visitorsLive: realtimeHub.getLiveVisitorCount(),
       registrationsToday: 0,
-      activities: dbStore.activityLogs,
+      activities: getPublicActivityFeed(),
     });
   }
 });
 
-// GET /api/public/activities - dedicated endpoint to stream real-time logs
+// GET /api/public/activities - dedicated endpoint to stream real-time public logs
 app.get('/api/public/activities', (req: Request, res: Response) => {
   res.json({
     success: true,
-    activities: dbStore.activityLogs
+    activities: getPublicActivityFeed()
   });
+});
+
+// GET /api/public/testimonials - Live verified customer reviews merged with CMS curated profiles
+app.get('/api/public/testimonials', (req: Request, res: Response) => {
+  try {
+    const publicProfiles = (dbStore.getProfilesList() || []).filter(
+      (p) => p && p.isPublic && p.isActive && p.verification?.approved !== false && p.id !== 'prof_admin'
+    );
+    const slugSet = new Set(publicProfiles.map((p) => p.slug));
+
+    const liveReviews = publicProfiles.flatMap((prof) =>
+      (prof.reviews || [])
+        .filter((r) => r && r.comment && r.comment.trim().length > 4)
+        .map((r) => ({
+          id: `live_${prof.id}_${r.id}`,
+          slug: prof.slug,
+          quote: `“${r.comment.trim()}”`,
+          quoteBN: `“${r.comment.trim()}”`,
+          quoteEN: `“${r.comment.trim()}”`,
+          customer: r.reviewerName || 'নিয়োগদাতা',
+          customerEN: r.reviewerName || 'Verified Employer',
+          category: r.jobTag || prof.primaryCategory || 'সার্ভিস',
+          categoryBN: r.jobTag || prof.primaryCategory || 'সার্ভিস',
+          categoryEN: prof.primaryCategory || 'Service',
+          artisan: prof.fullName,
+          artisanEN: prof.fullName,
+          query: `profile=${encodeURIComponent(prof.slug)}`,
+          rating: r.rating || 5,
+          verifiedHire: Boolean(r.verifiedHire),
+          createdAt: r.createdAt || '',
+        }))
+    );
+
+    liveReviews.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+    const cmsItems = (dbStore.getSiteSettings()?.testimonials || []).filter(
+      (tm) => !tm.slug || slugSet.has(tm.slug)
+    );
+
+    const seenSlugs = new Set<string>();
+    const combined: any[] = [];
+    for (const item of [...liveReviews, ...cmsItems]) {
+      const key = item.slug || item.id;
+      if (seenSlugs.has(key)) continue;
+      seenSlugs.add(key);
+      combined.push(item);
+      if (combined.length >= 6) break;
+    }
+
+    res.json({ success: true, data: combined });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error?.message || 'Failed to load testimonials.' });
+  }
+});
+
+// Helper: normalize phone digits (convert Bangla numerals, strip +88 / non-digits)
+const normalizeBdPhoneDigits = (raw: string): string => {
+  const ascii = String(raw || '').replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
+  const digits = ascii.replace(/\D/g, '');
+  if (digits.startsWith('880') && digits.length >= 13) return digits.slice(2);
+  if (digits.startsWith('88') && digits.length >= 12) return digits.slice(2);
+  return digits;
+};
+
+const maskPhoneForPublic = (raw?: string): string => {
+  const d = normalizeBdPhoneDigits(raw || '');
+  if (d.length < 7) return '***';
+  return `${d.slice(0, 3)}****${d.slice(-4)}`;
+};
+
+// GET /api/public/track?phone=...&code=... - Login-free guest job & order tracker
+app.get('/api/public/track', (req: Request, res: Response) => {
+  try {
+    const rawQuery = String(req.query.q || req.query.code || req.query.phone || '').trim();
+    const rawCode = String(req.query.code || '').trim();
+    const rawPhone = String(req.query.phone || '').trim();
+
+    const phoneDigits = normalizeBdPhoneDigits(rawPhone || rawQuery);
+    const codeLower = (rawCode || rawQuery).toLowerCase().replace(/^#/, '');
+
+    const hasValidPhone = phoneDigits.length >= 8;
+    const hasValidCode = codeLower.length >= 4 && !/^\d+$/.test(codeLower);
+
+    if (!hasValidPhone && !hasValidCode) {
+      res.status(400).json({
+        success: false,
+        message: 'অনুগ্রহ করে সম্পূর্ণ মোবাইল নম্বর (যেমন: 017XXXXXXXX) অথবা জব/অর্ডার কোড দিন।',
+      });
+      return;
+    }
+
+    const matchesPhone = (candidate?: string): boolean => {
+      if (!hasValidPhone || !candidate) return false;
+      const candDigits = normalizeBdPhoneDigits(candidate);
+      if (candDigits.length < 8) return false;
+      return candDigits.slice(-10) === phoneDigits.slice(-10);
+    };
+
+    const matchesCode = (id?: string): boolean => {
+      if (!codeLower || !id) return false;
+      const idLower = id.toLowerCase();
+      return idLower === codeLower || idLower.endsWith(codeLower);
+    };
+
+    const allJobs = dbStore.getJobsList() || [];
+    const matchedJobs = allJobs
+      .filter((j) => matchesCode(j.id) || matchesPhone(j.contactPhone))
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(0, 10)
+      .map((j) => ({
+        id: j.id,
+        title: j.title,
+        category: j.category,
+        district: j.district,
+        serviceArea: j.serviceArea,
+        budget: j.budget,
+        status: j.status,
+        isUrgent: Boolean(j.isUrgent),
+        proposalsCount: Array.isArray(j.proposals) ? j.proposals.length : 0,
+        acceptedWorkerName:
+          Array.isArray(j.proposals)
+            ? j.proposals.find((p) => p.status === 'accepted')?.workerName || null
+            : null,
+        maskedPhone: maskPhoneForPublic(j.contactPhone),
+        createdAt: j.createdAt,
+      }));
+
+    const allOrders = dbStore.getAllOrders() || [];
+    const matchedOrders = allOrders
+      .filter((o) => matchesCode(o.id) || matchesPhone(o.customerPhone))
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(0, 10)
+      .map((o) => ({
+        id: o.id,
+        serviceTitle: o.serviceTitle,
+        artisanName: o.artisanName,
+        artisanSlug: o.artisanSlug,
+        district: o.district,
+        amount: o.amount,
+        paymentMethod: o.paymentMethod,
+        status: o.status,
+        escrowStatus: o.escrowStatus,
+        maskedPhone: maskPhoneForPublic(o.customerPhone),
+        createdAt: o.createdAt,
+      }));
+
+    res.json({
+      success: true,
+      data: {
+        jobs: matchedJobs,
+        orders: matchedOrders,
+      },
+    });
+  } catch (error: any) {
+    res.status(500).json({
+      success: false,
+      message: error?.message || 'ট্র্যাকিং তথ্য লোড করা সম্ভব হয়নি।',
+    });
+  }
 });
 
 // GET /api/public/site-settings - Dynamic CMS settings & category counts
@@ -315,20 +491,51 @@ app.get('/api/public/site-settings', (req: Request, res: Response) => {
   }
 });
 
-// User Registration
+// User Registration (Supports either Email OR Mobile Phone Number so field workers don't need an email address)
 app.post('/api/auth/register', (req: Request, res: Response) => {
   try {
     const { email, password, role, fullName, phone } = req.body;
+    const rawEmailOrIdent = typeof email === 'string' ? email.trim() : '';
+    const rawPhone = typeof phone === 'string' ? phone.trim() : '';
 
-    if (!email || !password || !fullName) {
-      res.status(400).json({ success: false, message: 'ইমেইল, পাসওয়ার্ড এবং নাম পূরণ করা আবশ্যক।' });
+    // If user typed a mobile number inside the email/identifier box, extract it cleanly
+    const looksLikePhone = (val: string) => {
+      const d = val.replace(/\D/g, '');
+      return d.length >= 6 && !val.includes('@');
+    };
+
+    const resolvedPhone = rawPhone || (looksLikePhone(rawEmailOrIdent) ? rawEmailOrIdent : '');
+    const cleanPhoneDigits = resolvedPhone.replace(/\D/g, '');
+    const hasValidEmail = rawEmailOrIdent.includes('@') && rawEmailOrIdent.includes('.');
+
+    if (!password || !fullName || (!hasValidEmail && cleanPhoneDigits.length < 6)) {
+      res.status(400).json({
+        success: false,
+        message: 'নাম, পাসওয়ার্ড এবং মোবাইল নম্বর অথবা ইমেইল দেওয়া আবশ্যক।',
+      });
       return;
     }
 
-    const cleanEmail = email.trim().toLowerCase();
-    const existing = dbStore.getUserByEmail(cleanEmail);
-    if (existing) {
-      res.status(409).json({ success: false, message: 'এই ইমেইলটি ইতিমধ্যে নিবন্ধিত রয়েছে।' });
+    const cleanEmail = hasValidEmail
+      ? rawEmailOrIdent.toLowerCase()
+      : `${cleanPhoneDigits}@phone.manpowerhub.local`;
+
+    const existingEmailUser = dbStore.getUserByEmail(cleanEmail);
+    if (existingEmailUser) {
+      res.status(409).json({
+        success: false,
+        message: hasValidEmail
+          ? 'এই ইমেইলটি ইতিমধ্যে নিবন্ধিত রয়েছে।'
+          : 'এই মোবাইল নম্বরটি ইতিমধ্যে নিবন্ধিত রয়েছে। দয়া করে লগইন করুন।',
+      });
+      return;
+    }
+
+    if (cleanPhoneDigits.length >= 6 && dbStore.getUserByPhone(cleanPhoneDigits)) {
+      res.status(409).json({
+        success: false,
+        message: 'এই মোবাইল নম্বরটি ইতিমধ্যে নিবন্ধিত রয়েছে। দয়া করে লগইন করুন।',
+      });
       return;
     }
 
@@ -340,8 +547,7 @@ app.post('/api/auth/register', (req: Request, res: Response) => {
       passwordHash,
       resolvedRole,
       fullName,
-      phone || '',
-      password
+      resolvedPhone || ''
     );
 
     // Sign JWT
@@ -378,13 +584,9 @@ app.post('/api/auth/login', (req: Request, res: Response) => {
     const ident = email.trim().toLowerCase();
     let user = dbStore.getUserByEmail(ident);
 
-    // Dynamic phone number login compatibility fallback
+    // Dynamic phone number login compatibility fallback (normalizes punctuation/spaces)
     if (!user) {
-      const allProfiles = dbStore.getProfilesList();
-      const matchedProfile = allProfiles.find(p => p.phone && p.phone.trim() === ident);
-      if (matchedProfile) {
-        user = dbStore.getUserById(matchedProfile.user);
-      }
+      user = dbStore.getUserByPhone(ident);
     }
 
     if (!user || !user.isActive) {
@@ -530,12 +732,63 @@ app.get('/api/auth/me', protect, (req: AuthenticatedRequest, res: Response) => {
   }
 });
 
+// Self-service password change (for any authenticated user including Admin)
+app.post('/api/auth/change-password', protect, (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { currentPassword, newPassword } = req.body || {};
+    if (!currentPassword || !newPassword || String(newPassword).trim().length < 6) {
+      res.status(400).json({
+        success: false,
+        message: 'বর্তমান পাসওয়ার্ড এবং কমপক্ষে ৬ অক্ষরের নতুন পাসওয়ার্ড দিন।',
+      });
+      return;
+    }
+
+    const userObj = dbStore.getUserById(req.user!.id);
+    if (!userObj) {
+      res.status(404).json({ success: false, message: 'ব্যবহারকারী খুঁজে পাওয়া যায়নি।' });
+      return;
+    }
+
+    const isMatch = bcrypt.compareSync(String(currentPassword), userObj.passwordHash);
+    if (!isMatch) {
+      res.status(401).json({ success: false, message: 'বর্তমান পাসওয়ার্ডটি সঠিক নয়।' });
+      return;
+    }
+
+    const newHash = bcrypt.hashSync(String(newPassword).trim(), 10);
+    dbStore.updateUserPassword(userObj.id, newHash);
+    dbStore.addActivityLog(
+      userObj.email,
+      'নিজস্ব অ্যাকাউন্টের পাসওয়ার্ড পরিবর্তন করেছেন',
+      'changed their own account password'
+    );
+
+    res.json({ success: true, message: 'আপনার পাসওয়ার্ড সফলভাবে পরিবর্তন করা হয়েছে!' });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message || 'পাসওয়ার্ড পরিবর্তন ব্যর্থ হয়েছে।' });
+  }
+});
+
 // Read and query public profiles (redacts private info for non-admins)
 app.get('/api/profiles', (req: Request, res: Response) => {
   try {
     dbStore.trackVisitor(extractVisitorMeta(req)); // Track visitors on public browsing
 
-    const { role, category, division, district, search, exclude, page = '1', limit = '12' } = req.query;
+    const {
+      role,
+      category,
+      division,
+      district,
+      search,
+      exclude,
+      availableToday,
+      verifiedOnly,
+      minRating,
+      sort = 'default',
+      page = '1',
+      limit = '12',
+    } = req.query;
 
     if (search || category) {
       dbStore.trackSearch(search as string, category as string);
@@ -568,7 +821,19 @@ app.get('/api/profiles', (req: Request, res: Response) => {
     if (district) {
       list = list.filter((p) => p && p.district && p.district.toLowerCase() === (district as string).toLowerCase());
     }
-    
+    if (availableToday === 'true') {
+      list = list.filter((p) => p && p.availableToday !== false);
+    }
+    if (verifiedOnly === 'true') {
+      list = list.filter((p) => p && Boolean(p.verification?.nidVerified || p.verification?.approved));
+    }
+    if (minRating) {
+      const minR = parseFloat(minRating as string);
+      if (!isNaN(minR) && minR > 0) {
+        list = list.filter((p) => p && (typeof p.rating === 'number' ? p.rating : 0) >= minR);
+      }
+    }
+
     if (search) {
       const q = (search as string).toLowerCase().trim();
       list = list.filter((p) => {
@@ -584,19 +849,34 @@ app.get('/api/profiles', (req: Request, res: Response) => {
       });
     }
 
-    // Sort by: premium first, then higher ratings, then jobs density
+    // Sort by user-selected criterion or default (premium -> rating -> jobsCompleted)
     list.sort((a, b) => {
       if (!a) return 1;
       if (!b) return -1;
-      const prefA = !!a.isPremium;
-      const prefB = !!b.isPremium;
-      if (prefA && !prefB) return -1;
-      if (!prefA && prefB) return 1;
-      
+      if (sort === 'experience') {
+        const expDiff = (Number(b.experienceYears) || 0) - (Number(a.experienceYears) || 0);
+        if (expDiff !== 0) return expDiff;
+      } else if (sort === 'price_low') {
+        const priceA = Number(a.startingPrice ?? a.visitFee ?? 999999);
+        const priceB = Number(b.startingPrice ?? b.visitFee ?? 999999);
+        if (priceA !== priceB) return priceA - priceB;
+      } else if (sort === 'jobs') {
+        const jobDiff = (Number(b.jobsCompleted) || 0) - (Number(a.jobsCompleted) || 0);
+        if (jobDiff !== 0) return jobDiff;
+      } else if (sort === 'rating') {
+        const rDiff = (Number(b.rating) || 0) - (Number(a.rating) || 0);
+        if (rDiff !== 0) return rDiff;
+      } else {
+        const prefA = !!a.isPremium;
+        const prefB = !!b.isPremium;
+        if (prefA && !prefB) return -1;
+        if (!prefA && prefB) return 1;
+      }
+
       const ratingA = typeof a.rating === 'number' ? a.rating : 0;
       const ratingB = typeof b.rating === 'number' ? b.rating : 0;
       if (ratingB !== ratingA) return ratingB - ratingA;
-      
+
       const jobsA = typeof a.jobsCompleted === 'number' ? a.jobsCompleted : 0;
       const jobsB = typeof b.jobsCompleted === 'number' ? b.jobsCompleted : 0;
       return jobsB - jobsA;
@@ -725,10 +1005,22 @@ app.post('/api/profiles/:id/rate', (req: Request, res: Response) => {
   }
 });
 
-// Add review & comment by visitor
+// Add review & comment by employer/visitor
 app.post('/api/profiles/:id/reviews', (req: Request, res: Response) => {
   try {
-    const { reviewerName, reviewerPhone, rating, comment, jobTag, subRatings } = req.body;
+    const {
+      reviewerName,
+      reviewerPhone,
+      employerCompany,
+      employerRole,
+      wouldRecommend,
+      verifiedHire,
+      rating,
+      comment,
+      jobTag,
+      highlightTags,
+      subRatings,
+    } = req.body;
     const profileId = req.params.id;
 
     const profileList = dbStore.getProfilesList();
@@ -761,13 +1053,39 @@ app.post('/api/profiles/:id/reviews', (req: Request, res: Response) => {
       behavior: val
     };
 
+    const cleanPhone = typeof reviewerPhone === 'string' ? reviewerPhone.trim().slice(0, 20) : '';
+    const cleanCompany = typeof employerCompany === 'string' ? employerCompany.trim().slice(0, 100) : '';
+    const cleanRole = typeof employerRole === 'string' ? employerRole.trim().slice(0, 80) : '';
+    const cleanTags = Array.isArray(highlightTags)
+      ? highlightTags
+          .filter((t) => typeof t === 'string' && t.trim().length > 0)
+          .map((t) => t.trim().slice(0, 40))
+          .slice(0, 6)
+      : undefined;
+
+    const privilege = getRequesterPrivilege(req);
+    const hasCompletedOrder = dbStore
+      .getAllOrders()
+      .some(
+        (o) =>
+          o.artisanProfileId === profile.id &&
+          ((cleanPhone && o.customerPhone === cleanPhone) ||
+            (privilege.userId && o.customerId === privilege.userId))
+      );
+
     const newReview = {
       id: `rev_${Date.now()}`,
-      reviewerName: (reviewerName || '').trim() || 'বেনামী ভিজিটর (Anonymous)',
-      reviewerPhone: (reviewerPhone || '').trim(),
+      reviewerName: (typeof reviewerName === 'string' ? reviewerName : '').trim().slice(0, 80) || 'বেনামী নিয়োগদাতা (Employer)',
+      reviewerPhone: cleanPhone,
+      employerCompany: cleanCompany || undefined,
+      employerRole: cleanRole || undefined,
+      wouldRecommend: typeof wouldRecommend === 'boolean' ? wouldRecommend : val >= 3,
+      verifiedHire: Boolean(hasCompletedOrder || verifiedHire === true),
+      helpfulCount: 0,
       rating: val,
-      comment: comment.trim(),
-      jobTag: typeof jobTag === 'string' && jobTag.trim() ? jobTag.trim() : undefined,
+      comment: comment.trim().slice(0, 1200),
+      jobTag: typeof jobTag === 'string' && jobTag.trim() ? jobTag.trim().slice(0, 80) : undefined,
+      highlightTags: cleanTags && cleanTags.length > 0 ? cleanTags : undefined,
       subRatings: safeSub,
       createdAt: new Date().toISOString()
     };
@@ -795,13 +1113,98 @@ app.post('/api/profiles/:id/reviews', (req: Request, res: Response) => {
       `added review on ${profile.fullName} profile`
     );
 
+    const safeProfile = privilege.isAdmin ? profile : redactProfileForPublic(profile, privilege.isPremium);
+
     res.json({
       success: true,
       message: 'রিভিউ সফলভাবে যুক্ত করা হয়েছে!',
-      data: profile
+      data: safeProfile
     });
   } catch (error: any) {
     res.status(500).json({ success: false, message: error.message || 'রিভিউ করতে ব্যর্থ হয়েছে।' });
+  }
+});
+
+// Mark an employer review as helpful
+app.post('/api/profiles/:id/reviews/:reviewId/helpful', (req: Request, res: Response) => {
+  try {
+    const { id: profileId, reviewId } = req.params;
+    const profileList = dbStore.getProfilesList();
+    const profile = profileList.find(p => p.id === profileId || p.slug === profileId);
+    if (!profile || !Array.isArray(profile.reviews)) {
+      res.status(404).json({ success: false, message: 'প্রোফাইল বা রিভিউ পাওয়া যায়নি।' });
+      return;
+    }
+
+    const target = profile.reviews.find(r => r.id === reviewId);
+    if (!target) {
+      res.status(404).json({ success: false, message: 'রিভিউটি খুঁজে পাওয়া যায়নি।' });
+      return;
+    }
+
+    target.helpfulCount = (Number(target.helpfulCount) || 0) + 1;
+    dbStore.adminUpdateProfile(profile.id, { reviews: profile.reviews });
+
+    const privilege = getRequesterPrivilege(req);
+    const safeProfile = privilege.isAdmin ? profile : redactProfileForPublic(profile, privilege.isPremium);
+
+    res.json({
+      success: true,
+      data: safeProfile
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message || 'আপডেট ব্যর্থ হয়েছে।' });
+  }
+});
+
+// Profile owner or Admin reply to an employer review
+app.post('/api/profiles/:id/reviews/:reviewId/reply', protect, (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { id: profileId, reviewId } = req.params;
+    const { replyText } = req.body;
+
+    if (!replyText || typeof replyText !== 'string' || !replyText.trim()) {
+      res.status(400).json({ success: false, message: 'উত্তরের টেক্সট লিখুন।' });
+      return;
+    }
+
+    const profileList = dbStore.getProfilesList();
+    const profile = profileList.find(p => p.id === profileId || p.slug === profileId);
+    if (!profile || !Array.isArray(profile.reviews)) {
+      res.status(404).json({ success: false, message: 'প্রোফাইল বা রিভিউ পাওয়া যায়নি।' });
+      return;
+    }
+
+    const isOwner = profile.user === req.user!.id;
+    const isAdminUser = req.user!.role === 'admin';
+    if (!isOwner && !isAdminUser) {
+      res.status(403).json({ success: false, message: 'শুধুমাত্র প্রোফাইল মালিক বা এডমিন উত্তর দিতে পারবেন।' });
+      return;
+    }
+
+    const target = profile.reviews.find(r => r.id === reviewId);
+    if (!target) {
+      res.status(404).json({ success: false, message: 'রিভিউটি খুঁজে পাওয়া যায়নি।' });
+      return;
+    }
+
+    target.workerReply = {
+      text: replyText.trim().slice(0, 600),
+      repliedAt: new Date().toISOString(),
+    };
+
+    dbStore.adminUpdateProfile(profile.id, { reviews: profile.reviews });
+
+    const privilege = getRequesterPrivilege(req);
+    const safeProfile = privilege.isAdmin ? profile : redactProfileForPublic(profile, privilege.isPremium);
+
+    res.json({
+      success: true,
+      message: 'রিভিউর উত্তর সংরক্ষণ করা হয়েছে।',
+      data: safeProfile
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message || 'উত্তর সংরক্ষণ ব্যর্থ হয়েছে।' });
   }
 });
 
@@ -855,7 +1258,7 @@ app.delete('/api/admin/profiles/:profileId/reviews/:reviewId', protect, adminOnl
       profile.reviews.forEach(r => sum += r.rating);
       profile.rating = parseFloat((sum / profile.reviews.length).toFixed(1));
     } else {
-      profile.rating = 4.2; // default fallback if all reviews deleted
+      profile.rating = 0;
     }
 
     dbStore.adminUpdateProfile(profile.id, { 
@@ -945,11 +1348,19 @@ app.get('/api/jobs', (req: Request, res: Response) => {
 
     const privilege = getRequesterPrivilege(req);
     const safeList = list.map((j) => {
-      if (privilege.isAdmin || privilege.isPremium || (privilege.userId && j.userId === privilege.userId)) {
-        return j;
+      const canSeePrivate = privilege.isAdmin || privilege.isPremium || (privilege.userId && j.userId === privilege.userId);
+      const safeProposals = Array.isArray(j.proposals)
+        ? j.proposals.map((prop) => ({
+            ...prop,
+            workerPhone: canSeePrivate || (privilege.userId && prop.workerUserId === privilege.userId) ? prop.workerPhone : undefined,
+          }))
+        : [];
+      if (canSeePrivate) {
+        return { ...j, proposals: safeProposals };
       }
       return {
         ...j,
+        proposals: safeProposals,
         contactPhone: 'ইন-অ্যাপ চ্যাট / কল রিকোয়েস্টের মাধ্যমে সুরক্ষিত',
         contactEmail: '',
       };
@@ -1029,10 +1440,11 @@ app.post('/api/jobs', async (req: Request, res: Response) => {
       contactPhone,
       contactEmail,
       postedByName,
+      isUrgent,
     } = req.body;
 
-    if (!title || !description || !category || !division || !district || !contactPhone || !postedByName) {
-      res.status(400).json({ success: false, message: 'অনুগ্রহ করে সবগুলো প্রয়োজনীয় তথ্য পূরণ করুন।' });
+    if (!category || !district || !contactPhone || !postedByName) {
+      res.status(400).json({ success: false, message: 'অনুগ্রহ করে কাজের ধরন, জেলা, আপনার নাম এবং মোবাইল নম্বর পূরণ করুন।' });
       return;
     }
 
@@ -1044,20 +1456,30 @@ app.post('/api/jobs', async (req: Request, res: Response) => {
     }
 
     const posterId = actor.isGuest ? `guest_${cleanPhone}` : actor.id;
+    const areaText = serviceArea ? String(serviceArea).trim() : '';
+    const resolvedTitle =
+      title && String(title).trim().length > 0
+        ? String(title).trim()
+        : `${areaText || String(district).trim()} এলাকায় ${String(category).trim()} সার্ভিস প্রয়োজন`;
+    const resolvedDescription =
+      description && String(description).trim().length > 0
+        ? String(description).trim()
+        : `${areaText || String(district).trim()} এলাকায় দক্ষ কর্মীর সাথে সরাসরি যোগাযোগ ও কাজের রেট নির্ধারণ করতে চাই।`;
 
     const job = dbStore.createJob(posterId, {
-      title: String(title).trim(),
-      description: String(description).trim(),
+      title: resolvedTitle,
+      description: resolvedDescription,
       category: String(category).trim(),
-      division: String(division).trim(),
+      division: division ? String(division).trim() : 'Khulna',
       district: String(district).trim(),
       thana: thana ? String(thana).trim() : '',
       union: union ? String(union).trim() : '',
-      serviceArea: serviceArea ? String(serviceArea).trim() : '',
-      budget: budget ? String(budget).trim() : 'আলোচনা সাপেক্ষ',
+      serviceArea: areaText,
+      budget: budget ? String(budget).trim() : 'কাজ দেখে সাশ্রয়ী রেট',
       contactPhone: String(contactPhone).trim(),
       contactEmail: contactEmail || actor.email || '',
       postedByName: String(postedByName).trim(),
+      isUrgent: Boolean(isUrgent),
     });
 
     res.status(201).json({
@@ -1071,10 +1493,10 @@ app.post('/api/jobs', async (req: Request, res: Response) => {
   }
 });
 
-// Close/update job status
-app.put('/api/jobs/:id/status', protect, (req: AuthenticatedRequest, res: Response) => {
+// Close/update job status (authenticated owner, guest creator via guestId/phone, or admin)
+app.put('/api/jobs/:id/status', (req: Request, res: Response) => {
   try {
-    const { status } = req.body;
+    const { status, ownerPhone } = req.body;
     if (status !== 'open' && status !== 'closed') {
       res.status(400).json({ success: false, message: 'অবৈধ স্ট্যাটাস।' });
       return;
@@ -1087,8 +1509,17 @@ app.put('/api/jobs/:id/status', protect, (req: AuthenticatedRequest, res: Respon
       return;
     }
 
-    // Must be the owner or an admin
-    if (job.userId !== req.user!.id && req.user!.role !== 'admin') {
+    const actor = resolveOptionalActor(req);
+    const ownerPhoneGuestId =
+      typeof ownerPhone === 'string' && ownerPhone.replace(/\D/g, '').length >= 6
+        ? `guest_${ownerPhone.replace(/\D/g, '')}`
+        : '';
+    const isAuthorized =
+      actor.role === 'admin' ||
+      job.userId === actor.id ||
+      (ownerPhoneGuestId && job.userId === ownerPhoneGuestId);
+
+    if (!isAuthorized) {
       res.status(403).json({ success: false, message: 'আপনার এই অপারেশন করার অনুমতি নেই।' });
       return;
     }
@@ -1119,6 +1550,105 @@ app.delete('/api/jobs/:id', protect, (req: AuthenticatedRequest, res: Response) 
     res.json({ success: true, message: 'জব সফলভাবে মুছে ফেলা হয়েছে।' });
   } catch (error: any) {
     res.status(500).json({ success: false, message: 'জব মুছতে ব্যর্থ।' });
+  }
+});
+
+// Submit a worker proposal / quote for an open job
+app.post('/api/jobs/:id/proposals', (req: Request, res: Response) => {
+  try {
+    const jobId = req.params.id;
+    const jobs = dbStore.getJobsList();
+    const job = jobs.find((j) => j.id === jobId);
+    if (!job || job.status !== 'open') {
+      res.status(404).json({ success: false, message: 'কাজটি খুঁজে পাওয়া যায়নি বা ইতিমধ্যে বন্ধ হয়ে গেছে।' });
+      return;
+    }
+
+    const { workerName, proposedBudget, estimatedTime, message, workerCategory, workerPhone } = req.body;
+    if (!proposedBudget || !String(proposedBudget).trim() || !message || !String(message).trim()) {
+      res.status(400).json({ success: false, message: 'প্রস্তাবিত দর এবং সংক্ষিপ্ত বার্তা লিখুন।' });
+      return;
+    }
+
+    const actor = resolveOptionalActor(req);
+    const actorProfile = !actor.isGuest ? dbStore.getProfileByUserId(actor.id) : null;
+    const resolvedName =
+      actorProfile?.fullName ||
+      (typeof workerName === 'string' && workerName.trim()) ||
+      actor.name;
+
+    const updatedJob = dbStore.addJobProposal(jobId, {
+      workerUserId: actor.id,
+      workerProfileId: actorProfile?.id,
+      workerSlug: actorProfile?.slug,
+      workerName: String(resolvedName).trim().slice(0, 80),
+      workerCategory: actorProfile?.primaryCategory || (workerCategory ? String(workerCategory).trim() : job.category),
+      proposedBudget: String(proposedBudget).trim().slice(0, 80),
+      estimatedTime: estimatedTime ? String(estimatedTime).trim().slice(0, 80) : 'আলোচনা সাপেক্ষ',
+      message: String(message).trim().slice(0, 600),
+      workerPhone: actorProfile?.phone || (workerPhone ? String(workerPhone).trim().slice(0, 20) : undefined),
+    });
+
+    const privilege = getRequesterPrivilege(req);
+    const canSeePrivate = privilege.isAdmin || privilege.isPremium || (privilege.userId && job.userId === privilege.userId);
+    const safeJob = updatedJob
+      ? {
+          ...updatedJob,
+          contactPhone: canSeePrivate ? updatedJob.contactPhone : 'ইন-অ্যাপ চ্যাট / কল রিকোয়েস্টের মাধ্যমে সুরক্ষিত',
+          contactEmail: canSeePrivate ? updatedJob.contactEmail : '',
+          proposals: (updatedJob.proposals || []).map((p) => ({
+            ...p,
+            workerPhone: canSeePrivate || (privilege.userId && p.workerUserId === privilege.userId) ? p.workerPhone : undefined,
+          })),
+        }
+      : null;
+
+    res.status(201).json({
+      success: true,
+      message: 'আপনার কাজের প্রস্তাবটি সফলভাবে পাঠানো হয়েছে!',
+      data: safeJob,
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message || 'প্রস্তাব পাঠাতে ব্যর্থ।' });
+  }
+});
+
+// Update proposal status (authenticated owner, guest creator matching guestId/phone, or admin)
+app.patch('/api/jobs/:id/proposals/:proposalId', (req: Request, res: Response) => {
+  try {
+    const jobs = dbStore.getJobsList();
+    const job = jobs.find((j) => j.id === req.params.id);
+    if (!job) {
+      res.status(404).json({ success: false, message: 'জব পাওয়া যায়নি।' });
+      return;
+    }
+
+    const actor = resolveOptionalActor(req);
+    const ownerPhone = req.body?.ownerPhone;
+    const ownerPhoneGuestId =
+      typeof ownerPhone === 'string' && ownerPhone.replace(/\D/g, '').length >= 6
+        ? `guest_${ownerPhone.replace(/\D/g, '')}`
+        : '';
+
+    const isAuthorized =
+      actor.role === 'admin' ||
+      job.userId === actor.id ||
+      (ownerPhoneGuestId && job.userId === ownerPhoneGuestId);
+
+    if (!isAuthorized) {
+      res.status(403).json({ success: false, message: 'শুধুমাত্র জব পোস্টকারী বা অ্যাডমিন প্রস্তাব নির্বাচন করতে পারবেন।' });
+      return;
+    }
+
+    const { status } = req.body;
+    if (status !== 'pending' && status !== 'shortlisted' && status !== 'accepted') {
+      res.status(400).json({ success: false, message: 'অবৈধ স্ট্যাটাস।' });
+      return;
+    }
+    const updated = dbStore.updateJobProposalStatus(req.params.id, req.params.proposalId, status);
+    res.json({ success: true, data: updated });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: 'স্ট্যাটাস আপডেট ব্যর্থ।' });
   }
 });
 
@@ -1363,7 +1893,7 @@ app.post('/api/chats/:id/call-request', (req: Request, res: Response) => {
 
     res.json({
       success: true,
-      message: 'কল রিকোয়েস্ট পাঠানো হয়েছে! অ্যাডমিন অনুমতি দিলে নম্বর দেখতে পাবেন।',
+      message: 'কল রিকোয়েস্ট পাঠানো হয়েছে! কর্মী বা অ্যাডমিন অনুমতি দিলেই সরাসরি কল নম্বর দেখতে পাবেন।',
       data: {
         conversation: sanitizeConversationForViewer(updated || conv, {
           id: actor.id,
@@ -1375,6 +1905,73 @@ app.post('/api/chats/:id/call-request', (req: Request, res: Response) => {
     });
   } catch (error: any) {
     res.status(500).json({ success: false, message: error.message || 'কল রিকোয়েস্ট ব্যর্থ।' });
+  }
+});
+
+// Mutual In-Chat Call Share Grant: allows registered worker/participant inside the conversation to unlock direct phone call without waiting on central admin
+app.post('/api/chats/:id/grant-call', (req: Request, res: Response) => {
+  try {
+    const actor = resolveOptionalActor(req);
+    const privilege = getRequesterPrivilege(req);
+    const conv = dbStore.getConversationById(req.params.id);
+    if (!conv) {
+      res.status(404).json({ success: false, message: 'কথোপকথন খুঁজে পাওয়া যায়নি।' });
+      return;
+    }
+    if (!privilege.isAdmin && !conv.participantIds.includes(actor.id)) {
+      res.status(403).json({ success: false, message: 'অনুমতি নেই।' });
+      return;
+    }
+    const updated = dbStore.setChatCallPermission(conv.id, true);
+    const msg = dbStore.addChatMessage({
+      conversationId: conv.id,
+      senderId: actor.id,
+      senderName: actor.name,
+      senderRole: actor.role,
+      text: `🔓 ${actor.name} সরাসরি ফোনে কথা বলার অনুমতি দিয়েছেন। এখন কল বাটনে ক্লিক করে কথা বলতে পারবেন।`,
+      messageType: 'booking_notice',
+    });
+    if (updated) {
+      updated.participantIds.forEach((pid) => {
+        realtimeHub.sendToExactUser(pid, {
+          type: 'chat:permission_updated',
+          conversation: sanitizeConversationForViewer(updated, {
+            id: pid,
+            isAdmin: pid === 'usr_admin',
+            isPremium: false,
+          }),
+        });
+        if (msg && pid !== actor.id) {
+          realtimeHub.sendToExactUser(pid, {
+            type: 'chat:message',
+            message: msg,
+            conversation: sanitizeConversationForViewer(updated, {
+              id: pid,
+              isAdmin: pid === 'usr_admin',
+              isPremium: false,
+            }),
+          });
+        }
+      });
+      realtimeHub.sendToUser('usr_admin', { type: 'chat:permission_updated', conversation: updated });
+      if (msg) {
+        realtimeHub.sendToUser('usr_admin', { type: 'chat:message', message: msg, conversation: updated });
+      }
+    }
+    res.json({
+      success: true,
+      message: 'সরাসরি কল নম্বর আনলক করা হয়েছে!',
+      data: {
+        conversation: sanitizeConversationForViewer(updated || conv, {
+          id: actor.id,
+          isAdmin: privilege.isAdmin,
+          isPremium: privilege.isPremium,
+        }),
+        message: msg,
+      },
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message || 'কল আনলক করতে ব্যর্থ।' });
   }
 });
 
@@ -1647,18 +2244,18 @@ app.delete('/api/admin/b2b-requests/:id', protect, adminOnly, (req: Authenticate
   }
 });
 
-// Admin-Only Fetch of All Profiles (complete with unredacted data)
+// Admin-Only Fetch of All Profiles (complete with unredacted contact info, without exposing passwords)
 app.get('/api/admin/profiles', protect, adminOnly, (req: AuthenticatedRequest, res: Response) => {
   try {
     const allProfiles = dbStore.getProfilesList();
-    // Also attach original user accounts email address for easy reference
     const users = dbStore.getUsersList();
+    const todayStr = new Date().toISOString().split('T')[0];
     const enriched = allProfiles.map(p => {
       const userObj = users.find(u => u.id === p.user);
       return {
         ...p,
         email: userObj ? userObj.email : 'No registered account',
-        plainPassword: userObj ? (userObj.plainPassword || 'Registered (Bcrypt)') : '',
+        viewsToday: p.dailyViews?.[todayStr] || 0,
         registrationDate: userObj ? userObj.createdAt : (p.createdAt || new Date().toISOString())
       };
     });
@@ -1666,6 +2263,74 @@ app.get('/api/admin/profiles', protect, adminOnly, (req: AuthenticatedRequest, r
     res.json({ success: true, data: enriched });
   } catch (error: any) {
     res.status(500).json({ success: false, message: 'প্রোফাইল তালিকা লোড করতে ব্যর্থ।' });
+  }
+});
+
+// Admin-Only Bulk Approval / Hold (never auto-verifies NID or Skill badges)
+app.post('/api/admin/profiles/bulk-status', protect, adminOnly, (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { profileIds, approved } = req.body || {};
+    if (!Array.isArray(profileIds) || profileIds.length === 0 || typeof approved !== 'boolean') {
+      res.status(400).json({ success: false, message: 'সঠিক প্রোফাইল তালিকা ও অনুমোদনের অবস্থা দিন।' });
+      return;
+    }
+    const cleanIds = profileIds.map((id: unknown) => String(id).trim()).filter(Boolean).slice(0, 100);
+    const updatedCount = dbStore.adminBulkUpdateApproval(cleanIds, approved);
+    res.json({
+      success: true,
+      updatedCount,
+      message: approved
+        ? `${updatedCount}টি প্রোফাইল অনুমোদন করা হয়েছে।`
+        : `${updatedCount}টি প্রোফাইল হোল্ড (পেন্ডিং) করা হয়েছে।`,
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message || 'বাল্ক আপডেট ব্যর্থ।' });
+  }
+});
+
+// Admin-Only Secure User Password Reset (returns one-time password only if auto-generated, never exposes stored passwords)
+app.post('/api/admin/users/:userId/reset-password', protect, adminOnly, (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const rawId = String(req.params.userId || '').trim();
+    let userObj = dbStore.getUserById(rawId);
+    if (!userObj) {
+      const prof = dbStore.getProfilesList().find((p) => p.id === rawId);
+      if (prof && prof.user) {
+        userObj = dbStore.getUserById(prof.user);
+      }
+    }
+
+    if (!userObj) {
+      res.status(404).json({ success: false, message: 'ব্যবহারকারী অ্যাকাউন্ট খুঁজে পাওয়া যায়নি।' });
+      return;
+    }
+
+    const customPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword.trim() : '';
+    if (customPassword && customPassword.length < 6) {
+      res.status(400).json({ success: false, message: 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' });
+      return;
+    }
+
+    const finalPassword =
+      customPassword ||
+      `MH-${crypto.randomBytes(4).toString('hex')}`;
+    const newHash = bcrypt.hashSync(finalPassword, 10);
+    dbStore.updateUserPassword(userObj.id, newHash);
+    dbStore.addActivityLog(
+      'সিস্টেম এডমিন (Admin)',
+      `${userObj.email} অ্যাকাউন্টের পাসওয়ার্ড রিসেট করেছেন`,
+      `reset password for account ${userObj.email}`
+    );
+
+    res.json({
+      success: true,
+      temporaryPassword: customPassword ? undefined : finalPassword,
+      message: customPassword
+        ? 'নতুন পাসওয়ার্ড সফলভাবে সেট করা হয়েছে!'
+        : 'নতুন অস্থায়ী পাসওয়ার্ড তৈরি করা হয়েছে! এটি কপি করে ব্যবহারকারীকে দিন।',
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message || 'পাসওয়ার্ড রিসেট ব্যর্থ।' });
   }
 });
 
@@ -1810,11 +2475,14 @@ app.get('/api/admin/backup/export', protect, adminOnly, (req: AuthenticatedReque
   try {
     const users = dbStore.getUsersList();
     const profiles = dbStore.getProfilesList();
+    const chatBackup = dbStore.getChatBackupData();
     res.json({
       success: true,
       data: {
         users,
-        profiles
+        profiles,
+        conversations: chatBackup.conversations,
+        chatMessages: chatBackup.chatMessages,
       }
     });
   } catch (error: any) {
@@ -1825,13 +2493,13 @@ app.get('/api/admin/backup/export', protect, adminOnly, (req: AuthenticatedReque
 // Admin backup restore
 app.post('/api/admin/backup/restore', protect, adminOnly, (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { users, profiles } = req.body;
+    const { users, profiles, conversations, chatMessages } = req.body;
     if (!users || !profiles || !Array.isArray(users) || !Array.isArray(profiles)) {
       res.status(400).json({ success: false, message: 'অবৈধ ব্যাকআপ ডাটা ফরম্যাট।' });
       return;
     }
-    dbStore.adminBulkRestore(users, profiles);
-    res.json({ success: true, message: 'ব্যাকআপ ফাইল সফলভাবে রিস্টোর করা হয়েছে এবং সব প্রোফাইল তৈরি হয়েছে।' });
+    dbStore.adminBulkRestore(users, profiles, conversations, chatMessages);
+    res.json({ success: true, message: 'ব্যাকআপ ফাইল সফলভাবে রিস্টোর করা হয়েছে এবং সব প্রোফাইল ও চ্যাট হিস্ট্রি সংরক্ষিত রয়েছে।' });
   } catch (error: any) {
     res.status(500).json({ success: false, message: error.message || 'ডাটা রিস্টোর করতে ব্যর্থ।' });
   }
@@ -1915,8 +2583,8 @@ app.get('/workers/:slug', (req: Request, res: Response) => {
 
 // --- AI-POWERED LEAD GEN & OUTREACH ENDPOINTS ---
 
-// Get all outreach leads
-app.get('/api/outreach/leads', (req: Request, res: Response) => {
+// Get all outreach leads (Admin Only)
+app.get('/api/outreach/leads', protect, adminOnly, (req: AuthenticatedRequest, res: Response) => {
   try {
     const leads = dbStore.getOutreachLeads();
     res.json({ success: true, data: leads });
@@ -1925,8 +2593,8 @@ app.get('/api/outreach/leads', (req: Request, res: Response) => {
   }
 });
 
-// Save bulk outreach leads
-app.post('/api/outreach/leads/bulk', (req: Request, res: Response) => {
+// Save bulk outreach leads (Admin Only)
+app.post('/api/outreach/leads/bulk', protect, adminOnly, (req: AuthenticatedRequest, res: Response) => {
   try {
     const { leads } = req.body;
     if (!leads || !Array.isArray(leads)) {
@@ -1940,8 +2608,8 @@ app.post('/api/outreach/leads/bulk', (req: Request, res: Response) => {
   }
 });
 
-// Research single brand using Web Grounding (Gemini)
-app.post('/api/outreach/research', async (req: Request, res: Response) => {
+// Research single brand using Web Grounding (Gemini) (Admin Only)
+app.post('/api/outreach/research', protect, adminOnly, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { brandName } = req.body;
     if (!brandName || typeof brandName !== 'string') {
@@ -1972,8 +2640,8 @@ app.post('/api/outreach/research', async (req: Request, res: Response) => {
   }
 });
 
-// Delete a single lead
-app.delete('/api/outreach/leads/:id', (req: Request, res: Response) => {
+// Delete a single lead (Admin Only)
+app.delete('/api/outreach/leads/:id', protect, adminOnly, (req: AuthenticatedRequest, res: Response) => {
   try {
     const success = dbStore.deleteOutreachLead(req.params.id);
     if (!success) {
@@ -1986,8 +2654,8 @@ app.delete('/api/outreach/leads/:id', (req: Request, res: Response) => {
   }
 });
 
-// Clear all leads
-app.delete('/api/outreach/leads', (req: Request, res: Response) => {
+// Clear all leads (Admin Only)
+app.delete('/api/outreach/leads', protect, adminOnly, (req: AuthenticatedRequest, res: Response) => {
   try {
     dbStore.clearAllOutreachLeads();
     res.json({ success: true, message: 'সকল সংগৃহীত লিড পরিষ্কার করা হয়েছে।' });
@@ -1996,8 +2664,8 @@ app.delete('/api/outreach/leads', (req: Request, res: Response) => {
   }
 });
 
-// Get all outreach campaigns
-app.get('/api/outreach/campaigns', (req: Request, res: Response) => {
+// Get all outreach campaigns (Admin Only)
+app.get('/api/outreach/campaigns', protect, adminOnly, (req: AuthenticatedRequest, res: Response) => {
   try {
     const campaigns = dbStore.getOutreachCampaigns();
     res.json({ success: true, data: campaigns });
@@ -2006,8 +2674,8 @@ app.get('/api/outreach/campaigns', (req: Request, res: Response) => {
   }
 });
 
-// Save or Update campaign
-app.post('/api/outreach/campaigns', (req: Request, res: Response) => {
+// Save or Update campaign (Admin Only)
+app.post('/api/outreach/campaigns', protect, adminOnly, (req: AuthenticatedRequest, res: Response) => {
   try {
     const campaignData = req.body;
     if (!campaignData.id) {
@@ -2023,8 +2691,8 @@ app.post('/api/outreach/campaigns', (req: Request, res: Response) => {
   }
 });
 
-// Delete specific campaign
-app.delete('/api/outreach/campaigns/:id', (req: Request, res: Response) => {
+// Delete specific campaign (Admin Only)
+app.delete('/api/outreach/campaigns/:id', protect, adminOnly, (req: AuthenticatedRequest, res: Response) => {
   try {
     const success = dbStore.deleteOutreachCampaign(req.params.id);
     if (!success) {
@@ -2037,8 +2705,8 @@ app.delete('/api/outreach/campaigns/:id', (req: Request, res: Response) => {
   }
 });
 
-// Email sending execution / simulation with bulk queue & anti-spam rate limiting
-app.post('/api/outreach/send', async (req: Request, res: Response) => {
+// Email sending execution / simulation with bulk queue & anti-spam rate limiting (Admin Only)
+app.post('/api/outreach/send', protect, adminOnly, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const { leadIds, subject, emailTemplate, smtpHost, smtpUser, smtpPass, antiSpamDelay } = req.body;
     if (!leadIds || !Array.isArray(leadIds) || !emailTemplate) {

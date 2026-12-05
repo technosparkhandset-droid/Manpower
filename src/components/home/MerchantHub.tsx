@@ -55,13 +55,13 @@ const MerchantHub: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <div className="text-center mb-8 max-w-3xl mx-auto">
-          <span className="inline-block px-2.5 py-1 text-[10px] font-black tracking-widest text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-900/30 rounded-lg mb-2 uppercase border border-teal-100/50 dark:border-teal-800/35 font-bangla">
-            {isBN ? 'মার্চেন্ট ও ভবিষ্যৎ ঠিকাদারি রোডম্যাপ' : 'Merchant & B2B Contracting Hub'}
-          </span>
-          <h2 className="text-2xl font-black text-gray-900 dark:text-white font-bangla mb-2 md:text-3xl">
+          <p className="text-xs font-bold text-teal-800 dark:text-teal-400 mb-1.5 font-bangla">
+            {isBN ? 'মার্চেন্ট ও কর্পোরেট ঠিকাদারি হাব' : 'Merchant & B2B Contracting Hub'}
+          </p>
+          <h2 className="text-2xl font-black text-gray-950 dark:text-white font-bangla mb-2 md:text-3xl">
             {isBN ? settings.b2bTitleBN : settings.b2bTitleEN}
           </h2>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-semibold leading-relaxed font-bangla">
+          <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 font-semibold leading-relaxed font-bangla">
             {isBN ? settings.b2bDescBN : settings.b2bDescEN}
           </p>
         </div>

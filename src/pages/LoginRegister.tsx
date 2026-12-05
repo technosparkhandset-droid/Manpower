@@ -88,18 +88,34 @@ const LoginRegister: React.FC = () => {
     e.preventDefault();
     setError('');
 
-    if (!email.trim() || !password) {
-      setError(
-        isBN
-          ? 'ইমেইল/ফোন এবং পাসওয়ার্ড দিন।'
-          : 'Please enter your email/phone and password.'
-      );
-      return;
-    }
-
-    if (mode === 'register' && !fullName.trim()) {
-      setError(isBN ? 'আপনার পূর্ণ নাম দিন।' : 'Please enter your full name.');
-      return;
+    if (mode === 'login') {
+      if (!email.trim() || !password) {
+        setError(
+          isBN
+            ? 'মোবাইল নম্বর/ইমেইল এবং পাসওয়ার্ড দিন।'
+            : 'Please enter your mobile number/email and password.'
+        );
+        return;
+      }
+    } else {
+      if (!fullName.trim()) {
+        setError(isBN ? 'আপনার পূর্ণ নাম দিন।' : 'Please enter your full name.');
+        return;
+      }
+      const cleanPhone = phone.replace(/\D/g, '');
+      const hasEmail = email.trim().includes('@');
+      if (cleanPhone.length < 6 && !hasEmail) {
+        setError(
+          isBN
+            ? 'আপনার সঠিক মোবাইল নম্বর দিন (ইমেইল না থাকলে সমস্যা নেই)।'
+            : 'Please enter a valid mobile number (email is optional).'
+        );
+        return;
+      }
+      if (!password) {
+        setError(isBN ? 'একটি পাসওয়ার্ড দিন।' : 'Please enter a password.');
+        return;
+      }
     }
 
     setLoading(true);
@@ -213,36 +229,38 @@ const LoginRegister: React.FC = () => {
             </div>
           )}
 
-          {/* Role Selection */}
-          <div className="bg-slate-50 dark:bg-slate-900/60 p-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-2">
-            <span className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 font-bangla">
-              {isBN ? 'আপনি কী হিসেবে প্রবেশ করতে চান?' : 'Select your role:'}
-            </span>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setRole('worker')}
-                className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer font-bangla ${
-                  role === 'worker'
-                    ? 'bg-teal-700 text-white shadow-xs'
-                    : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
-                }`}
-              >
-                {isBN ? 'কর্মী / সার্ভিস প্রোভাইডার' : 'Worker / Provider'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setRole('employer')}
-                className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer font-bangla ${
-                  role === 'employer'
-                    ? 'bg-teal-700 text-white shadow-xs'
-                    : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
-                }`}
-              >
-                {isBN ? 'গ্রাহক / নিয়োগকারী' : 'Customer / Employer'}
-              </button>
+          {/* Role Selection (Only shown when creating a new account) */}
+          {mode === 'register' && (
+            <div className="bg-slate-50 dark:bg-slate-900/60 p-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-2">
+              <span className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 font-bangla">
+                {isBN ? 'আপনি কী হিসেবে অ্যাকাউন্ট খুলতে চান?' : 'Select your account role:'}
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRole('worker')}
+                  className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer font-bangla ${
+                    role === 'worker'
+                      ? 'bg-teal-700 text-white shadow-xs'
+                      : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
+                  }`}
+                >
+                  {isBN ? 'কর্মী / টেকনিশিয়ান' : 'Worker / Technician'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRole('employer')}
+                  className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer font-bangla ${
+                    role === 'employer'
+                      ? 'bg-teal-700 text-white shadow-xs'
+                      : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
+                  }`}
+                >
+                  {isBN ? 'গ্রাহক / নিয়োগকারী' : 'Customer / Employer'}
+                </button>
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Real Google OAuth Button (Firebase Auth) */}
           <button
@@ -306,7 +324,7 @@ const LoginRegister: React.FC = () => {
                     type="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder={isBN ? 'মোবাইল নম্বর (017XXXXXXXX)' : 'Mobile Number'}
+                    placeholder={isBN ? 'মোবাইল নম্বর * (017XXXXXXXX)' : 'Mobile Number * (017XXXXXXXX)'}
                     className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-600"
                   />
                 </div>
@@ -322,11 +340,11 @@ const LoginRegister: React.FC = () => {
                 placeholder={
                   mode === 'login'
                     ? isBN
-                      ? 'ইমেইল অথবা মোবাইল নম্বর'
-                      : 'Email or Mobile Number'
+                      ? 'মোবাইল নম্বর অথবা ইমেইল *'
+                      : 'Mobile Number or Email *'
                     : isBN
-                    ? 'ইমেইল ঠিকানা *'
-                    : 'Email Address *'
+                    ? 'ইমেইল ঠিকানা (ঐচ্ছিক — না থাকলে খালি রাখুন)'
+                    : 'Email Address (Optional)'
                 }
                 className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-600"
               />

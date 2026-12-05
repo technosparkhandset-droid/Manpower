@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useSiteSettings } from '../context/SiteSettingsContext';
 import {
-  Search,
   MapPin,
   Briefcase,
   Calendar,
@@ -11,31 +11,24 @@ import {
   MessageSquare,
   PhoneCall,
   Lock,
+  Send,
+  ChevronDown,
+  ChevronUp,
+  CheckCircle2,
+  X,
+  FileText,
+  Zap,
+  PackageSearch,
 } from 'lucide-react';
 import { BANGLADESH_LOCATIONS, DIVISIONS_LIST } from '../data/bangladeshData';
 import { groupCategories, normalizeCategoriesList } from '../data/categoryCatalog';
 import { JobCardSkeleton } from '../components/common/Skeleton';
+import SearchBarWithHistory from '../components/common/SearchBarWithHistory';
+import GuestTrackerModal from '../components/common/GuestTrackerModal';
 import QuickJobModal from '../components/home/QuickJobModal';
 import DirectChatModal from '../components/chat/DirectChatModal';
-
-interface Job {
-  id: string;
-  userId: string;
-  title: string;
-  description: string;
-  category: string;
-  division: string;
-  district: string;
-  thana?: string;
-  union?: string;
-  serviceArea?: string;
-  budget: string | number;
-  contactPhone: string;
-  contactEmail?: string;
-  postedByName: string;
-  createdAt: string;
-  status: 'open' | 'closed';
-}
+import { ensureGuestIdentity, getActorHeaders } from '../context/RealtimeContext';
+import { Job, JobProposal } from '../types';
 
 const KUSHTIA_AREAS = [
   { bn: 'কুষ্টিয়া সদর', en: 'Kushtia Sadar', query: 'কুষ্টিয়া' },
@@ -46,14 +39,19 @@ const KUSHTIA_AREAS = [
   { bn: 'দৌলতপুর', en: 'Daulatpur', query: 'দৌলতপুর' },
 ];
 
+const toBengaliDigits = (val: string | number): string =>
+  String(val).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[Number(d)]);
+
 const JobBoard: React.FC = () => {
   const { t, isBN } = useLanguage();
   const { settings } = useSiteSettings();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [postModalOpen, setPostModalOpen] = useState(false);
+  const [trackerOpen, setTrackerOpen] = useState(false);
   const [chatTarget, setChatTarget] = useState<{
     userId: string;
     name: string;
@@ -62,14 +60,52 @@ const JobBoard: React.FC = () => {
     title: string;
   } | null>(null);
 
+  // Proposal / Quote submission modal
+  const [quoteTargetJob, setQuoteTargetJob] = useState<Job | null>(null);
+  const [quoteWorkerName, setQuoteWorkerName] = useState('');
+  const [quoteBudget, setQuoteBudget] = useState('');
+  const [quoteTimeline, setQuoteTimeline] = useState('');
+  const [quoteMessage, setQuoteMessage] = useState('');
+  const [quotePhone, setQuotePhone] = useState('');
+  const [quoteSubmitting, setQuoteSubmitting] = useState(false);
+  const [quoteFeedback, setQuoteFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [expandedProposals, setExpandedProposals] = useState<Record<string, boolean>>({});
+  const [currentUser, setCurrentUser] = useState<{ id: string; role?: string; name?: string } | null>(null);
+
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
   const [selectedDivision, setSelectedDivision] = useState('');
   const [selectedDistrict, setSelectedDistrict] = useState('');
+  const [urgentOnly, setUrgentOnly] = useState(() => searchParams.get('urgent') === '1');
 
   const normalizedCats = normalizeCategoriesList(settings.dynamicCategories);
   const groupedCats = groupCategories(normalizedCats);
   const categoryKeys = normalizedCats.map((c) => ({ key: c.key, bn: c.labelBN, en: c.labelEN }));
+
+  // Check ?post=1 in URL to auto-open QuickJobModal
+  useEffect(() => {
+    if (searchParams.get('post') === '1') {
+      setPostModalOpen(true);
+    }
+    if (searchParams.get('urgent') === '1') {
+      setUrgentOnly(true);
+    }
+  }, [searchParams]);
+
+  // Load current logged-in user (optional, for prefilling name & showing owner proposal actions)
+  useEffect(() => {
+    const token = localStorage.getItem('authToken');
+    if (!token) return;
+    fetch('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } })
+      .then((r) => r.json())
+      .then((res) => {
+        if (res?.success && res.data) {
+          setCurrentUser({ id: res.data.id, role: res.data.role, name: res.data.name });
+          if (res.data.name) setQuoteWorkerName(res.data.name);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const fetchJobs = async (customSearchOverride?: string) => {
     try {
@@ -91,10 +127,10 @@ const JobBoard: React.FC = () => {
         setJobs(output.data);
         setError('');
       } else {
-        setError('ডাটাবেজ থেকে জব লোড করতে ব্যর্থ হয়েছে।');
+        setError(isBN ? 'ডাটাবেজ থেকে জব লোড করতে ব্যর্থ হয়েছে।' : 'Failed to load job listings.');
       }
     } catch {
-      setError('সার্ভার যোগাযোগে ত্রুটি ঘটেছে।');
+      setError(isBN ? 'সার্ভার যোগাযোগে ত্রুটি ঘটেছে।' : 'Server communication error.');
     } finally {
       setLoading(false);
     }
@@ -105,9 +141,9 @@ const JobBoard: React.FC = () => {
     fetch('/api/analytics/ping', { method: 'POST' }).catch(() => {});
   }, [category, selectedDivision, selectedDistrict]);
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    fetchJobs();
+  const handleJobSearch = (query: string) => {
+    setSearch(query);
+    fetchJobs(query);
   };
 
   const handleResetFilters = () => {
@@ -115,7 +151,103 @@ const JobBoard: React.FC = () => {
     setCategory('');
     setSelectedDivision('');
     setSelectedDistrict('');
+    setUrgentOnly(false);
     fetchJobs('');
+  };
+
+  const handleClosePostModal = () => {
+    setPostModalOpen(false);
+    if (searchParams.get('post') === '1') {
+      const next = new URLSearchParams(searchParams);
+      next.delete('post');
+      setSearchParams(next, { replace: true });
+    }
+  };
+
+  const openQuoteModal = (job: Job) => {
+    setQuoteTargetJob(job);
+    setQuoteBudget('');
+    setQuoteTimeline(isBN ? 'আজই / কাজ দেখে সময় ঠিক' : 'Today / Flexible');
+    setQuoteMessage('');
+    setQuoteFeedback(null);
+  };
+
+  const handleSubmitQuote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!quoteTargetJob) return;
+    if (!quoteBudget.trim() || !quoteMessage.trim()) {
+      setQuoteFeedback({
+        type: 'err',
+        text: isBN ? 'দয়া করে প্রস্তাবিত দর ও কাজের বিবরণ লিখুন।' : 'Please enter proposed budget and message.',
+      });
+      return;
+    }
+
+    setQuoteSubmitting(true);
+    setQuoteFeedback(null);
+    try {
+      const token = localStorage.getItem('authToken');
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const res = await fetch(`/api/jobs/${quoteTargetJob.id}/proposals`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          workerName: quoteWorkerName.trim() || (isBN ? 'দক্ষ কর্মী' : 'Skilled Worker'),
+          proposedBudget: quoteBudget.trim(),
+          estimatedTime: quoteTimeline.trim() || (isBN ? 'কাজের ধরন অনুযায়ী' : 'Flexible'),
+          message: quoteMessage.trim(),
+          workerPhone: quotePhone.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (data?.success && data.data) {
+        setJobs((prev) => prev.map((j) => (j.id === quoteTargetJob.id ? data.data : j)));
+        setExpandedProposals((prev) => ({ ...prev, [quoteTargetJob.id]: true }));
+        setQuoteFeedback({
+          type: 'ok',
+          text: isBN ? 'আপনার প্রস্তাবটি সফলভাবে পাঠানো হয়েছে!' : 'Your proposal was submitted!',
+        });
+        window.setTimeout(() => {
+          setQuoteTargetJob(null);
+          setQuoteFeedback(null);
+        }, 900);
+      } else {
+        setQuoteFeedback({
+          type: 'err',
+          text: data?.message || (isBN ? 'প্রস্তাব পাঠানো যায়নি।' : 'Failed to submit proposal.'),
+        });
+      }
+    } catch {
+      setQuoteFeedback({
+        type: 'err',
+        text: isBN ? 'সার্ভারের সাথে সংযোগ ব্যর্থ হয়েছে।' : 'Server connection error.',
+      });
+    } finally {
+      setQuoteSubmitting(false);
+    }
+  };
+
+  const handleUpdateProposalStatus = async (
+    jobId: string,
+    proposalId: string,
+    status: JobProposal['status']
+  ) => {
+    try {
+      const ownerPhone = localStorage.getItem('mh_last_track_query') || '';
+      const res = await fetch(`/api/jobs/${jobId}/proposals/${proposalId}`, {
+        method: 'PATCH',
+        headers: getActorHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ status, ownerPhone }),
+      });
+      const data = await res.json();
+      if (data?.success && data.data) {
+        setJobs((prev) => prev.map((j) => (j.id === jobId ? { ...j, proposals: data.data.proposals } : j)));
+      }
+    } catch {
+      // Ignore error
+    }
   };
 
   const districtsAvailable = selectedDivision
@@ -128,33 +260,41 @@ const JobBoard: React.FC = () => {
         {/* Banner Section */}
         <div className="mb-8 p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-teal-700 to-emerald-600 text-white shadow-xl flex flex-col md:flex-row justify-between items-start md:items-center relative overflow-hidden">
           <div className="relative z-10 max-w-2xl">
-            <span className="inline-block px-3 py-1 bg-white/20 text-[10px] font-black uppercase tracking-widest rounded-lg mb-3 font-bangla">
-              {isBN ? 'লাইভ কাজের নোটিশ বোর্ড' : 'Live Job Board'}
-            </span>
+            <p className="text-xs font-bold uppercase tracking-widest text-teal-100 mb-2 font-bangla">
+              {isBN ? 'কাজের নোটিশ বোর্ড' : 'Citizen Job Board'}
+            </p>
             <h1 className="text-2xl sm:text-4xl font-black mb-2 leading-tight font-bangla">
-              {isBN ? 'লাইভ কাজের চাহিদা ও ঠিকাদারি বোর্ড' : 'Live Job Listings & Needs'}
+              {isBN ? 'কাজের চাহিদা ও ঠিকাদারি বোর্ড' : 'Live Job Listings & Needs'}
             </h1>
             <p className="text-xs sm:text-sm text-teal-50 font-medium font-bangla">
               {isBN
-                ? 'কুষ্টিয়া সহ সারাদেশের ৬৪ জেলা থেকে সরাসরি পোস্ট করা কাজের বিবরণ দেখুন। লগইন ছাড়াই কাজ পোস্ট করুন এবং নিরাপদ ইন-অ্যাপ চ্যাটে যোগাযোগ করুন।'
-                : 'Browse direct local job requirements across Kushtia and 64 districts. Post jobs without login and connect via safe in-app chat.'}
+                ? 'কুষ্টিয়া সহ সারাদেশের ৬৪ জেলা থেকে সরাসরি পোস্ট করা কাজের বিবরণ দেখুন। লগইন ছাড়াই কাজ পোস্ট করুন এবং সরাসরি কাজের প্রস্তাব পাঠান।'
+                : 'Browse direct local job requirements across Kushtia and 64 districts. Post jobs without login and submit work quotes directly.'}
             </p>
           </div>
-          <div className="mt-4 md:mt-0 relative z-10 flex gap-3">
+          <div className="mt-4 md:mt-0 relative z-10 flex flex-wrap gap-2.5">
             <button
               type="button"
               onClick={() => setPostModalOpen(true)}
-              className="px-5 py-2.5 bg-white text-teal-800 hover:bg-teal-50 rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-md active:scale-95 flex items-center gap-2 cursor-pointer font-bangla"
+              className="px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-md active:scale-95 flex items-center gap-2 cursor-pointer font-bangla"
             >
               <PlusCircle className="w-4 h-4" />
-              <span>{isBN ? 'কাজ পোস্ট করুন (লগইন ছাড়াই)' : 'Post Job (No Login Needed)'}</span>
+              <span>{isBN ? 'ফ্রি কাজ পোস্ট (লগইন ছাড়াই)' : 'Post Free Job (No Login)'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTrackerOpen(true)}
+              className="px-4 py-2.5 bg-teal-900/50 hover:bg-teal-900/70 text-white border border-white/25 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer font-bangla"
+            >
+              <PackageSearch className="w-4 h-4" />
+              <span>{isBN ? 'আমার জব ট্র্যাক' : 'Track My Job'}</span>
             </button>
           </div>
         </div>
 
         {/* Kushtia Flagship Area Quick Chips */}
         <div className="mb-6 bg-white dark:bg-gray-850 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-bold text-teal-700 dark:text-teal-400 font-bangla mr-1 flex items-center gap-1">
+          <span className="text-xs font-bold text-teal-800 dark:text-teal-400 font-bangla mr-1 flex items-center gap-1">
             <MapPin className="w-3.5 h-3.5" />
             {isBN ? 'কুষ্টিয়া দ্রুত ফিল্টার:' : 'Kushtia Quick Filter:'}
           </span>
@@ -172,52 +312,64 @@ const JobBoard: React.FC = () => {
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold font-bangla transition-colors cursor-pointer ${
                   active
                     ? 'bg-teal-700 text-white'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-teal-50 dark:hover:bg-teal-950/40'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 hover:bg-teal-50 dark:hover:bg-teal-950/40'
                 }`}
               >
                 {isBN ? area.bn : area.en}
               </button>
             );
           })}
+
+          <button
+            type="button"
+            onClick={() => setUrgentOnly((v) => !v)}
+            className={`ml-auto px-3 py-1.5 rounded-xl text-xs font-bold font-bangla transition-colors cursor-pointer border inline-flex items-center gap-1.5 ${
+              urgentOnly
+                ? 'bg-amber-600 text-white border-amber-600'
+                : 'bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-800 hover:bg-amber-100'
+            }`}
+          >
+            <Zap className="w-3.5 h-3.5" />
+            <span>{isBN ? 'জরুরি কাজ (২ ঘণ্টায়)' : 'Urgent Jobs (2h)'}</span>
+          </button>
         </div>
 
         {/* Bento Board Layout / Filters Row */}
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start">
           {/* Left Filters */}
-          <div className="lg:col-span-1 p-5 rounded-2xl bg-white dark:bg-gray-850 border border-gray-100 dark:border-gray-800 shadow-sm space-y-5">
-            <div className="pb-3 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center">
-              <span className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-gray-200 font-bangla">
+          <div className="lg:col-span-1 p-5 rounded-2xl bg-white dark:bg-gray-850 border border-slate-200 dark:border-gray-800 shadow-sm space-y-5">
+            <div className="pb-3 border-b border-slate-200 dark:border-gray-800 flex justify-between items-center">
+              <span className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-gray-100 font-bangla">
                 {isBN ? 'ফিল্টার সমূহ' : 'Filter Options'}
               </span>
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="text-[10px] font-bold text-teal-700 dark:text-teal-400 hover:underline cursor-pointer"
+                className="text-xs font-bold text-teal-800 dark:text-teal-400 hover:underline cursor-pointer font-bangla"
               >
                 {isBN ? 'সব মুছুন' : 'Clear All'}
               </button>
             </div>
 
-            <form onSubmit={handleSearchSubmit} className="space-y-1">
-              <label className="text-[10px] font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 font-bangla">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 font-bangla">
                 {isBN ? 'এলাকা বা কাজের নাম লিখুন' : 'Area or Keyword'}
               </label>
-              <div className="relative">
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder={isBN ? 'কুষ্টিয়া, ভেড়ামারা, ওয়েল্ডিং...' : 'e.g. Kushtia, Wiring...'}
-                  className="w-full pl-3 pr-8 py-2 border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-slate-900 text-xs font-semibold rounded-xl text-slate-900 dark:text-gray-100 focus:outline-none focus:border-emerald-500"
-                />
-                <button type="submit" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-600 dark:text-slate-300 hover:text-emerald-600 cursor-pointer">
-                  <Search className="w-4 h-4" />
-                </button>
-              </div>
-            </form>
+              <SearchBarWithHistory
+                variant="compact"
+                showSubmitButton
+                storageKey="mph_job_search_history_v1"
+                value={search}
+                onChange={setSearch}
+                onSearch={handleJobSearch}
+                onClear={() => fetchJobs('')}
+                placeholder={isBN ? 'কুষ্টিয়া, ভেড়ামারা, ওয়েল্ডিং...' : 'e.g. Kushtia, Wiring...'}
+                ariaLabel={isBN ? 'কাজের তালিকা অনুসন্ধান' : 'Search jobs'}
+              />
+            </div>
 
             <div className="space-y-1">
-              <label className="text-[10px] font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 font-bangla">
+              <label className="text-xs font-bold text-slate-800 dark:text-slate-200 font-bangla">
                 {isBN ? 'বিভাগ (Division)' : 'Select Division'}
               </label>
               <select
@@ -226,7 +378,7 @@ const JobBoard: React.FC = () => {
                   setSelectedDivision(e.target.value);
                   setSelectedDistrict('');
                 }}
-                className="w-full px-2 py-2 bg-gray-50 dark:bg-slate-900 text-xs font-semibold rounded-xl border border-gray-200 dark:border-gray-700 text-slate-900 dark:text-gray-100 focus:outline-none"
+                className="w-full px-2.5 py-2 bg-gray-50 dark:bg-slate-900 text-xs font-semibold rounded-xl border border-gray-200 dark:border-gray-700 text-slate-900 dark:text-gray-100 focus:outline-none"
               >
                 <option value="">{isBN ? 'সকল বিভাগ (৬৪ জেলা)' : 'All Divisions'}</option>
                 {DIVISIONS_LIST.map((div) => (
@@ -238,14 +390,14 @@ const JobBoard: React.FC = () => {
             </div>
 
             <div className="space-y-1">
-              <label className="text-[10px] font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 font-bangla">
+              <label className="text-xs font-bold text-slate-800 dark:text-slate-200 font-bangla">
                 {isBN ? 'জেলা (District)' : 'Select District'}
               </label>
               <select
                 value={selectedDistrict}
                 onChange={(e) => setSelectedDistrict(e.target.value)}
                 disabled={!selectedDivision}
-                className="w-full px-2 py-2 bg-gray-50 dark:bg-slate-900 text-xs font-semibold rounded-xl border border-gray-200 dark:border-gray-700 text-slate-900 dark:text-gray-100 focus:outline-none disabled:opacity-50"
+                className="w-full px-2.5 py-2 bg-gray-50 dark:bg-slate-900 text-xs font-semibold rounded-xl border border-gray-200 dark:border-gray-700 text-slate-900 dark:text-gray-100 focus:outline-none disabled:opacity-50"
               >
                 <option value="">{isBN ? 'সকল জেলা' : 'All Districts'}</option>
                 {districtsAvailable.map((dist, idx) => (
@@ -257,13 +409,13 @@ const JobBoard: React.FC = () => {
             </div>
 
             <div className="space-y-1">
-              <label className="text-[10px] font-black uppercase tracking-wider text-slate-800 dark:text-slate-200 font-bangla">
+              <label className="text-xs font-bold text-slate-800 dark:text-slate-200 font-bangla">
                 {isBN ? 'কাজের ক্যাটাগরি' : 'Select Category'}
               </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full px-2 py-2 bg-gray-50 dark:bg-slate-900 text-xs font-semibold rounded-xl border border-gray-200 dark:border-gray-700 text-slate-900 dark:text-gray-100 focus:outline-none font-bangla"
+                className="w-full px-2.5 py-2 bg-gray-50 dark:bg-slate-900 text-xs font-semibold rounded-xl border border-gray-200 dark:border-gray-700 text-slate-900 dark:text-gray-100 focus:outline-none font-bangla"
               >
                 <option value="">{isBN ? 'সকল কাজের ধরণ' : 'All Trade Categories'}</option>
                 {groupedCats.map(({ group, items }) => (
@@ -281,7 +433,7 @@ const JobBoard: React.FC = () => {
             <button
               type="button"
               onClick={() => fetchJobs()}
-              className="w-full py-2.5 bg-teal-700 hover:bg-teal-800 active:scale-95 transition-all text-white font-black uppercase tracking-widest text-[10px] rounded-xl cursor-pointer font-bangla"
+              className="w-full py-2.5 bg-teal-700 hover:bg-teal-800 active:scale-95 transition-all text-white font-bold text-xs rounded-xl cursor-pointer font-bangla"
             >
               {isBN ? 'সার্চ এপ্লাই করুন' : 'Apply Search'}
             </button>
@@ -296,24 +448,24 @@ const JobBoard: React.FC = () => {
                 <JobCardSkeleton />
               </div>
             ) : error ? (
-              <div className="p-8 text-center bg-red-50 dark:bg-red-950/20 text-red-600 dark:text-red-400 rounded-2xl border border-red-100 dark:border-red-900/30">
-                <span className="text-xs font-bold">{error}</span>
+              <div className="p-8 text-center bg-red-50 dark:bg-red-950/20 text-red-700 dark:text-red-400 rounded-2xl border border-red-200 dark:border-red-900/30">
+                <span className="text-xs font-bold font-bangla">{error}</span>
               </div>
-            ) : jobs.length === 0 ? (
-              <div className="p-16 text-center bg-white dark:bg-gray-850 rounded-2xl border border-gray-100 dark:border-gray-800">
-                <Briefcase className="w-12 h-12 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
-                <h3 className="text-base font-black text-gray-900 dark:text-white mb-1 font-bangla">
-                  {isBN ? 'কোন কাজের চাহিদা খুঁজে পাওয়া যায়নি' : 'No Active Job Postings'}
+            ) : (urgentOnly ? jobs.filter((j) => j.isUrgent) : jobs).length === 0 ? (
+              <div className="p-16 text-center bg-white dark:bg-gray-850 rounded-2xl border border-slate-200 dark:border-gray-800">
+                <Briefcase className="w-12 h-12 text-slate-500 dark:text-slate-400 mx-auto mb-4" />
+                <h3 className="text-base font-black text-slate-900 dark:text-white mb-1 font-bangla">
+                  {isBN ? 'কোনো কাজের চাহিদা খুঁজে পাওয়া যায়নি' : 'No Active Job Postings'}
                 </h3>
-                <p className="text-xs text-gray-400 dark:text-gray-500 font-semibold max-w-sm mx-auto mb-4 font-bangla">
+                <p className="text-xs text-slate-700 dark:text-slate-300 font-semibold max-w-sm mx-auto mb-4 font-bangla">
                   {isBN
                     ? 'আপনার নির্বাচিত এলাকায় এই মুহূর্তে কোনো পোস্ট করা কাজ নেই। নতুন কাজ পোস্ট করতে পারেন।'
-                    : 'Currently there are no dynamic jobs in this specific division or trade field.'}
+                    : 'Currently there are no jobs matching this division or trade filter.'}
                 </p>
                 <button
                   type="button"
                   onClick={handleResetFilters}
-                  className="px-4 py-2 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 rounded-xl text-xs font-bold hover:bg-gray-200 transition-colors cursor-pointer"
+                  className="px-4 py-2 bg-slate-100 dark:bg-gray-800 text-slate-800 dark:text-gray-200 rounded-xl text-xs font-bold hover:bg-slate-200 transition-colors cursor-pointer font-bangla"
                 >
                   {isBN ? 'সকল ফিল্টার রিসেট' : 'Reset All Filters'}
                 </button>
@@ -321,31 +473,54 @@ const JobBoard: React.FC = () => {
             ) : (
               <div className="space-y-4">
                 <div className="flex justify-between items-center px-2">
-                  <span className="text-xs font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest font-bangla">
-                    {isBN ? `${jobs.length}টি লাইভ সচল কাজ পাওয়া গেছে` : `${jobs.length} Active Jobs Streaming`}
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200 font-bangla">
+                    {isBN
+                      ? `${toBengaliDigits((urgentOnly ? jobs.filter((j) => j.isUrgent) : jobs).length)}টি সচল কাজ পাওয়া গেছে`
+                      : `${(urgentOnly ? jobs.filter((j) => j.isUrgent) : jobs).length} Active Jobs Available`}
                   </span>
                 </div>
 
-                {jobs.map((job) => {
+                {(urgentOnly ? jobs.filter((j) => j.isUrgent) : jobs).map((job) => {
                   const isPhoneRedacted =
                     !job.contactPhone || job.contactPhone.includes('সুরক্ষিত');
                   const catDisplay =
                     categoryKeys.find((c) => c.key === job.category)?.[isBN ? 'bn' : 'en'] ||
                     t('jobCategories', job.category);
+                  const proposals = job.proposals || [];
+                  const isExpanded = Boolean(expandedProposals[job.id]);
+                  const activeGuestId = ensureGuestIdentity().guestId;
+                  const savedGuestId = localStorage.getItem('guestId') || activeGuestId;
+                  const trackedPhoneDigits = (localStorage.getItem('mh_last_track_query') || '').replace(/\D/g, '');
+                  const canManageProposals = Boolean(
+                    (currentUser && (currentUser.role === 'admin' || currentUser.id === job.userId)) ||
+                      (savedGuestId && savedGuestId === job.userId) ||
+                      (trackedPhoneDigits.length >= 6 && `guest_${trackedPhoneDigits}` === job.userId)
+                  );
 
                   return (
                     <div
                       key={job.id}
-                      className="p-6 bg-white dark:bg-gray-850 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm hover:shadow-lg transition-all duration-300 flex flex-col justify-between"
+                      className={`p-6 bg-white dark:bg-gray-850 rounded-2xl border shadow-sm hover:shadow-md transition-all duration-300 flex flex-col justify-between ${
+                        job.isUrgent
+                          ? 'border-amber-400 dark:border-amber-700'
+                          : 'border-slate-200 dark:border-gray-800'
+                      }`}
                     >
                       <div>
-                        <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
-                          <div className="flex items-center gap-2">
-                            <span className="px-2.5 py-1 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/30 text-[10px] font-black rounded-lg font-bangla">
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold font-bangla">
+                            {job.isUrgent && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-600 text-white text-[11px] font-extrabold">
+                                <Zap className="w-3 h-3" />
+                                <span>{isBN ? 'জরুরি (২ ঘণ্টায়)' : 'Urgent (2h)'}</span>
+                              </span>
+                            )}
+                            <span className="text-emerald-800 dark:text-emerald-400">
                               {catDisplay}
                             </span>
-                            <span className="px-2.5 py-1 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border border-blue-100/35 dark:border-blue-900/20 text-[10px] font-black rounded-lg flex items-center gap-1 font-bangla">
-                              <MapPin className="w-3 h-3" />
+                            <span aria-hidden="true" className="text-slate-400">·</span>
+                            <span className="text-slate-800 dark:text-slate-200 inline-flex items-center gap-1">
+                              <MapPin className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
                               <span>
                                 {[job.union, job.thana, job.serviceArea, job.district]
                                   .filter(Boolean)
@@ -353,41 +528,52 @@ const JobBoard: React.FC = () => {
                               </span>
                             </span>
                           </div>
-                          <span className="text-[10px] text-slate-700 dark:text-slate-300 font-semibold flex items-center gap-1">
-                            <Calendar className="w-3 h-3" />
+                          <span className="text-xs text-slate-700 dark:text-slate-300 font-semibold flex items-center gap-1">
+                            <Calendar className="w-3.5 h-3.5" />
                             <span>{new Date(job.createdAt).toLocaleDateString(isBN ? 'bn-BD' : 'en-US')}</span>
                           </span>
                         </div>
 
-                        <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white mb-2 tracking-tight leading-snug font-bangla">
+                        <h2 className="text-base sm:text-lg font-black text-slate-950 dark:text-white mb-2 tracking-tight leading-snug font-bangla">
                           {job.title}
                         </h2>
-                        <p className="text-xs text-slate-700 dark:text-slate-300 font-semibold mb-4 leading-relaxed font-bangla whitespace-pre-line">
+                        <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 font-medium mb-4 leading-relaxed font-bangla whitespace-pre-line">
                           {job.description}
                         </p>
                       </div>
 
-                      <div className="pt-4 border-t border-gray-100 dark:border-gray-800 flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
+                      <div className="pt-4 border-t border-slate-100 dark:border-gray-800 flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
                         <div className="flex flex-col">
-                          <span className="text-[10px] text-slate-700 dark:text-slate-300 font-extrabold uppercase tracking-widest font-bangla">
+                          <span className="text-xs text-slate-700 dark:text-slate-300 font-bold font-bangla">
                             {isBN ? 'প্রস্তাবিত বাজেট / বেতন' : 'Offered Budget'}
                           </span>
-                          <span className="text-sm font-black text-emerald-600 dark:text-emerald-400 flex items-center gap-0.5">
+                          <span className="text-sm font-black text-emerald-700 dark:text-emerald-400 flex items-center gap-0.5 tabular-nums">
                             <DollarSign className="w-3.5 h-3.5 shrink-0" />
                             <span>{job.budget}</span>
                           </span>
                         </div>
 
                         <div className="w-full sm:w-auto flex flex-wrap items-center gap-2">
-                          <div className="text-left sm:text-right text-[10px] text-slate-700 dark:text-slate-300 font-bold mr-2">
-                            <span className="block font-black text-slate-700 dark:text-slate-300 text-xs font-bangla">
+                          <div className="text-left sm:text-right text-xs text-slate-700 dark:text-slate-300 font-bold mr-2">
+                            <span className="block font-black text-slate-900 dark:text-slate-100 text-xs font-bangla">
                               {job.postedByName}
                             </span>
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bangla">
-                              {isPhoneRedacted && <Lock className="w-2.5 h-2.5 text-amber-500" />}
+                            <span className="inline-flex items-center gap-1 text-xs font-bangla">
+                              {isPhoneRedacted && <Lock className="w-3 h-3 text-amber-600" />}
                               <span>{job.contactPhone}</span>
                             </span>
                           </div>
+
+                          {job.status === 'open' && (
+                            <button
+                              type="button"
+                              onClick={() => openQuoteModal(job)}
+                              className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white font-bold text-xs rounded-xl inline-flex items-center gap-1.5 cursor-pointer font-bangla transition-colors"
+                            >
+                              <Send className="w-3.5 h-3.5" />
+                              <span>{isBN ? 'কাজের প্রস্তাব পাঠান' : 'Submit Quote'}</span>
+                            </button>
+                          )}
 
                           <button
                             type="button"
@@ -400,24 +586,124 @@ const JobBoard: React.FC = () => {
                                 title: job.title,
                               })
                             }
-                            className="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white font-black text-xs rounded-xl text-center active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer font-bangla"
+                            className="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs rounded-xl text-center active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer font-bangla"
                           >
                             <MessageSquare className="w-3.5 h-3.5" />
                             <span>
-                              {isBN ? 'ইন-অ্যাপ চ্যাট ও কল রিকোয়েস্ট' : 'In-App Chat & Call Request'}
+                              {isBN ? 'ইন-অ্যাপ চ্যাট' : 'In-App Chat'}
                             </span>
                           </button>
 
                           {!isPhoneRedacted && (
                             <a
                               href={`tel:${job.contactPhone}`}
-                              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs rounded-xl text-center active:scale-95 transition-all inline-flex items-center gap-1 font-bangla"
+                              className="px-4 py-2 bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs rounded-xl text-center active:scale-95 transition-all inline-flex items-center gap-1 font-bangla"
                             >
                               <PhoneCall className="w-3.5 h-3.5" />
                               <span>{isBN ? 'কল করুন' : 'Call'}</span>
                             </a>
                           )}
                         </div>
+                      </div>
+
+                      {/* Submitted Worker Proposals Bar */}
+                      <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedProposals((prev) => ({ ...prev, [job.id]: !prev[job.id] }))
+                          }
+                          className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-800 dark:text-teal-400 hover:underline cursor-pointer font-bangla"
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                          <span>
+                            {isBN
+                              ? `জমা পড়া কাজের প্রস্তাব (${toBengaliDigits(proposals.length)}টি)`
+                              : `Submitted Proposals (${proposals.length})`}
+                          </span>
+                          {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                        </button>
+
+                        {isExpanded && (
+                          <div className="mt-3 space-y-2.5">
+                            {proposals.length === 0 ? (
+                              <p className="text-xs text-slate-700 dark:text-slate-300 font-bangla">
+                                {isBN
+                                  ? 'এখনও কোনো কর্মী প্রস্তাব পাঠাননি। প্রথম হিসেবে নিজের দর ও সময় উল্লেখ করে প্রস্তাব দিন।'
+                                  : 'No proposals yet. Submit the first quote with your rate and timeline.'}
+                              </p>
+                            ) : (
+                              proposals.map((prop) => (
+                                <div
+                                  key={prop.id}
+                                  className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                                >
+                                  <div className="space-y-1">
+                                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-bangla">
+                                      {prop.workerSlug ? (
+                                        <Link
+                                          to={`/workers/${prop.workerSlug}`}
+                                          className="font-bold text-teal-800 dark:text-teal-400 hover:underline"
+                                        >
+                                          {prop.workerName}
+                                        </Link>
+                                      ) : (
+                                        <span className="font-bold text-slate-950 dark:text-white">
+                                          {prop.workerName}
+                                        </span>
+                                      )}
+                                      <span aria-hidden="true" className="text-slate-400">·</span>
+                                      <span className="font-black text-emerald-700 dark:text-emerald-400 tabular-nums">
+                                        {prop.proposedBudget}
+                                      </span>
+                                      <span aria-hidden="true" className="text-slate-400">·</span>
+                                      <span className="text-slate-700 dark:text-slate-300">
+                                        {prop.estimatedTime}
+                                      </span>
+                                      {prop.status !== 'pending' && (
+                                        <>
+                                          <span aria-hidden="true" className="text-slate-400">·</span>
+                                          <span className="font-bold text-teal-800 dark:text-teal-300 inline-flex items-center gap-1">
+                                            <CheckCircle2 className="w-3.5 h-3.5" />
+                                            {prop.status === 'accepted'
+                                              ? isBN
+                                                ? 'নির্বাচিত'
+                                                : 'Accepted'
+                                              : isBN
+                                              ? 'শর্টলিস্টেড'
+                                              : 'Shortlisted'}
+                                          </span>
+                                        </>
+                                      )}
+                                    </div>
+                                    <p className="text-xs text-slate-800 dark:text-slate-200 font-bangla">
+                                      {prop.message}
+                                    </p>
+                                  </div>
+
+                                  {canManageProposals && (
+                                    <div className="flex items-center gap-2 shrink-0">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleUpdateProposalStatus(job.id, prop.id, 'shortlisted')}
+                                        className="px-2.5 py-1 rounded-lg border border-teal-600 text-teal-800 dark:text-teal-300 text-xs font-bold hover:bg-teal-50 dark:hover:bg-teal-950/30 cursor-pointer font-bangla"
+                                      >
+                                        {isBN ? 'শর্টলিস্ট' : 'Shortlist'}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleUpdateProposalStatus(job.id, prop.id, 'accepted')}
+                                        className="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer font-bangla"
+                                      >
+                                        {isBN ? 'নির্বাচন' : 'Accept'}
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                              ))
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
                   );
@@ -428,9 +714,147 @@ const JobBoard: React.FC = () => {
         </div>
       </div>
 
+      {/* Submit Quote / Proposal Modal */}
+      {quoteTargetJob && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-white dark:bg-gray-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-black text-slate-950 dark:text-white font-bangla">
+                  {isBN ? 'কাজের প্রস্তাব পাঠান' : 'Submit Work Proposal'}
+                </h3>
+                <p className="text-xs text-slate-700 dark:text-slate-300 font-bangla mt-0.5 line-clamp-1">
+                  {quoteTargetJob.title}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setQuoteTargetJob(null)}
+                aria-label="Close quote modal"
+                className="p-1.5 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {quoteFeedback && (
+              <div
+                className={`p-3 rounded-xl text-xs font-bold font-bangla ${
+                  quoteFeedback.type === 'ok'
+                    ? 'bg-emerald-50 text-emerald-900 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300'
+                    : 'bg-rose-50 text-rose-900 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300'
+                }`}
+              >
+                {quoteFeedback.text}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmitQuote} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1 font-bangla">
+                  {isBN ? 'আপনার নাম / প্রতিষ্ঠানের নাম' : 'Your Name / Trade Name'}
+                </label>
+                <input
+                  type="text"
+                  value={quoteWorkerName}
+                  onChange={(e) => setQuoteWorkerName(e.target.value)}
+                  placeholder={isBN ? 'যেমন: মো. করিম ইলেকট্রিশিয়ান' : 'e.g. Karim Electrical'}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1 font-bangla">
+                    {isBN ? 'প্রস্তাবিত দর *' : 'Proposed Rate *'}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={quoteBudget}
+                    onChange={(e) => setQuoteBudget(e.target.value)}
+                    placeholder={isBN ? 'যেমন: ১,২০০ টাকা' : 'e.g. 1,200 BDT'}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1 font-bangla">
+                    {isBN ? 'সম্ভাব্য সময়' : 'Estimated Time'}
+                  </label>
+                  <input
+                    type="text"
+                    value={quoteTimeline}
+                    onChange={(e) => setQuoteTimeline(e.target.value)}
+                    placeholder={isBN ? 'যেমন: আজ বিকেল / ১ দিন' : 'e.g. Today / 1 day'}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-900 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1 font-bangla">
+                  {isBN ? 'অভিজ্ঞতা ও কাজের সংক্ষিপ্ত বিবরণ *' : 'Experience & Work Note *'}
+                </label>
+                <textarea
+                  required
+                  rows={3}
+                  value={quoteMessage}
+                  onChange={(e) => setQuoteMessage(e.target.value)}
+                  placeholder={
+                    isBN
+                      ? 'এই কাজটিতে আপনার অভিজ্ঞতা এবং কীভাবে কাজটি করবেন সংক্ষেপে লিখুন...'
+                      : 'Briefly explain your experience and approach for this job...'
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1 font-bangla">
+                  {isBN ? 'ফোন নম্বর (শুধু জবদাতা ও অ্যাডমিন দেখবেন)' : 'Phone (Visible only to job owner & admin)'}
+                </label>
+                <input
+                  type="tel"
+                  value={quotePhone}
+                  onChange={(e) => setQuotePhone(e.target.value)}
+                  placeholder="017XXXXXXXX"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setQuoteTargetJob(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200 cursor-pointer font-bangla"
+                >
+                  {isBN ? 'বাতিল' : 'Cancel'}
+                </button>
+                <button
+                  type="submit"
+                  disabled={quoteSubmitting}
+                  className="px-5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer font-bangla"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>
+                    {quoteSubmitting
+                      ? isBN
+                        ? 'পাঠানো হচ্ছে...'
+                        : 'Sending...'
+                      : isBN
+                      ? 'প্রস্তাব পাঠান'
+                      : 'Send Proposal'}
+                  </span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       <QuickJobModal
         isOpen={postModalOpen}
-        onClose={() => setPostModalOpen(false)}
+        onClose={handleClosePostModal}
         onJobCreated={() => fetchJobs()}
       />
 
@@ -449,6 +873,10 @@ const JobBoard: React.FC = () => {
           }
         />
       )}
+      <GuestTrackerModal
+        isOpen={trackerOpen}
+        onClose={() => setTrackerOpen(false)}
+      />
     </div>
   );
 };

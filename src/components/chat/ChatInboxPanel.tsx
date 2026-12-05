@@ -31,6 +31,7 @@ const ChatInboxPanel: React.FC = () => {
   const [loadingMsgs, setLoadingMsgs] = useState(false);
   const [sending, setSending] = useState(false);
   const [requestingCall, setRequestingCall] = useState(false);
+  const [grantingCall, setGrantingCall] = useState(false);
   const [warningMsg, setWarningMsg] = useState('');
   const [callStatusMsg, setCallStatusMsg] = useState('');
   const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -95,7 +96,13 @@ const ChatInboxPanel: React.FC = () => {
         }
       }
       if (activeConv && msg.conversationId === activeConv.id) {
-        setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
+        setMessages((prev) =>
+          prev.some((m) => m.id === msg.id)
+            ? prev
+            : [...prev, msg].sort(
+                (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+              )
+        );
       }
     });
 
@@ -214,6 +221,45 @@ const ChatInboxPanel: React.FC = () => {
     }
   };
 
+  const handleGrantCall = async () => {
+    if (!activeConv || grantingCall) return;
+    setGrantingCall(true);
+    setWarningMsg('');
+    try {
+      const res = await fetch(`/api/chats/${encodeURIComponent(activeConv.id)}/grant-call`, {
+        method: 'POST',
+        headers: getActorHeaders({ 'Content-Type': 'application/json' }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        const nextConv = data.data?.conversation || data.conversation;
+        if (nextConv) {
+          setActiveConv(nextConv);
+          setConversations((prev) =>
+            prev.map((c) => (c.id === nextConv.id ? nextConv : c))
+          );
+        }
+        if (data.data?.message) {
+          setMessages((prev) =>
+            prev.some((m) => m.id === data.data.message.id) ? prev : [...prev, data.data.message]
+          );
+        }
+        setCallStatusMsg(
+          isBN
+            ? 'সরাসরি কল নম্বর শেয়ার করা হয়েছে! গ্রাহক এখন ফোন করতে পারবেন।'
+            : 'Phone number shared! The customer can now call you directly.'
+        );
+        refreshChats();
+      } else {
+        setWarningMsg(data.message || (isBN ? 'কল অনুমতি দেওয়া যায়নি।' : 'Failed to unlock call.'));
+      }
+    } catch {
+      setWarningMsg(isBN ? 'কল অনুমতি দেওয়া যায়নি।' : 'Failed to unlock call.');
+    } finally {
+      setGrantingCall(false);
+    }
+  };
+
   const getOtherParticipant = (conv: ChatConversation) =>
     conv.participants.find((p) => p.id !== actorId) || conv.participants[0];
 
@@ -277,7 +323,7 @@ const ChatInboxPanel: React.FC = () => {
                   onClick={() => selectConversation(conv)}
                   className={`w-full text-left p-4 transition-colors cursor-pointer ${
                     isActive
-                      ? 'bg-teal-50/80 dark:bg-teal-950/30 border-l-4 border-teal-600'
+                      ? 'bg-teal-50/80 dark:bg-teal-950/30 ring-1 ring-inset ring-teal-500/40'
                       : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
                   }`}
                 >
@@ -333,14 +379,30 @@ const ChatInboxPanel: React.FC = () => {
                   {canViewActivePhone && otherPhone ? (
                     <a
                       href={`tel:${otherPhone}`}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap"
                     >
                       <PhoneCall className="w-3.5 h-3.5" />
                       <span>{otherPhone}</span>
                     </a>
                   ) : !isPremiumViewer && !isAdminViewer ? (
-                    activeConv.callRequested ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 text-xs font-bold font-bangla">
+                    Boolean(localStorage.getItem('authToken')) &&
+                    activeConv.callRequested &&
+                    activeConv.callRequestedBy !== actorId ? (
+                      <button
+                        type="button"
+                        onClick={handleGrantCall}
+                        disabled={grantingCall}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold cursor-pointer disabled:opacity-50 font-bangla whitespace-nowrap"
+                      >
+                        {grantingCall ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <PhoneCall className="w-3.5 h-3.5" />
+                        )}
+                        <span>{isBN ? 'নম্বর শেয়ার করুন' : 'Share Number'}</span>
+                      </button>
+                    ) : activeConv.callRequested ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 text-xs font-bold font-bangla whitespace-nowrap">
                         <Lock className="w-3.5 h-3.5" />
                         <span>{isBN ? 'কল অনুমোদন পেন্ডিং' : 'Approval Pending'}</span>
                       </span>
@@ -349,7 +411,7 @@ const ChatInboxPanel: React.FC = () => {
                         type="button"
                         onClick={handleCallRequest}
                         disabled={requestingCall}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer font-bangla disabled:opacity-50"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer font-bangla disabled:opacity-50 whitespace-nowrap"
                       >
                         {requestingCall ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />

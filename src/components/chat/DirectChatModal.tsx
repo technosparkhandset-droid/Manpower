@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
+import { useSiteSettings } from '../../context/SiteSettingsContext';
 import {
   ensureGuestIdentity,
   getActorHeaders,
@@ -49,6 +50,7 @@ const DirectChatModal: React.FC<DirectChatModalProps> = ({
   focusCallRequest = false,
 }) => {
   const { isBN } = useLanguage();
+  const { settings } = useSiteSettings();
   const { subscribeChatMessages, subscribeChatPermission, refreshChats } = useRealtime();
 
   const [conversation, setConversation] = useState<ChatConversation | null>(null);
@@ -61,6 +63,7 @@ const DirectChatModal: React.FC<DirectChatModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const [requestingCall, setRequestingCall] = useState(false);
+  const [grantingCall, setGrantingCall] = useState(false);
   const [initError, setInitError] = useState('');
   const [sendWarning, setSendWarning] = useState('');
   const [callNotice, setCallNotice] = useState('');
@@ -75,8 +78,8 @@ const DirectChatModal: React.FC<DirectChatModalProps> = ({
     setCallNotice(
       focusCallRequest
         ? isBN
-          ? 'কথা বলতে চাইলে উপরের "কল রিকোয়েস্ট" বাটনে ক্লিক করুন — অ্যাডমিন অনুমোদন দিলেই ফোন নম্বর দেখতে পাবেন।'
-          : 'Click "Call Request" above to request Admin approval for phone access.'
+          ? 'কথা বলতে চাইলে উপরের "কল রিকোয়েস্ট" দিন — কর্মী বা অ্যাডমিন অনুমতি দিলেই নম্বর দেখতে পাবেন।'
+          : 'Click "Call Request" above — phone access unlocks as soon as the worker or Admin approves.'
         : ''
     );
     if (initialMessage) setText(initialMessage);
@@ -118,7 +121,13 @@ const DirectChatModal: React.FC<DirectChatModalProps> = ({
     if (!isOpen || !conversation?.id) return;
     const unsubMsg = subscribeChatMessages((msg, updatedConv) => {
       if (msg.conversationId === conversation.id) {
-        setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
+        setMessages((prev) =>
+          prev.some((m) => m.id === msg.id)
+            ? prev
+            : [...prev, msg].sort(
+                (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+              )
+        );
       }
       if (updatedConv && updatedConv.id === conversation.id) {
         setConversation(updatedConv);
@@ -167,8 +176,9 @@ const DirectChatModal: React.FC<DirectChatModalProps> = ({
 
   const hasTypedPhone = containsPhoneNumber(text);
   const otherParticipant = conversation?.participants?.find((p) => p.id !== actorId);
+  const maskEnabled = settings.pluginsConfig?.maskPhoneNumbers !== false;
   const canViewPhone =
-    isAdminViewer || isPremiumViewer || Boolean(conversation?.callPermissionGranted);
+    !maskEnabled || isAdminViewer || isPremiumViewer || Boolean(conversation?.callPermissionGranted);
   const resolvedPhone = canViewPhone
     ? otherParticipant?.phone || (targetPhone && !targetPhone.includes('সুরক্ষিত') ? targetPhone : '')
     : '';
@@ -245,8 +255,8 @@ const DirectChatModal: React.FC<DirectChatModalProps> = ({
         setCallNotice(
           data.message ||
             (isBN
-              ? 'কল রিকোয়েস্ট পাঠানো হয়েছে! অ্যাডমিন অনুমতি দিলে নম্বর দেখতে পাবেন।'
-              : 'Call request sent! Number will unlock once Admin approves.')
+              ? 'কল রিকোয়েস্ট পাঠানো হয়েছে! কর্মী বা অ্যাডমিন অনুমতি দিলেই সরাসরি কল নম্বর দেখতে পাবেন।'
+              : 'Call request sent! Phone number unlocks once the worker or Admin approves.')
         );
         refreshChats();
       } else {
@@ -256,6 +266,32 @@ const DirectChatModal: React.FC<DirectChatModalProps> = ({
       setSendWarning(isBN ? 'কল রিকোয়েস্ট পাঠানো ব্যর্থ।' : 'Call request failed.');
     } finally {
       setRequestingCall(false);
+    }
+  };
+
+  const handleGrantCall = async () => {
+    if (!conversation?.id || grantingCall) return;
+    setGrantingCall(true);
+    try {
+      const res = await fetch(`/api/chats/${encodeURIComponent(conversation.id)}/grant-call`, {
+        method: 'POST',
+        headers: getActorHeaders({ 'Content-Type': 'application/json' }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        if (data.data?.conversation) setConversation(data.data.conversation);
+        if (data.data?.message) {
+          setMessages((prev) =>
+            prev.some((m) => m.id === data.data.message.id) ? prev : [...prev, data.data.message]
+          );
+        }
+        setCallNotice(isBN ? 'সরাসরি কল নম্বর আনলক করা হয়েছে!' : 'Direct phone call unlocked!');
+        refreshChats();
+      }
+    } catch {
+      // ignore error
+    } finally {
+      setGrantingCall(false);
     }
   };
 
@@ -295,10 +331,20 @@ const DirectChatModal: React.FC<DirectChatModalProps> = ({
                 <span>{resolvedPhone}</span>
               </a>
             ) : !isPremiumViewer && !isAdminViewer ? (
-              conversation?.callRequested ? (
+              isLoggedIn && conversation?.callRequested && conversation?.callRequestedBy !== actorId ? (
+                <button
+                  type="button"
+                  onClick={handleGrantCall}
+                  disabled={grantingCall}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold cursor-pointer disabled:opacity-50 font-bangla"
+                >
+                  {grantingCall ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <PhoneCall className="w-3.5 h-3.5" />}
+                  <span>{isBN ? 'নম্বর শেয়ার করুন' : 'Unlock Call'}</span>
+                </button>
+              ) : conversation?.callRequested ? (
                 <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 text-[11px] font-bold font-bangla">
                   <Lock className="w-3 h-3" />
-                  <span>{isBN ? 'রিকোয়েস্ট পেন্ডিং' : 'Pending Approval'}</span>
+                  <span>{isBN ? 'অনুমতি অপেক্ষমাণ' : 'Awaiting Unlock'}</span>
                 </span>
               ) : (
                 <button
@@ -306,14 +352,14 @@ const DirectChatModal: React.FC<DirectChatModalProps> = ({
                   onClick={handleCallRequest}
                   disabled={requestingCall || !conversation}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50 font-bangla"
-                  title={isBN ? 'নম্বর দেখতে অ্যাডমিনের কাছে কল রিকোয়েস্ট পাঠান' : 'Request Admin approval to view phone number'}
+                  title={isBN ? 'সরাসরি কথা বলার জন্য কল রিকোয়েস্ট পাঠান' : 'Send Call Request to unlock phone number'}
                 >
                   {requestingCall ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   ) : (
                     <PhoneCall className="w-3.5 h-3.5" />
                   )}
-                  <span>{isBN ? 'কল রিকোয়েস্ট' : 'Call Request'}</span>
+                  <span>{isBN ? 'কল রিকোয়েস্ট' : 'Call Request'}</span>
                 </button>
               )
             ) : null}
@@ -329,7 +375,7 @@ const DirectChatModal: React.FC<DirectChatModalProps> = ({
         </div>
 
         {/* Permission Status Strip */}
-        <div className="px-5 py-2 bg-slate-100/80 dark:bg-slate-900/80 border-b border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-2 text-[11px] font-bangla">
+        <div className="px-5 py-2 bg-slate-100/80 dark:bg-slate-900/80 border-b border-slate-200/70 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bangla">
           {canViewPhone ? (
             <span className="text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1.5">
               <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
@@ -338,15 +384,17 @@ const DirectChatModal: React.FC<DirectChatModalProps> = ({
                   ? 'প্রিমিয়াম মেম্বার হিসেবে কল নম্বর আনলক রয়েছে।'
                   : 'Phone unlocked for Premium member.'
                 : isBN
-                ? 'অ্যাডমিনের অনুমতিতে কল নম্বর আনলক করা হয়েছে।'
-                : 'Phone number unlocked by Admin approval.'}
+                ? 'সরাসরি কল নম্বর আনলক করা হয়েছে।'
+                : 'Direct phone number unlocked.'}
             </span>
           ) : (
             <span className="text-slate-800 dark:text-slate-200 font-medium flex items-center gap-1.5">
               <Lock className="w-3 h-3 text-amber-700 dark:text-amber-400 shrink-0" />
-              {isBN
-                ? 'চ্যাটে নম্বর শেয়ার নিষেধ। নম্বর পেতে "কল রিকোয়েস্ট" পাঠান।'
-                : 'Numbers blocked in chat. Use "Call Request" for Admin approval.'}
+              <span>
+                {isBN
+                  ? `এখনই চ্যাটে কথা বলুন · জরুরি কলে হটলাইন: ${settings.contactPhone || '০১৭৩৩-৭৭৭৪৭৩'}`
+                  : `Chat directly now · Urgent Hotline: ${settings.contactPhone || '01733-777473'}`}
+              </span>
             </span>
           )}
           <Link

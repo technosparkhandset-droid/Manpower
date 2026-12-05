@@ -5,7 +5,6 @@
       "email": "admin@manpowerhub.com",
       "role": "admin",
       "passwordHash": "$2b$10$O1G8ODnl8sN3x3gWQso7luRHMscLhOofle9doDFvXv3tksPUeeTwK",
-      "plainPassword": "AdminSecure2026!",
       "isActive": true,
       "createdAt": "2026-06-02T17:33:10.524Z"
     },
@@ -14,7 +13,6 @@
       "email": "dr.masud@manpowerhub.com",
       "role": "doctor",
       "passwordHash": "$2b$10$7OlImQ.edak9DtkZLR4DSO/xW..hrh8N1yRasqyMxPey9tCpgwMgi",
-      "plainPassword": "password123",
       "isActive": true,
       "createdAt": "2026-06-02T17:33:10.524Z"
     },
@@ -23,7 +21,6 @@
       "email": "jesmin.tailor@manpowerhub.com",
       "role": "worker",
       "passwordHash": "$2b$10$7OlImQ.edak9DtkZLR4DSO/xW..hrh8N1yRasqyMxPey9tCpgwMgi",
-      "plainPassword": "password123",
       "isActive": true,
       "createdAt": "2026-06-02T17:33:10.524Z"
     },
@@ -32,7 +29,6 @@
       "email": "rahim.electrician@manpowerhub.com",
       "role": "worker",
       "passwordHash": "$2b$10$7OlImQ.edak9DtkZLR4DSO/xW..hrh8N1yRasqyMxPey9tCpgwMgi",
-      "plainPassword": "password123",
       "isActive": true,
       "createdAt": "2026-06-02T17:33:10.524Z"
     },
@@ -41,7 +37,6 @@
       "email": "amit.engineer@manpowerhub.com",
       "role": "contractor",
       "passwordHash": "$2b$10$7OlImQ.edak9DtkZLR4DSO/xW..hrh8N1yRasqyMxPey9tCpgwMgi",
-      "plainPassword": "password123",
       "isActive": true,
       "createdAt": "2026-06-02T17:33:10.524Z"
     },
@@ -50,7 +45,6 @@
       "email": "care.pharmacy@manpowerhub.com",
       "role": "business",
       "passwordHash": "$2b$10$7OlImQ.edak9DtkZLR4DSO/xW..hrh8N1yRasqyMxPey9tCpgwMgi",
-      "plainPassword": "password123",
       "isActive": true,
       "createdAt": "2026-06-02T17:33:10.524Z"
     },
@@ -59,7 +53,6 @@
       "email": "technosparkhandset@gmail.com",
       "role": "admin",
       "passwordHash": "$2b$10$3WykswDiQHaq4xiTDKamteVZye8CGrNOTq5WesLa/R7tlhh6XXBwC",
-      "plainPassword": "8815",
       "isActive": true,
       "createdAt": "2026-07-10T22:58:42.867Z"
     },
@@ -68,7 +61,6 @@
       "email": "acfridge@manpowerhub.com",
       "role": "worker",
       "passwordHash": "$2b$10$F2PXoVpC/uky14eIzvFAg.ZFjD0gDbNJMis4DyH2rv/W0RdrKAw8G",
-      "plainPassword": "password123",
       "isActive": true,
       "createdAt": "2026-08-06T08:30:00.000Z"
     },
@@ -77,7 +69,6 @@
       "email": "sahin.ac@manpowerhub.com",
       "role": "worker",
       "passwordHash": "$2b$10$F2PXoVpC/uky14eIzvFAg.ZFjD0gDbNJMis4DyH2rv/W0RdrKAw8G",
-      "plainPassword": "password123",
       "isActive": true,
       "createdAt": "2026-07-12T09:15:00.000Z"
     },
@@ -86,7 +77,6 @@
       "email": "tayub.tech@manpowerhub.com",
       "role": "worker",
       "passwordHash": "$2b$10$F2PXoVpC/uky14eIzvFAg.ZFjD0gDbNJMis4DyH2rv/W0RdrKAw8G",
-      "plainPassword": "password123",
       "isActive": true,
       "createdAt": "2026-09-01T11:20:00.000Z"
     },
@@ -95,7 +85,6 @@
       "email": "acrepairing.badda@manpowerhub.com",
       "role": "worker",
       "passwordHash": "$2b$10$F2PXoVpC/uky14eIzvFAg.ZFjD0gDbNJMis4DyH2rv/W0RdrKAw8G",
-      "plainPassword": "password123",
       "isActive": true,
       "createdAt": "2026-06-15T10:00:00.000Z"
     },
@@ -104,7 +93,6 @@
       "email": "shamim.ac@manpowerhub.com",
       "role": "worker",
       "passwordHash": "$2b$10$F2PXoVpC/uky14eIzvFAg.ZFjD0gDbNJMis4DyH2rv/W0RdrKAw8G",
-      "plainPassword": "password123",
       "isActive": true,
       "createdAt": "2026-06-28T14:00:00.000Z"
     },
@@ -113,7 +101,6 @@
       "email": "alamin.mirpur@manpowerhub.com",
       "role": "worker",
       "passwordHash": "$2b$10$F2PXoVpC/uky14eIzvFAg.ZFjD0gDbNJMis4DyH2rv/W0RdrKAw8G",
-      "plainPassword": "password123",
       "isActive": true,
       "createdAt": "2026-07-22T15:30:00.000Z"
     }
@@ -745,7 +732,7 @@
         "phoneVerified": true,
         "approvedAt": "2026-08-06T09:00:00.000Z"
       },
-      "profileViews": 489,
+      "profileViews": 491,
       "shareCount": {
         "facebook": 14,
         "whatsapp": 28,
@@ -885,6 +872,15 @@
             "behavior": 5
           }
         }
+      ],
+      "beforeAfterSamples": [
+        {
+          "id": "ba_prof6_1",
+          "titleBN": "এসি ও বোর্ড সার্ভিসিং (আগে ও পরে)",
+          "titleEN": "AC & Distribution Board Servicing (Before & After)",
+          "beforeImage": "/src/assets/images/electrical_work_1795734827248.jpg",
+          "afterImage": "/src/assets/images/ac_repair_work_1795734826167.jpg"
+        }
       ]
     },
     "prof_7": {
@@ -1016,7 +1012,16 @@
           ]
         }
       ],
-      "reviews": []
+      "reviews": [],
+      "beforeAfterSamples": [
+        {
+          "id": "ba_prof7_1",
+          "titleBN": "ইলেকট্রিক ওয়্যারিং ও সুইচ বোর্ড ফিনিশিং",
+          "titleEN": "Electrical Wiring & Switchboard Finish",
+          "beforeImage": "/src/assets/images/carpentry_glass_work_1795734827580.jpg",
+          "afterImage": "/src/assets/images/electrical_work_1795734827248.jpg"
+        }
+      ]
     },
     "prof_8": {
       "id": "prof_8",
@@ -1146,7 +1151,16 @@
           ]
         }
       ],
-      "reviews": []
+      "reviews": [],
+      "beforeAfterSamples": [
+        {
+          "id": "ba_prof8_1",
+          "titleBN": "প্লাম্বিং ও পাইপলাইন রিপিয়ার (আগে ও পরে)",
+          "titleEN": "Plumbing & Pipeline Overhaul (Before & After)",
+          "beforeImage": "/src/assets/images/carpentry_glass_work_1795734827580.jpg",
+          "afterImage": "/src/assets/images/plumbing_work_1795734826827.jpg"
+        }
+      ]
     },
     "prof_9": {
       "id": "prof_9",
@@ -1601,7 +1615,12 @@
       "2026-11-25": 151,
       "2026-11-26": 105,
       "2026-11-27": 137,
-      "2026-11-28": 18
+      "2026-11-28": 18,
+      "2026-11-29": 0,
+      "2026-11-30": 0,
+      "2026-12-01": 1,
+      "2026-12-02": 12,
+      "2026-12-03": 2
     },
     "registrations": {
       "2026-05-27": 4,
@@ -1626,7 +1645,12 @@
       "2026-11-25": 2,
       "2026-11-26": 2,
       "2026-11-27": 2,
-      "2026-11-28": 0
+      "2026-11-28": 0,
+      "2026-11-29": 0,
+      "2026-11-30": 0,
+      "2026-12-01": 0,
+      "2026-12-02": 0,
+      "2026-12-03": 0
     },
     "searchQueries": {},
     "categorySearches": {
@@ -1637,18 +1661,30 @@
         "127.0.0.1_Mozilla/5.0 (Linux; Andr",
         "127.0.0.1_curl/7.88.1",
         "103.138.226.15_Mozilla/5.0 (Windows NT "
+      ],
+      "2026-12-01": [
+        "127.0.0.1_node"
+      ],
+      "2026-12-02": [
+        "127.0.0.1_node",
+        "103.138.226.15_Mozilla/5.0 (Windows NT ",
+        "127.0.0.1_curl/7.88.1"
+      ],
+      "2026-12-03": [
+        "127.0.0.1_node",
+        "127.0.0.1_"
       ]
     },
     "deviceBreakdown": {
       "Mobile": 1,
-      "Desktop": 4
+      "Desktop": 19
     },
     "browserBreakdown": {
-      "Chrome": 3,
-      "Other": 2
+      "Chrome": 9,
+      "Other": 11
     },
     "countryBreakdown": {
-      "BD": 5
+      "BD": 20
     }
   },
   "outreachLeads": {},
@@ -1658,17 +1694,17 @@
     "brandNameEN": "Manpower Hub",
     "platformBadgeBN": "স্মার্ট ভেরিফায়েড জনবল প্ল্যাটফর্ম ২০২৬",
     "platformBadgeEN": "Smart Verified Manpower Platform 2026",
-    "heroTitleBN": "দক্ষ ও স্মার্ট টিম — এখন আপনার এলাকাতেই",
+    "heroTitleBN": "বাসাবাড়ি ও প্রতিষ্ঠানের জন্য যাচাইকৃত কর্মী খুঁজুন — ০% গ্রাহক ফি",
     "heroTitleEN": "Skilled & Smart Team — Right in Your Area",
     "heroSubtitleBN": "বাংলাদেশের সর্বত্র সকল বিভাগ, জেলা, থানা ও ইউনিয়নের যাচাইকৃত পেশাদার কর্মী, বিশেষজ্ঞ ও ব্যবসায়ীদের সাথে সংযুক্ত হোন।",
     "heroSubtitleEN": "Connect with verified professional artisans, specialists, and merchants across every division, district, upazila, and union of Bangladesh.",
-    "heroSubDescBN": "স্থানীয় দক্ষ জনবল, কন্ট্রাক্টর এবং সার্ভিস প্রদানকারীদের নিরাপদ ডিজিটাল সংযোগ ব্যবস্থা।",
+    "heroSubDescBN": "✓ NID যাচাইকৃত · ✓ ০% গ্রাহক ফি · ✓ কাজ শেষে ক্যাশ বা নিরাপদ পেমেন্ট",
     "heroSubDescEN": "A safe digital connection hub for local skilled manpower, contractors, and service providers.",
     "missionKickerBN": "আমাদের লক্ষ্য",
     "missionKickerEN": "Our Mission",
     "missionTitleBN": "দক্ষ জনশক্তি এবং সঠিক কাজের মধ্যে সেতুবন্ধন।",
     "missionTitleEN": "Bridging Skilled Manpower With the Right Work.",
-    "missionBodyBN": "মানপাওয়ার হাব একটি উদ্ভাবনী ডিজিটাল প্ল্যাটফর্ম যেখানে আমরা ভেরিফায়েড দক্ষ কর্মী এবং নিয়োগকারীদের একই সুতোয় গাঁথি। আমরা বিশ্বাস করি আপনার অঞ্চলসহ সারা বাংলাদেশের জনশক্তির সঠিক ব্যবহার দেশের অর্থনৈতিক সমৃদ্ধি বয়ে আনবে। আমাদের লক্ষ্য হলো কর্মসংস্থানের প্রক্রিয়াকে সহজ, স্বচ্ছ এবং নিরাপদ করা।",
+    "missionBodyBN": "ম্যানপাওয়ার হাব সাধারণ গ্রাহকদের জন্য ০% প্ল্যাটফর্ম ফি-তে কুষ্টিয়াসহ সারা দেশের যাচাইকৃত কর্মীদের সাথে নিরাপদ ডিজিটাল সংযোগ তৈরি করে এবং কাজ শেষে নিরাপদ পেমেন্ট নিশ্চিত করে। পাশাপাশি কারখানা ও কোম্পানির চাহিদা অনুযায়ী বাল্ক ম্যানপাওয়ার ও ঠিকাদারি টিম সরবরাহ করে থাকে।",
     "missionBodyEN": "Manpower Hub is an innovative digital platform connecting verified skilled artisans and employers. We believe utilizing skilled local manpower across Bangladesh drives economic growth through simple, transparent, and secure hiring.",
     "featuredTitleBN": "আপনার এলাকার দক্ষ কর্মী এখন ডিজিটাল প্ল্যাটফর্মে",
     "featuredTitleEN": "Skilled Artisans in Your Area Are Now on Digital Platform",
@@ -1676,10 +1712,12 @@
     "featuredSubtitleEN": "Explore verified profiles of top skilled artisans on our platform. Contact directly and hire with confidence.",
     "featuredProfileSlugs": [
       "ac-fridge-servicing-center",
-      "sahin-ahmed",
-      "md-tayub-ali"
+      "rahim-electrician-khulna",
+      "amit-civil-engineer",
+      "jesmin-tailoring",
+      "dr-masud-rana"
     ],
-    "showCardPricing": false,
+    "showCardPricing": true,
     "showProfilePricing": true,
     "contactPhone": "০১৭৩৩-৭৭৭৪৭৩",
     "whatsappNumber": "8801717968098",
@@ -1690,7 +1728,7 @@
     "footerTaglineEN": "Smart Verified Manpower Platform 2026 connecting verified artisans, specialists, and merchants across all divisions, districts, upazilas, and unions of Bangladesh.",
     "footerDisclaimerBN": "এই প্ল্যাটফর্মটি শুধু আপনাকে স্বাধীন কর্মী ও পেশাদারদের সঙ্গে যুক্ত করে। কাজ শুরুর আগে প্রোফাইল ব্যাজ, রিভিউ দেখুন এবং কাজের শর্ত সরাসরি ঠিক করে নিন।",
     "footerDisclaimerEN": "This platform connects you directly with independent artisans and specialists. Please review verification badges, feedback, and work terms before starting.",
-    "b2bTitleBN": "ব্যবসায়িক পার্টনারশিপ, মার্চেন্ট ও ঠিকাদারি (বাল্ককর্মী সাপ্লাই)",
+    "b2bTitleBN": "ভেরিফাইড কর্মী ও কর্পোরেট ঠিকাদারি সলিউশন — আজই অর্ডার করুন",
     "b2bTitleEN": "Business Partnership, Merchant Hub & Bulk Manpower Contracting (Bulk Workers)",
     "b2bDescBN": "ঠিকাদারি প্রতিষ্ঠান, ফ্যাক্টরি, কনস্ট্রাকশন ফার্ম বা মার্চেন্ট হিসেবে আমাদের সাথে যুক্ত হোন। আপনার প্রজেক্টের জন্য নির্দিষ্ট দক্ষতার বাল্ক কর্মী সাপ্লাই অথবা কমিশন-ভিত্তিক সাব-কন্ট্রাক্ট নিন।",
     "b2bDescEN": "Partner with us as a contractor, factory, or merchant. Request Bulk specialized skilled workers or launch commission-based subcontracting.",
@@ -1704,8 +1742,8 @@
       "b2bRatePercent": 8,
       "escrowRatePercent": 5,
       "minContractWorkers": 10,
-      "contractingNoteBN": "সাধারণ গ্রাহকদের জন্য ফ্রি ও অলাভজনক। বাণিজ্যিক B2B ঠিকাদারি ও এসক্রো প্রজেক্টের ক্ষেত্রে কমিশন কাঠামো প্রযোজ্য।",
-      "contractingNoteEN": "Free & non-profit for everyday citizens; structured commission tiers apply to B2B contracting and escrow projects."
+      "contractingNoteBN": "সাধারণ গ্রাহকদের জন্য ০% প্ল্যাটফর্ম ফি · কাজ শেষে নিরাপদ পেমেন্ট। বাণিজ্যিক B2B ঠিকাদারি ও এসক্রো প্রজেক্টের ক্ষেত্রে কমিশন কাঠামো প্রযোজ্য।",
+      "contractingNoteEN": "0% platform fee for everyday customers with safe payment after work; structured commission tiers apply to B2B contracting and escrow projects."
     },
     "pluginsConfig": {
       "enableInAppChat": true,
@@ -1744,10 +1782,10 @@
         "visible": true
       },
       {
-        "id": "nav_outreach",
-        "to": "/outreach",
-        "labelBN": "কর্পোরেট হাব",
-        "labelEN": "Corporate Hub",
+        "id": "nav_how",
+        "to": "/#how-it-works-section",
+        "labelBN": "কীভাবে কাজ করে",
+        "labelEN": "How It Works",
         "visible": true
       }
     ],
@@ -2259,51 +2297,105 @@
     "testimonials": [
       {
         "id": "t_1",
-        "quote": "“খুবিই ভালো কাজ করছেন”",
-        "customer": "Rubel Choiyal",
-        "category": "ইলেকট্রিক",
-        "artisan": "Nahid Choiyal",
-        "query": "category=electrician"
+        "slug": "ac-fridge-servicing-center",
+        "quote": "“কাজের মান ভালোই ছিলো, সময়মতো এসে পুরো এসি ইউনিট চেক করে ঠিক করে দিয়েছেন।”",
+        "quoteBN": "“কাজের মান ভালোই ছিলো, সময়মতো এসে পুরো এসি ইউনিট চেক করে ঠিক করে দিয়েছেন।”",
+        "quoteEN": "“Great service quality — arrived on time, inspected the full AC unit, and fixed everything cleanly.”",
+        "customer": "সিফাত হোসেন",
+        "customerEN": "Sifat Hossan",
+        "category": "এসি সার্ভিসিং",
+        "categoryBN": "এসি সার্ভিসিং",
+        "categoryEN": "AC Servicing",
+        "artisan": "এসি ফ্রিজ সার্ভিসিং সেন্টার",
+        "artisanEN": "AC Fridge Servicing Center",
+        "query": "category=ac_technician",
+        "rating": 5,
+        "verifiedHire": true
       },
       {
         "id": "t_2",
-        "quote": "“হাতের কাজ সুন্দর”",
-        "customer": "Rafi",
-        "category": "এসি",
-        "artisan": "MD.Ismail",
-        "query": "category=ac_technician"
+        "slug": "md-al-amin-sarker",
+        "quote": "“দ্রুত এসে ওয়াশিং মেশিনের সমস্যা ঠিক করে দিয়েছেন। ব্যবহার খুবই ভদ্র ও পেশাদার।”",
+        "quoteBN": "“দ্রুত এসে ওয়াশিং মেশিনের সমস্যা ঠিক করে দিয়েছেন। ব্যবহার খুবই ভদ্র ও পেশাদার।”",
+        "quoteEN": "“Arrived quickly and fixed the washing machine issue neatly. Polite and professional behavior.”",
+        "customer": "নাদিয়া চৌধুরী",
+        "customerEN": "Nadia Chowdhury",
+        "category": "ওয়াশিং মেশিন ও এসি",
+        "categoryBN": "ওয়াশিং মেশিন ও এসি",
+        "categoryEN": "Appliance Repair",
+        "artisan": "MD Al Amin Sarker",
+        "artisanEN": "MD Al Amin Sarker",
+        "query": "category=ac_technician",
+        "rating": 5,
+        "verifiedHire": true
       },
       {
         "id": "t_3",
-        "quote": "“আলহামদুলিল্লাহ, সব কিছু ঠিক মত এবং সময় মত পেয়েছি, ধন্যবাদ টেকনিশিয়ান ভাইকে, ধন্যবাদ আমাদের প্ল্যাটফর্মকে”",
-        "customer": "Mis jahan",
-        "category": "ইলেকট্রিক",
-        "artisan": "Nazmul Suzan Biswas",
-        "query": "category=electrician"
+        "slug": "mohammad-shamim",
+        "quote": "“খুব যত্ন নিয়ে কাজ করেন এবং খরচও সাশ্রয়ী। নির্ধারিত সময়ের আগেই কাজ শেষ করেছেন।”",
+        "quoteBN": "“খুব যত্ন নিয়ে কাজ করেন এবং খরচও সাশ্রয়ী। নির্ধারিত সময়ের আগেই কাজ শেষ করেছেন।”",
+        "quoteEN": "“Works with great care at an affordable rate — finished the job ahead of schedule.”",
+        "customer": "মাহমুদুল হাসান",
+        "customerEN": "Mahmudul Hasan",
+        "category": "ইলেকট্রিক ও এসি",
+        "categoryBN": "ইলেকট্রিক ও এসি",
+        "categoryEN": "Electrical & AC",
+        "artisan": "Mohammad Shamim",
+        "artisanEN": "Mohammad Shamim",
+        "query": "category=ac_technician",
+        "rating": 5,
+        "verifiedHire": true
       },
       {
         "id": "t_4",
-        "quote": "“আলহামদুলিল্লাহ টেকনিশিয়ান ভাই খুব ভালো তার কাজে আমি ১০০% খুশি”",
-        "customer": "Maruf Hossain",
-        "category": "সিসিটিভি ও নিরাপত্তা",
-        "artisan": "HT technology",
-        "query": "category=security_guard"
+        "slug": "ac-repairing-centre",
+        "quote": "“সময়মতো এসে এসি সুন্দরভাবে সার্ভিসিং করে দিয়েছেন। কমার্শিয়াল ইউনিটের কাজে খুব দক্ষ।”",
+        "quoteBN": "“সময়মতো এসে এসি সুন্দরভাবে সার্ভিসিং করে দিয়েছেন। কমার্শিয়াল ইউনিটের কাজে খুব দক্ষ।”",
+        "quoteEN": "“Arrived right on time and serviced the AC thoroughly — very skilled with commercial units.”",
+        "customer": "তারিকুল ইসলাম",
+        "customerEN": "Tariqul Islam",
+        "category": "এসি সার্ভিসিং",
+        "categoryBN": "এসি সার্ভিসিং",
+        "categoryEN": "AC Servicing",
+        "artisan": "Ac repairing centre",
+        "artisanEN": "Ac repairing centre",
+        "query": "category=ac_technician",
+        "rating": 5,
+        "verifiedHire": true
       },
       {
         "id": "t_5",
-        "quote": "“বলার আগেই কাজ ঠিকঠাক ভাবে করে দিয়েছে সবকিছু তার মতো মানুষ হয় না অত্যন্ত ভদ্রলোক”",
-        "customer": "Anamul Hasan",
+        "slug": "rahim-electrician-khulna",
+        "quote": "“হাউজ ওয়্যারিং ও আইপিএস সংযোগের কাজ পরিচ্ছন্নভাবে এবং ন্যায্য দামে সম্পন্ন করে দিয়েছেন।”",
+        "quoteBN": "“হাউজ ওয়্যারিং ও আইপিএস সংযোগের কাজ পরিচ্ছন্নভাবে এবং ন্যায্য দামে সম্পন্ন করে দিয়েছেন।”",
+        "quoteEN": "“Completed full house wiring and IPS setup neatly at a fair, transparent price.”",
+        "customer": "কামরুল ইসলাম (খুলনা)",
+        "customerEN": "Kamrul Islam (Khulna)",
         "category": "ইলেকট্রিক",
-        "artisan": "Md Ridoy",
-        "query": "category=electrician"
+        "categoryBN": "ইলেকট্রিক",
+        "categoryEN": "Electrical",
+        "artisan": "আব্দুর রহিম",
+        "artisanEN": "Abdur Rahim",
+        "query": "category=electrician",
+        "rating": 5,
+        "verifiedHire": true
       },
       {
         "id": "t_6",
-        "quote": "“হাতের কাজ খুব ভালো তার ব্যবহার খুব ভালো এবং কাজও ছিল একদম নিখুঁত”",
-        "customer": "Rana",
-        "category": "ইলেকট্রিক",
-        "artisan": "ইলেকট্রিশিয়ান রবিন মন্ডল",
-        "query": "category=electrician"
+        "slug": "amit-civil-engineer",
+        "quote": "“বিল্ডিং ড্রয়িং থেকে সাইট সুপারভিশন—প্রতিটি ধাপে নির্ভুল ও দায়িত্বশীল পরামর্শ পেয়েছি।”",
+        "quoteBN": "“বিল্ডিং ড্রয়িং থেকে সাইট সুপারভিশন—প্রতিটি ধাপে নির্ভুল ও দায়িত্বশীল পরামর্শ পেয়েছি।”",
+        "quoteEN": "“From structural drawing to site supervision, every stage was handled accurately and responsibly.”",
+        "customer": "শহীদুল হক (কুষ্টিয়া)",
+        "customerEN": "Shahidul Haque (Kushtia)",
+        "category": "নির্মাণ ও ইঞ্জিনিয়ারিং",
+        "categoryBN": "নির্মাণ ও ইঞ্জিনিয়ারিং",
+        "categoryEN": "Civil & Construction",
+        "artisan": "অমিত কুমার বিশ্বাস",
+        "artisanEN": "Amit Kumar Biswas",
+        "query": "category=civil_engineer",
+        "rating": 5,
+        "verifiedHire": true
       }
     ],
     "updatedAt": "2026-11-28T02:32:22.248Z"
@@ -2377,6 +2469,35 @@
       "callRequestedAt": "2026-11-28T00:30:28.625Z",
       "callRequestedBy": "guest_verify_1795825828599",
       "callGrantedAt": "2026-11-28T00:30:28.734Z"
+    },
+    "conv_1795740322710_15": {
+      "id": "conv_1795740322710_15",
+      "participantIds": [
+        "guest_smoke_1",
+        "usr_admin"
+      ],
+      "participants": [
+        {
+          "id": "guest_smoke_1",
+          "name": "Guest Smoke",
+          "role": "guest",
+          "phone": ""
+        },
+        {
+          "id": "usr_admin",
+          "name": "সিস্টেম এডমিন (System Admin)",
+          "role": "admin",
+          "phone": "01717968098",
+          "slug": "system-admin"
+        }
+      ],
+      "artisanName": "সিস্টেম এডমিন (System Admin)",
+      "lastMessage": "Hello artisan, smoke test message",
+      "lastMessageAt": "2026-11-27T00:45:22.718Z",
+      "createdAt": "2026-11-27T00:45:22.718Z",
+      "unreadCount": {},
+      "callRequested": false,
+      "callPermissionGranted": false
     }
   },
   "chatMessages": {

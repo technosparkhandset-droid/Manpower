@@ -4,7 +4,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useSiteSettings, DEFAULT_CLIENT_SITE_SETTINGS } from '../../context/SiteSettingsContext';
 import { useRealtime } from '../../context/RealtimeContext';
-import { SiteSettings, SiteSectionsVisibility, Job, B2BManpowerRequest, CategoryGroupKey, ServiceOrder } from '../../types';
+import { SiteSettings, SiteSectionsVisibility, Job, B2BManpowerRequest, CategoryGroupKey, ServiceOrder, Profile as DirectoryProfile } from '../../types';
 import { BANGLADESH_LOCATIONS, DIVISIONS_LIST } from '../../data/bangladeshData';
 import {
   CATEGORY_GROUPS,
@@ -15,16 +15,23 @@ import {
 import { 
   Save, Loader2, Sparkles, Check, ArrowRight, User, Users, UserCheck, ShieldAlert, BadgeInfo,
   Briefcase, Activity, Calendar, MapPin, Star, Plus, Eye, Trash2, Edit3, MessageSquare, Megaphone,
-  Download, Upload, FileText, Printer, TrendingUp, AlertCircle, ShoppingBag, EyeOff, Lock, Unlock, PhoneCall, Camera, RefreshCw, ExternalLink,
-  Settings, RotateCcw, CheckCircle2, Globe, PackageCheck, Building2,
-  Sliders, Layers, BadgeDollarSign, BarChart3
+  Download, Upload, FileText, Printer, TrendingUp, AlertCircle, AlertTriangle, ShoppingBag, EyeOff, Lock, Unlock, PhoneCall, Camera, RefreshCw, ExternalLink,
+  Settings, RotateCcw, CheckCircle2, Globe, PackageCheck, Building2, Clock,
+  Sliders, Layers, BadgeDollarSign, BarChart3, Mail
 } from 'lucide-react';
 import Spinner from '../common/Spinner';
+import ConfirmModal from '../common/ConfirmModal';
 import ChatInboxPanel from '../chat/ChatInboxPanel';
 import OrdersEscrowPanel from '../orders/OrdersEscrowPanel';
 import AdminChatLogsPanel from '../admin/AdminChatLogsPanel';
+import ProfileReviewsSection from './ProfileReviewsSection';
 import AdminOrdersEscrowPanel from '../admin/AdminOrdersEscrowPanel';
 import AdminMemberManager from '../admin/AdminMemberManager';
+import AdminSecurityProfile from '../admin/AdminSecurityProfile';
+import AdminProfileDetailsModal from '../admin/AdminProfileDetailsModal';
+import AdminProfileEditModal, { AdminProfileFormState } from '../admin/AdminProfileEditModal';
+import AdminCmsManager from '../admin/AdminCmsManager';
+import OutreachAgent from '../../pages/OutreachAgent';
 import {
   AdminReportsReviewsPanel,
   AdminBroadcastBox,
@@ -117,7 +124,9 @@ const CreateEditProfile: React.FC = () => {
       : 'profile'
   );
   const [userRole, setUserRole] = useState<string>('worker');
+  const [userEmail, setUserEmail] = useState<string>('');
   const [myProfileId, setMyProfileId] = useState<string>('');
+  const [myProfileData, setMyProfileData] = useState<DirectoryProfile | null>(null);
   const [profileSlug, setProfileSlug] = useState<string>('');
 
   // Auto save & completion states
@@ -173,7 +182,8 @@ const CreateEditProfile: React.FC = () => {
     paymentMethodsText: 'ক্যাশ, বিকাশ, নগদ',
     supportedBrandsText: '',
     priceListText: '',
-    workPhotosText: ''
+    workPhotosText: '',
+    beforeAfterSamples: [] as { id?: string; titleBN?: string; titleEN?: string; beforeImage: string; afterImage: string }[]
   });
   const [newAreaChip, setNewAreaChip] = useState('');
   const [compressingPhotoMsg, setCompressingPhotoMsg] = useState('');
@@ -212,6 +222,7 @@ const CreateEditProfile: React.FC = () => {
     | 'chats'
     | 'reports'
     | 'b2b'
+    | 'outreach'
     | 'cms'
     | 'plugins'
     | 'categories'
@@ -223,7 +234,7 @@ const CreateEditProfile: React.FC = () => {
     const mapped = raw === 'profiles' ? 'pending' : raw;
     const valid: AdminSubTab[] = [
       'pending', 'users', 'orders', 'jobs', 'chats', 'reports',
-      'b2b', 'cms', 'plugins', 'categories', 'activity', 'commission', 'analytics'
+      'b2b', 'outreach', 'cms', 'plugins', 'categories', 'activity', 'commission', 'analytics'
     ];
     return valid.includes(mapped as AdminSubTab) ? (mapped as AdminSubTab) : 'pending';
   };
@@ -237,16 +248,19 @@ const CreateEditProfile: React.FC = () => {
   );
   const [adminSearchQuery, setAdminSearchQuery] = useState('');
   const [adminDivisionFilter, setAdminDivisionFilter] = useState('all');
+  const [adminDistrictFilter, setAdminDistrictFilter] = useState('all');
   const [adminRoleFilter, setAdminRoleFilter] = useState('all');
   const [adminCategoryFilter, setAdminCategoryFilter] = useState('all');
+  const [adminNidFilter, setAdminNidFilter] = useState<'all' | 'uploaded' | 'missing' | 'verified'>('all');
+  const [adminActivityFilter, setAdminActivityFilter] = useState<'all' | 'reported' | 'inactive'>('all');
   const [pendingChatCallsCount, setPendingChatCallsCount] = useState(0);
   const [analytics, setAnalytics] = useState<any>(null);
   const [adminLoading, setAdminLoading] = useState(false);
+  const [adminShowPublicForm, setAdminShowPublicForm] = useState(false);
 
   // Dynamic CMS & Job Board Admin State
   const [cmsForm, setCmsForm] = useState<SiteSettings>(siteSettings || DEFAULT_CLIENT_SITE_SETTINGS);
   const [cmsSaving, setCmsSaving] = useState(false);
-  const [confirmDbReset, setConfirmDbReset] = useState(false);
   const [dbResetting, setDbResetting] = useState(false);
   const [adminJobs, setAdminJobs] = useState<Job[]>([]);
   const [adminOrders, setAdminOrders] = useState<ServiceOrder[]>([]);
@@ -254,12 +268,86 @@ const CreateEditProfile: React.FC = () => {
   const [b2bRequests, setB2bRequests] = useState<B2BManpowerRequest[]>([]);
   const [b2bLoading, setB2bLoading] = useState(false);
 
-  const switchAdminTab = (nextTab: AdminSubTab) => {
+  const [confirmModal, setConfirmModal] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    tone?: 'danger' | 'warning' | 'primary';
+    onConfirm: () => Promise<void> | void;
+  } | null>(null);
+  const [confirmModalBusy, setConfirmModalBusy] = useState(false);
+
+  const isCmsDirty = Boolean(
+    siteSettings && JSON.stringify(cmsForm) !== JSON.stringify(siteSettings)
+  );
+
+  useEffect(() => {
+    if (!isCmsDirty || activeTab !== 'admin') return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isCmsDirty, activeTab]);
+
+  const applyAdminTabSwitch = (nextTab: AdminSubTab) => {
     setAdminSubTab(nextTab);
     if (nextTab === 'pending') setAdminProfileFilter('pending');
     if (nextTab === 'users') setAdminProfileFilter('all');
     setSearchParams({ tab: 'admin', adminTab: nextTab });
   };
+
+  const switchAdminTab = (nextTab: AdminSubTab) => {
+    const isCmsArea = ['cms', 'plugins', 'categories', 'commission', 'b2b'].includes(adminSubTab);
+    if (nextTab !== adminSubTab && isCmsArea && isCmsDirty) {
+      setConfirmModal({
+        tone: 'warning',
+        title: isBN ? 'অসংরক্ষিত CMS পরিবর্তন রয়েছে' : 'Unsaved CMS Changes',
+        message: isBN
+          ? 'আপনি কিছু CMS/সেটিংস পরিবর্তন করেছেন যা এখনো সেভ করেননি। সংরক্ষণ না করেই কি অন্য ট্যাবে যেতে চান?'
+          : 'You have unsaved CMS changes. Switch tabs without saving?',
+        confirmLabel: isBN ? 'হ্যাঁ, ট্যাব পরিবর্তন করুন' : 'Discard & Switch',
+        onConfirm: () => {
+          if (siteSettings) setCmsForm(siteSettings);
+          applyAdminTabSwitch(nextTab);
+        },
+      });
+      return;
+    }
+    applyAdminTabSwitch(nextTab);
+  };
+
+  const switchMainTab = (nextTab: 'profile' | 'post-job' | 'merchant-hub' | 'inbox' | 'orders' | 'admin') => {
+    const isCmsArea = activeTab === 'admin' && ['cms', 'plugins', 'categories', 'commission', 'b2b'].includes(adminSubTab);
+    if (nextTab !== activeTab && isCmsArea && isCmsDirty) {
+      setConfirmModal({
+        tone: 'warning',
+        title: isBN ? 'অসংরক্ষিত CMS পরিবর্তন রয়েছে' : 'Unsaved CMS Changes',
+        message: isBN
+          ? 'আপনি কিছু CMS/সেটিংস পরিবর্তন করেছেন যা এখনো সেভ করেননি। সংরক্ষণ না করেই কি অন্য ট্যাবে যেতে চান?'
+          : 'You have unsaved CMS changes. Switch tabs without saving?',
+        confirmLabel: isBN ? 'হ্যাঁ, ট্যাব পরিবর্তন করুন' : 'Discard & Switch',
+        onConfirm: () => {
+          if (siteSettings) setCmsForm(siteSettings);
+          setActiveTab(nextTab);
+          if (nextTab === 'admin') {
+            setSearchParams({ tab: 'admin', adminTab: adminSubTab });
+          } else {
+            setSearchParams({ tab: nextTab });
+          }
+        },
+      });
+      return;
+    }
+    setActiveTab(nextTab);
+    if (nextTab === 'admin') {
+      setSearchParams({ tab: 'admin', adminTab: adminSubTab });
+    } else {
+      setSearchParams({ tab: nextTab });
+    }
+  };
+
   const [adminJobModalOpen, setAdminJobModalOpen] = useState(false);
   const [editingAdminJobId, setEditingAdminJobId] = useState<string | null>(null);
   const [adminJobForm, setAdminJobForm] = useState({
@@ -284,10 +372,12 @@ const CreateEditProfile: React.FC = () => {
   // Admin form modal (for Admin CRUD add/edit profiles)
   const [adminModalOpen, setAdminModalOpen] = useState(false);
   const [adminEditingProfileId, setAdminEditingProfileId] = useState<string | null>(null);
+  const [adminEditingUserId, setAdminEditingUserId] = useState<string>('');
   const [selectedAdminProfileDetail, setSelectedAdminProfileDetail] = useState<any | null>(null);
-  const [adminProfileForm, setAdminProfileForm] = useState({
+  const [adminProfileForm, setAdminProfileForm] = useState<AdminProfileFormState>({
     email: '',
     phone: '',
+    initialPassword: '',
     fullName: '',
     role: 'worker',
     primaryCategory: 'electrician',
@@ -317,7 +407,7 @@ const CreateEditProfile: React.FC = () => {
     startingPrice: '',
     visitFee: '',
     priceNote: '',
-    workMode: 'both' as 'home' | 'shop' | 'both',
+    workMode: 'both',
     workingHours: '',
     availableToday: true,
     responseTimeText: '',
@@ -329,7 +419,8 @@ const CreateEditProfile: React.FC = () => {
     paymentMethodsText: 'ক্যাশ, বিকাশ, নগদ',
     supportedBrandsText: '',
     priceListText: '',
-    workPhotosText: ''
+    workPhotos: [],
+    beforeAfterSamples: [],
   });
 
   const normalizedCategories = normalizeCategoriesList(siteSettings?.dynamicCategories);
@@ -461,12 +552,14 @@ const CreateEditProfile: React.FC = () => {
       if (data.success) {
         const pObj = data.data.profile;
         setUserRole(data.data.role);
+        setUserEmail(data.data.email || '');
         
         if (data.data.role === 'admin' && !requestedTab) {
           setActiveTab('admin');
         }
 
         if (pObj) {
+          setMyProfileData(pObj);
           setMyProfileId(pObj.id);
           setProfileSlug(pObj.slug || '');
           setProfileApproved(pObj.verification?.approved !== false);
@@ -509,7 +602,8 @@ const CreateEditProfile: React.FC = () => {
             paymentMethodsText: Array.isArray(pObj.paymentMethods) ? pObj.paymentMethods.join(', ') : 'ক্যাশ, বিকাশ, নগদ',
             supportedBrandsText: Array.isArray(pObj.supportedBrands) ? pObj.supportedBrands.join(', ') : '',
             priceListText: formatPriceListText(pObj.priceList),
-            workPhotosText: Array.isArray(pObj.workPhotos) ? pObj.workPhotos.join('\n') : ''
+            workPhotosText: Array.isArray(pObj.workPhotos) ? pObj.workPhotos.join('\n') : '',
+            beforeAfterSamples: Array.isArray(pObj.beforeAfterSamples) ? pObj.beforeAfterSamples : []
           });
 
           // Pre-fill job post contacts for user ease
@@ -621,7 +715,8 @@ const CreateEditProfile: React.FC = () => {
           paymentMethods: form.paymentMethodsText.split(',').map((s: string) => s.trim()).filter(Boolean),
           supportedBrands: form.supportedBrandsText.split(',').map((s: string) => s.trim()).filter(Boolean),
           priceList: parsePriceListText(form.priceListText),
-          workPhotos: form.workPhotosText.split(/[\n,]+/).map((s: string) => s.trim()).filter(Boolean).slice(0, 5)
+          workPhotos: form.workPhotosText.split(/[\n,]+/).map((s: string) => s.trim()).filter(Boolean).slice(0, 5),
+          beforeAfterSamples: (form.beforeAfterSamples || []).filter((s) => s.beforeImage && s.afterImage).slice(0, 3)
         };
 
         const res = await fetch('/api/profiles/me', {
@@ -781,7 +876,6 @@ const CreateEditProfile: React.FC = () => {
       });
       const data = await res.json();
       if (data.success) {
-        setConfirmDbReset(false);
         await loadAdminResources();
         await refreshSettings();
         setSuccess(isBN ? 'সিস্টেম ডেটাবেস সফলভাবে রিসেট করা হয়েছে।' : 'System database reset successfully.');
@@ -794,6 +888,30 @@ const CreateEditProfile: React.FC = () => {
     } finally {
       setDbResetting(false);
     }
+  };
+
+  const requestResetCmsDefaults = () => {
+    setConfirmModal({
+      tone: 'warning',
+      title: isBN ? 'ওয়েবসাইট সেটিংস ডিফল্ট রিসেট করতে চান?' : 'Reset CMS settings to defaults?',
+      message: isBN
+        ? 'হোমপেজ ও ব্র্যান্ডের কাস্টম CMS সেটিংস প্রাথমিক ডিফল্ট অবস্থায় ফিরে যাবে।'
+        : 'All CMS copy, featured workers, and custom flags will reset to factory defaults.',
+      confirmLabel: isBN ? 'হ্যাঁ, রিসেট করুন' : 'Reset CMS',
+      onConfirm: handleResetCmsSettings,
+    });
+  };
+
+  const requestDatabaseReset = () => {
+    setConfirmModal({
+      tone: 'danger',
+      title: isBN ? 'সিস্টেম ডেটাবেস রিসেট করতে চান?' : 'Reset System Database?',
+      message: isBN
+        ? 'সতর্কতা: এটি ডেটাবেসকে প্রাথমিক সিড অবস্থায় ফিরিয়ে নেবে। কাজটি করার আগে ব্যাকআপ ডাউনলোড করেছেন কিনা নিশ্চিত হয়ে নিন।'
+        : 'Danger: This will reset the database back to seed state. Make sure you have exported a JSON backup first.',
+      confirmLabel: isBN ? 'হ্যাঁ, ডেটাবেস রিসেট করুন' : 'Confirm Database Reset',
+      onConfirm: handlePythonDatabaseReset,
+    });
   };
 
   const handleToggleJobStatus = async (job: Job) => {
@@ -819,7 +937,7 @@ const CreateEditProfile: React.FC = () => {
     }
   };
 
-  const handleDeleteAdminJob = async (jobId: string) => {
+  const executeDeleteAdminJob = async (jobId: string) => {
     try {
       const token = localStorage.getItem('authToken');
       const res = await fetch(`/api/jobs/${jobId}`, {
@@ -835,6 +953,18 @@ const CreateEditProfile: React.FC = () => {
     } catch {
       setError(isBN ? 'জব মুছতে ব্যর্থ হয়েছে।' : 'Failed to delete job.');
     }
+  };
+
+  const handleDeleteAdminJob = (jobId: string) => {
+    setConfirmModal({
+      tone: 'danger',
+      title: isBN ? 'জব পোস্টটি মুছে ফেলতে চান?' : 'Delete Job Posting?',
+      message: isBN
+        ? 'এই জব বিজ্ঞাপনটি লাইভ বোর্ড থেকে স্থায়ীভাবে মুছে ফেলা হবে।'
+        : 'This job post will be permanently deleted from the live board.',
+      confirmLabel: isBN ? 'হ্যাঁ, মুছে ফেলুন' : 'Delete Job',
+      onConfirm: () => executeDeleteAdminJob(jobId),
+    });
   };
 
   const handleOpenNewAdminJob = () => {
@@ -927,7 +1057,7 @@ const CreateEditProfile: React.FC = () => {
     }
   };
 
-  const handleDeleteB2BRequest = async (id: string) => {
+  const executeDeleteB2BRequest = async (id: string) => {
     try {
       const token = localStorage.getItem('authToken');
       const res = await fetch(`/api/admin/b2b-requests/${id}`, {
@@ -937,10 +1067,23 @@ const CreateEditProfile: React.FC = () => {
       const data = await res.json();
       if (data.success) {
         setB2bRequests(prev => prev.filter(item => item.id !== id));
+        setSuccess(isBN ? 'B2B রিকোয়েস্টটি মুছে ফেলা হয়েছে।' : 'B2B request removed.');
       }
     } catch {
       setError(isBN ? 'মুছতে ব্যর্থ হয়েছে।' : 'Delete failed.');
     }
+  };
+
+  const handleDeleteB2BRequest = (id: string) => {
+    setConfirmModal({
+      tone: 'danger',
+      title: isBN ? 'B2B রিকোয়েস্টটি মুছে ফেলতে চান?' : 'Delete B2B Request?',
+      message: isBN
+        ? 'এই ঠিকাদারি ও বাল্ক কর্মী চাহিদা আবেদনটি তালিকা থেকে স্থায়ীভাবে মুছে যাবে।'
+        : 'This B2B manpower request will be permanently deleted.',
+      confirmLabel: isBN ? 'হ্যাঁ, মুছে ফেলুন' : 'Delete Request',
+      onConfirm: () => executeDeleteB2BRequest(id),
+    });
   };
 
   // Handle local File attachments (NID & Profile picture) with client-side low-res compression
@@ -993,6 +1136,55 @@ const CreateEditProfile: React.FC = () => {
       const list = prev.workPhotosText.split(/[\n,]+/).map((s) => s.trim()).filter(Boolean);
       list.splice(slotIndex, 1);
       return { ...prev, workPhotosText: list.join('\n') };
+    });
+  };
+
+  const handleBeforeAfterUpload = async (
+    pairIndex: number,
+    side: 'beforeImage' | 'afterImage',
+    file?: File
+  ) => {
+    if (!file) return;
+    try {
+      setError('');
+      setCompressingPhotoMsg(
+        isBN
+          ? `আগে/পরের ছবি ${pairIndex + 1} কমপ্রেস হচ্ছে...`
+          : `Compressing before/after photo ${pairIndex + 1}...`
+      );
+      const compressed = await compressImageFile(file, {
+        maxWidth: 840,
+        maxHeight: 840,
+        quality: 0.72,
+      });
+      setForm(prev => {
+        const current = [...(prev.beforeAfterSamples || [])];
+        while (current.length <= pairIndex) {
+          current.push({
+            id: `ba_${Date.now()}_${current.length}`,
+            titleBN: '',
+            beforeImage: '',
+            afterImage: '',
+          });
+        }
+        current[pairIndex] = {
+          ...current[pairIndex],
+          [side]: compressed,
+        };
+        return { ...prev, beforeAfterSamples: current };
+      });
+    } catch (err: any) {
+      setError(err?.message || (isBN ? 'ছবি প্রক্রিয়াকরণ ব্যর্থ হয়েছে।' : 'Failed to compress photo.'));
+    } finally {
+      setCompressingPhotoMsg('');
+    }
+  };
+
+  const handleRemoveBeforeAfterPair = (pairIndex: number) => {
+    setForm(prev => {
+      const current = [...(prev.beforeAfterSamples || [])];
+      current.splice(pairIndex, 1);
+      return { ...prev, beforeAfterSamples: current };
     });
   };
 
@@ -1118,7 +1310,8 @@ const CreateEditProfile: React.FC = () => {
         paymentMethodsText: form.paymentMethodsText,
         supportedBrandsText: form.supportedBrandsText,
         priceListText: form.priceListText,
-        workPhotosText: form.workPhotosText
+        workPhotosText: form.workPhotosText,
+        beforeAfterSamples: form.beforeAfterSamples
       };
 
       const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(backupObj, null, 2));
@@ -1189,7 +1382,8 @@ const CreateEditProfile: React.FC = () => {
         paymentMethodsText: profileData.paymentMethodsText || (Array.isArray(profileData.paymentMethods) ? profileData.paymentMethods.join(', ') : 'ক্যাশ, বিকাশ, নগদ'),
         supportedBrandsText: profileData.supportedBrandsText || (Array.isArray(profileData.supportedBrands) ? profileData.supportedBrands.join(', ') : ''),
         priceListText: profileData.priceListText || formatPriceListText(profileData.priceList),
-        workPhotosText: profileData.workPhotosText || (Array.isArray(profileData.workPhotos) ? profileData.workPhotos.join('\n') : '')
+        workPhotosText: profileData.workPhotosText || (Array.isArray(profileData.workPhotos) ? profileData.workPhotos.join('\n') : ''),
+        beforeAfterSamples: Array.isArray(profileData.beforeAfterSamples) ? profileData.beforeAfterSamples : []
       };
 
       // Set state
@@ -1233,7 +1427,8 @@ const CreateEditProfile: React.FC = () => {
         paymentMethods: updatedForm.paymentMethodsText.split(',').map((s: string) => s.trim()).filter(Boolean),
         supportedBrands: updatedForm.supportedBrandsText.split(',').map((s: string) => s.trim()).filter(Boolean),
         priceList: parsePriceListText(updatedForm.priceListText),
-        workPhotos: updatedForm.workPhotosText.split(/[\n,]+/).map((s: string) => s.trim()).filter(Boolean).slice(0, 5)
+        workPhotos: updatedForm.workPhotosText.split(/[\n,]+/).map((s: string) => s.trim()).filter(Boolean).slice(0, 5),
+        beforeAfterSamples: (updatedForm.beforeAfterSamples || []).filter((s) => s.beforeImage && s.afterImage).slice(0, 3)
       };
 
       const res = await fetch('/api/profiles/me', {
@@ -1334,7 +1529,8 @@ const CreateEditProfile: React.FC = () => {
         paymentMethods: form.paymentMethodsText.split(',').map((s: string) => s.trim()).filter(Boolean),
         supportedBrands: form.supportedBrandsText.split(',').map((s: string) => s.trim()).filter(Boolean),
         priceList: parsePriceListText(form.priceListText),
-        workPhotos: form.workPhotosText.split(/[\n,]+/).map((s: string) => s.trim()).filter(Boolean).slice(0, 5)
+        workPhotos: form.workPhotosText.split(/[\n,]+/).map((s: string) => s.trim()).filter(Boolean).slice(0, 5),
+        beforeAfterSamples: (form.beforeAfterSamples || []).filter((s) => s.beforeImage && s.afterImage).slice(0, 3)
       };
 
       const res = await fetch('/api/profiles/me', {
@@ -1397,9 +1593,11 @@ const CreateEditProfile: React.FC = () => {
   // --- SECURED ADMIN POWERS CRUD ACTIONS ---
   const handleAdminResetForm = () => {
     setAdminEditingProfileId(null);
+    setAdminEditingUserId('');
     setAdminProfileForm({
       email: '',
       phone: '',
+      initialPassword: '',
       fullName: '',
       role: 'worker',
       primaryCategory: 'electrician',
@@ -1422,9 +1620,9 @@ const CreateEditProfile: React.FC = () => {
       isPremium: false,
       isPublic: true,
       isActive: true,
-      nidVerified: true,
-      skillVerified: true,
-      trustedWorker: true,
+      nidVerified: false,
+      skillVerified: false,
+      trustedWorker: false,
       approved: true,
       startingPrice: '500',
       visitFee: '300',
@@ -1441,15 +1639,18 @@ const CreateEditProfile: React.FC = () => {
       paymentMethodsText: 'ক্যাশ, বিকাশ, নগদ, রকেট',
       supportedBrandsText: '',
       priceListText: '',
-      workPhotosText: ''
+      workPhotos: [],
+      beforeAfterSamples: [],
     });
   };
 
   const handleAdminOpenEdit = (p: any) => {
     setAdminEditingProfileId(p.id);
+    setAdminEditingUserId(String(p.user || ''));
     setAdminProfileForm({
       email: p.email || '',
       phone: p.phone || '',
+      initialPassword: '',
       fullName: p.fullName || '',
       role: p.role || 'worker',
       primaryCategory: p.primaryCategory || 'electrician',
@@ -1491,7 +1692,8 @@ const CreateEditProfile: React.FC = () => {
       paymentMethodsText: Array.isArray(p.paymentMethods) ? p.paymentMethods.join(', ') : 'ক্যাশ, বিকাশ, নগদ',
       supportedBrandsText: Array.isArray(p.supportedBrands) ? p.supportedBrands.join(', ') : '',
       priceListText: formatPriceListText(p.priceList),
-      workPhotosText: Array.isArray(p.workPhotos) ? p.workPhotos.join('\n') : ''
+      workPhotos: Array.isArray(p.workPhotos) ? p.workPhotos : [],
+      beforeAfterSamples: Array.isArray(p.beforeAfterSamples) ? p.beforeAfterSamples : [],
     });
     setAdminModalOpen(true);
   };
@@ -1503,7 +1705,7 @@ const CreateEditProfile: React.FC = () => {
 
     try {
       const token = localStorage.getItem('authToken');
-      const payload = {
+      const payload: Record<string, any> = {
         fullName: adminProfileForm.fullName,
         phone: adminProfileForm.phone,
         email: adminProfileForm.email,
@@ -1543,7 +1745,8 @@ const CreateEditProfile: React.FC = () => {
         paymentMethods: adminProfileForm.paymentMethodsText.split(',').map((s: string) => s.trim()).filter(Boolean),
         supportedBrands: adminProfileForm.supportedBrandsText.split(',').map((s: string) => s.trim()).filter(Boolean),
         priceList: parsePriceListText(adminProfileForm.priceListText),
-        workPhotos: adminProfileForm.workPhotosText.split(/[\n,]+/).map((s: string) => s.trim()).filter(Boolean).slice(0, 5),
+        workPhotos: (adminProfileForm.workPhotos || []).filter(Boolean).slice(0, 5),
+        beforeAfterSamples: (adminProfileForm.beforeAfterSamples || []).filter((s) => s.beforeImage && s.afterImage).slice(0, 3),
         verification: {
           nidVerified: adminProfileForm.nidVerified,
           skillVerified: adminProfileForm.skillVerified,
@@ -1553,6 +1756,10 @@ const CreateEditProfile: React.FC = () => {
           phoneVerified: true
         }
       };
+
+      if (!adminEditingProfileId && adminProfileForm.initialPassword?.trim()) {
+        payload.password = adminProfileForm.initialPassword.trim();
+      }
 
       let url = '/api/admin/profiles';
       let method = 'POST';
@@ -1583,8 +1790,7 @@ const CreateEditProfile: React.FC = () => {
     }
   };
 
-  const handleAdminDelete = async (profileId: string) => {
-    if (!window.confirm(isBN ? 'আপনি কি নিশ্চিতভাবে এই প্রোফাইলটি চিরতরে মুছে ফেলতে চান?' : 'Are you sure you want to delete this profile?')) return;
+  const executeAdminDelete = async (profileId: string) => {
     setError('');
     setSuccess('');
 
@@ -1605,6 +1811,20 @@ const CreateEditProfile: React.FC = () => {
     }
   };
 
+  const handleAdminDelete = (profileId: string) => {
+    const target = adminProfiles.find((p) => p.id === profileId);
+    setConfirmModal({
+      tone: 'danger',
+      title: isBN ? 'সদস্য প্রোফাইল মুছে ফেলতে চান?' : 'Delete Member Profile?',
+      message: isBN
+        ? `${target?.fullName || 'এই মেম্বারের'} প্রোফাইল ও ডিরেক্টরি রেকর্ড স্থায়ীভাবে মুছে যাবে।`
+        : `This profile (${target?.fullName || profileId}) will be permanently removed.`,
+      confirmLabel: isBN ? 'হ্যাঁ, মুছে ফেলুন' : 'Delete Profile',
+      onConfirm: () => executeAdminDelete(profileId),
+    });
+  };
+
+  // Safe 1-click approve/hold: ONLY updates verification.approved (never auto-grants NID/Skill badges)
   const handleAdminQuickToggleApproval = async (profile: any) => {
     setError('');
     setSuccess('');
@@ -1612,7 +1832,7 @@ const CreateEditProfile: React.FC = () => {
       const token = localStorage.getItem('authToken');
       const isCurrentlyApproved = profile.verification?.approved !== false;
       const nextApproved = !isCurrentlyApproved;
-      
+
       const res = await fetch(`/api/admin/profiles/${profile.id}`, {
         method: 'PUT',
         headers: {
@@ -1623,9 +1843,6 @@ const CreateEditProfile: React.FC = () => {
           verification: {
             ...(profile.verification || {}),
             approved: nextApproved,
-            nidVerified: nextApproved ? true : (profile.verification?.nidVerified || false),
-            skillVerified: nextApproved ? true : (profile.verification?.skillVerified || false),
-            phoneVerified: true
           }
         })
       });
@@ -1633,10 +1850,114 @@ const CreateEditProfile: React.FC = () => {
       const data = await res.json();
       if (!data.success) throw new Error(data.message);
 
-      setSuccess(isBN ? 'অনুমোদন স্থিতি সফলভাবে পরিবর্তন করা হয়েছে!' : 'Verification approval status changed.');
+      setSuccess(
+        nextApproved
+          ? isBN
+            ? `${profile.fullName} এর প্রোফাইল অনুমোদিত হয়েছে (NID/দক্ষতা ব্যাজ আলাদাভাবে যাচাই করুন)।`
+            : `${profile.fullName} approved.`
+          : isBN
+          ? `${profile.fullName} এর প্রোফাইল হোল্ড করা হয়েছে।`
+          : `${profile.fullName} placed on hold.`
+      );
       loadAdminResources();
     } catch (err: any) {
       setError(err.message || 'Operation failed.');
+    }
+  };
+
+  const handleAdminBulkStatusChange = async (ids: string[], approved: boolean) => {
+    setError('');
+    setSuccess('');
+    try {
+      const token = localStorage.getItem('authToken');
+      const res = await fetch('/api/admin/profiles/bulk-status', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ profileIds: ids, approved }),
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.message || 'Bulk update failed');
+      setSuccess(data.message || (isBN ? 'বাল্ক স্ট্যাটাস আপডেট সম্পন্ন হয়েছে!' : 'Bulk status updated.'));
+      await loadAdminResources();
+    } catch (err: any) {
+      setError(err.message || (isBN ? 'বাল্ক আপডেট ব্যর্থ হয়েছে।' : 'Bulk update failed.'));
+    }
+  };
+
+  const handleAdminVerificationDecision = async (
+    profileId: string,
+    decision: {
+      approved: boolean;
+      nidVerified: boolean;
+      skillVerified: boolean;
+      trustedWorker: boolean;
+      adminFeedback: string;
+    }
+  ) => {
+    setError('');
+    setSuccess('');
+    try {
+      const token = localStorage.getItem('authToken');
+      const target = adminProfiles.find((p) => p.id === profileId);
+      const res = await fetch(`/api/admin/profiles/${profileId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          adminFeedback: decision.adminFeedback,
+          verification: {
+            ...(target?.verification || {}),
+            approved: decision.approved,
+            nidVerified: decision.nidVerified,
+            skillVerified: decision.skillVerified,
+            trustedWorker: decision.trustedWorker,
+          },
+        }),
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.message || 'Verification save failed');
+      setSuccess(
+        decision.approved
+          ? isBN
+            ? 'সদস্য যাচাই ও অনুমোদন সংরক্ষণ হয়েছে!'
+            : 'Member verified and approved!'
+          : isBN
+          ? 'সংশোধনের নোটসহ প্রোফাইল হোল্ড করা হয়েছে।'
+          : 'Revision feedback saved and profile placed on hold.'
+      );
+      await loadAdminResources();
+    } catch (err: any) {
+      setError(err.message || 'Verification decision failed.');
+    }
+  };
+
+  const handleAdminResetUserPassword = async (
+    userId: string,
+    customPassword?: string
+  ): Promise<string | null> => {
+    setError('');
+    try {
+      const token = localStorage.getItem('authToken');
+      const res = await fetch(`/api/admin/users/${encodeURIComponent(userId)}/reset-password`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(customPassword ? { newPassword: customPassword } : {}),
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.message || 'Password reset failed');
+      setSuccess(data.message || (isBN ? 'নতুন অস্থায়ী পাসওয়ার্ড তৈরি হয়েছে।' : 'Temporary password issued.'));
+      return data.temporaryPassword || null;
+    } catch (err: any) {
+      setError(err.message || (isBN ? 'পাসওয়ার্ড রিসেট ব্যর্থ হয়েছে।' : 'Password reset failed.'));
+      return null;
     }
   };
 
@@ -1694,7 +2015,7 @@ const CreateEditProfile: React.FC = () => {
             {userRole !== 'guest' && (
               <>
                 <button
-                  onClick={() => { setActiveTab('profile'); setSearchParams({ tab: 'profile' }); }}
+                  onClick={() => switchMainTab('profile')}
                   className={`shrink-0 px-3.5 py-2 rounded-xl text-xs font-black tracking-wide transition-all active:scale-95 cursor-pointer border font-bangla
                     ${activeTab === 'profile'
                       ? 'bg-teal-700 border-teal-700 text-white shadow-sm'
@@ -1705,7 +2026,7 @@ const CreateEditProfile: React.FC = () => {
                   {isBN ? 'আমার প্রোফাইল' : 'Profile'}
                 </button>
                 <button
-                  onClick={() => { setActiveTab('post-job'); setSearchParams({ tab: 'post-job' }); }}
+                  onClick={() => switchMainTab('post-job')}
                   className={`shrink-0 px-3.5 py-2 rounded-xl text-xs font-black tracking-wide transition-all active:scale-95 cursor-pointer border font-bangla
                     ${activeTab === 'post-job'
                       ? 'bg-emerald-600 border-emerald-600 text-white shadow-sm'
@@ -1716,7 +2037,7 @@ const CreateEditProfile: React.FC = () => {
                   {isBN ? 'কাজ পোস্ট' : 'Post Job'}
                 </button>
                 <button
-                  onClick={() => { setActiveTab('merchant-hub'); setSearchParams({ tab: 'merchant-hub' }); }}
+                  onClick={() => switchMainTab('merchant-hub')}
                   className={`shrink-0 px-3.5 py-2 rounded-xl text-xs font-black tracking-wide transition-all active:scale-95 cursor-pointer border flex items-center gap-1.5 font-bangla
                     ${activeTab === 'merchant-hub'
                       ? 'bg-amber-600 border-amber-600 text-white shadow-sm'
@@ -1731,7 +2052,7 @@ const CreateEditProfile: React.FC = () => {
             )}
 
             <button
-              onClick={() => { setActiveTab('inbox'); setSearchParams({ tab: 'inbox' }); }}
+              onClick={() => switchMainTab('inbox')}
               className={`shrink-0 px-3.5 py-2 rounded-xl text-xs font-black tracking-wide transition-all active:scale-95 cursor-pointer border flex items-center gap-1.5 font-bangla
                 ${activeTab === 'inbox'
                   ? 'bg-teal-700 border-teal-700 text-white shadow-sm'
@@ -1749,7 +2070,7 @@ const CreateEditProfile: React.FC = () => {
             </button>
 
             <button
-              onClick={() => { setActiveTab('orders'); setSearchParams({ tab: 'orders' }); }}
+              onClick={() => switchMainTab('orders')}
               className={`shrink-0 px-3.5 py-2 rounded-xl text-xs font-black tracking-wide transition-all active:scale-95 cursor-pointer border flex items-center gap-1.5 font-bangla
                 ${activeTab === 'orders'
                   ? 'bg-indigo-700 border-indigo-700 text-white shadow-sm'
@@ -1772,7 +2093,7 @@ const CreateEditProfile: React.FC = () => {
             )}
             {userRole === 'admin' && (
               <button
-                onClick={() => { setActiveTab('admin'); setSearchParams({ tab: 'admin', adminTab: adminSubTab }); }}
+                onClick={() => switchMainTab('admin')}
                 className={`shrink-0 px-3.5 py-2 rounded-xl text-xs font-black tracking-wide transition-all active:scale-95 cursor-pointer border flex items-center gap-1.5 font-bangla
                   ${activeTab === 'admin'
                     ? 'bg-gradient-to-r from-slate-900 to-teal-800 border-teal-700 text-white shadow-sm'
@@ -1836,9 +2157,24 @@ const CreateEditProfile: React.FC = () => {
         )}
 
         {/* ────────────────────────────────────────────────────────────────────────────
-            TAB 1: USER PROFILE EDIT FORM
+            TAB 1: ADMIN SECURITY PROFILE OR WORKER PROFILE EDIT FORM
             ──────────────────────────────────────────────────────────────────────────── */}
-        {activeTab === 'profile' && (
+        {activeTab === 'profile' && userRole === 'admin' && (
+          <AdminSecurityProfile
+            isBN={isBN}
+            fullName={form.fullName}
+            email={userEmail || 'admin@manpowerhub.com'}
+            phone={form.phone}
+            onGoToCommandCenter={() => {
+              setActiveTab('admin');
+              setSearchParams({ tab: 'admin', adminTab: adminSubTab });
+            }}
+            showPublicBioEditor={adminShowPublicForm}
+            onTogglePublicBioEditor={() => setAdminShowPublicForm((v) => !v)}
+          />
+        )}
+
+        {activeTab === 'profile' && (userRole !== 'admin' || adminShowPublicForm) && (
           <div className="space-y-6">
             {/* AUTOSAVE STATUS & DYNAMIC PROGRESS CONTROL BAR */}
             <div className="p-6 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-sm space-y-4">
@@ -2665,6 +3001,104 @@ const CreateEditProfile: React.FC = () => {
                         </div>
                       </div>
 
+                      {/* Before & After Comparison Uploader (কাজের আগে ও পরের তুলনা) */}
+                      <div className="sm:col-span-2 p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+                        <div>
+                          <label className="block text-xs font-black text-slate-900 dark:text-white font-bangla">
+                            কাজের আগে ও পরের ছবি — Before &amp; After Slider (ঐচ্ছিক, ২টি নমুনা পর্যন্ত)
+                          </label>
+                          <p className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 font-bangla">
+                            আগে ও পরের ছবি দিলে প্রোফাইলে ইন্টারঅ্যাকটিভ স্লাইডার দেখাবে—গ্রাহকের আস্থা দ্রুত বাড়বে।
+                          </p>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          {[0, 1].map((pairIdx) => {
+                            const pair = (form.beforeAfterSamples || [])[pairIdx] || {
+                              id: `ba_${pairIdx}`,
+                              titleBN: '',
+                              beforeImage: '',
+                              afterImage: '',
+                            };
+                            return (
+                              <div
+                                key={pairIdx}
+                                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-3 space-y-2.5"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[11px] font-black text-slate-900 dark:text-white font-bangla">
+                                    নমুনা #{pairIdx + 1}
+                                  </span>
+                                  {(pair.beforeImage || pair.afterImage || pair.titleBN) && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRemoveBeforeAfterPair(pairIdx)}
+                                      className="text-[11px] font-bold text-rose-700 dark:text-rose-400 hover:underline cursor-pointer font-bangla"
+                                    >
+                                      মুছে ফেলুন
+                                    </button>
+                                  )}
+                                </div>
+
+                                <input
+                                  type="text"
+                                  value={pair.titleBN || ''}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setForm(prev => {
+                                      const current = [...(prev.beforeAfterSamples || [])];
+                                      while (current.length <= pairIdx) {
+                                        current.push({ id: `ba_${Date.now()}_${current.length}`, titleBN: '', beforeImage: '', afterImage: '' });
+                                      }
+                                      current[pairIdx] = { ...current[pairIdx], titleBN: val };
+                                      return { ...prev, beforeAfterSamples: current };
+                                    });
+                                  }}
+                                  placeholder="কাজের শিরোনাম (যেমন: এসি কয়েল ওয়াশ)"
+                                  className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white font-bangla"
+                                />
+
+                                <div className="grid grid-cols-2 gap-2">
+                                  {(['beforeImage', 'afterImage'] as const).map((side) => {
+                                    const src = pair[side];
+                                    const label = side === 'beforeImage' ? 'কাজের আগে' : 'কাজের পরে';
+                                    return (
+                                      <div key={side} className="space-y-1.5">
+                                        <div className="text-[10px] font-bold text-slate-700 dark:text-slate-300 font-bangla text-center">
+                                          {label}
+                                        </div>
+                                        {src ? (
+                                          <div className="aspect-4/3 rounded-lg overflow-hidden bg-slate-100 border border-slate-200 dark:border-slate-700">
+                                            <img src={src} alt={label} className="w-full h-full object-cover" />
+                                          </div>
+                                        ) : (
+                                          <div className="aspect-4/3 rounded-lg border border-dashed border-slate-300 dark:border-slate-600 flex items-center justify-center text-[10px] font-bold text-slate-700 dark:text-slate-300 font-bangla">
+                                            ছবি নেই
+                                          </div>
+                                        )}
+                                        <label className="block w-full py-1 px-2 rounded-lg bg-slate-800 hover:bg-teal-700 text-white text-[10px] font-bold text-center cursor-pointer font-bangla">
+                                          {src ? 'বদলান' : '+ আপলোড'}
+                                          <input
+                                            type="file"
+                                            accept="image/*"
+                                            onChange={(e) => {
+                                              const f = e.target.files?.[0];
+                                              e.target.value = '';
+                                              if (f) handleBeforeAfterUpload(pairIdx, side, f);
+                                            }}
+                                            className="hidden"
+                                          />
+                                        </label>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
                       <div className="sm:col-span-2">
                         <label className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200 cursor-pointer">
                           <input
@@ -3153,6 +3587,16 @@ const CreateEditProfile: React.FC = () => {
               )}
             </div>
           </form>
+
+          {myProfileData && (
+            <ProfileReviewsSection
+              profile={myProfileData}
+              onProfileUpdated={(updated) => setMyProfileData(updated)}
+              isOwner={true}
+              isAdmin={userRole === 'admin'}
+              readOnlyForm={true}
+            />
+          )}
         </div>
       )}
 
@@ -3850,12 +4294,21 @@ const CreateEditProfile: React.FC = () => {
                 : 0),
             0
           );
+          const pendingOrdersCount = adminOrders.filter((o) => o.status === 'pending').length;
+          const overduePendingOrdersCount = adminOrders.filter(
+            (o) =>
+              o.status === 'pending' &&
+              o.createdAt &&
+              Date.now() - new Date(o.createdAt).getTime() > 24 * 60 * 60 * 1000
+          ).length;
+          const pendingB2bCount = b2bRequests.filter((b) => b.status === 'pending').length;
           const activeOnlineCount = analytics?.activeVisitors ?? liveVisitors ?? 0;
 
           const adminNavGroups: {
+            id: 'ops' | 'comms' | 'cms';
             titleBN: string;
             titleEN: string;
-            accent: string;
+            badgeSum: number;
             items: {
               key: AdminSubTab;
               labelBN: string;
@@ -3866,34 +4319,38 @@ const CreateEditProfile: React.FC = () => {
             }[];
           }[] = [
             {
-              titleBN: 'ক. মূল পরিচালনা',
-              titleEN: 'A. Core Operations',
-              accent: 'border-teal-200/80 dark:border-teal-900/60 bg-teal-50/40 dark:bg-teal-950/15',
+              id: 'ops',
+              titleBN: 'মূল পরিচালনা',
+              titleEN: 'Operations',
+              badgeSum: pendingProfilesCount + pendingOrdersCount,
               items: [
                 { key: 'pending', labelBN: 'ইউজার অনুমোদন', labelEN: 'Approvals', badge: pendingProfilesCount, priority: true, icon: <UserCheck className="w-3.5 h-3.5" /> },
                 { key: 'users', labelBN: 'সকল মেম্বার', labelEN: 'All Members', badge: adminProfiles.length, icon: <Users className="w-3.5 h-3.5" /> },
-                { key: 'orders', labelBN: 'অর্ডার ও এসক্রো', labelEN: 'Orders & Escrow', badge: adminOrders.length, icon: <PackageCheck className="w-3.5 h-3.5" /> },
+                { key: 'orders', labelBN: 'অর্ডার ও এসক্রো', labelEN: 'Orders & Escrow', badge: pendingOrdersCount || adminOrders.length, priority: pendingOrdersCount > 0, icon: <PackageCheck className="w-3.5 h-3.5" /> },
                 { key: 'jobs', labelBN: 'জব লিস্ট', labelEN: 'Job Board', badge: adminJobs.length, icon: <Briefcase className="w-3.5 h-3.5" /> },
               ],
             },
             {
-              titleBN: 'খ. নিরাপত্তা ও যোগাযোগ',
-              titleEN: 'B. Security & Communication',
-              accent: 'border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/15',
+              id: 'comms',
+              titleBN: 'নিরাপত্তা ও B2B',
+              titleEN: 'Trust & B2B',
+              badgeSum: pendingChatCallsCount + pendingReportsCount + pendingB2bCount,
               items: [
                 { key: 'chats', labelBN: 'চ্যাট অডিট ও কল', labelEN: 'Chat & Calls', badge: pendingChatCallsCount || undefined, priority: true, icon: <MessageSquare className="w-3.5 h-3.5" /> },
-                { key: 'reports', labelBN: 'অভিযোগ ও রিভিউ', labelEN: 'Reports & Reviews', badge: pendingReportsCount, icon: <ShieldAlert className="w-3.5 h-3.5" /> },
-                { key: 'b2b', labelBN: 'মার্চেন্ট ও ঠিকাদারি', labelEN: 'B2B & Broadcast', badge: b2bRequests.length, priority: true, icon: <Building2 className="w-3.5 h-3.5" /> },
+                { key: 'reports', labelBN: 'অভিযোগ ও রিভিউ', labelEN: 'Reports & Reviews', badge: pendingReportsCount, priority: pendingReportsCount > 0, icon: <ShieldAlert className="w-3.5 h-3.5" /> },
+                { key: 'b2b', labelBN: 'ঠিকাদারি B2B', labelEN: 'B2B & Broadcast', badge: pendingB2bCount || b2bRequests.length, priority: pendingB2bCount > 0, icon: <Building2 className="w-3.5 h-3.5" /> },
+                { key: 'outreach', labelBN: 'আউটরিচ CRM', labelEN: 'Outreach CRM', icon: <Mail className="w-3.5 h-3.5" /> },
               ],
             },
             {
-              titleBN: 'গ. CMS ও সিস্টেম',
-              titleEN: 'C. CMS & System',
-              accent: 'border-amber-200/80 dark:border-amber-900/60 bg-amber-50/40 dark:bg-amber-950/15',
+              id: 'cms',
+              titleBN: 'CMS ও সিস্টেম',
+              titleEN: 'CMS & System',
+              badgeSum: 0,
               items: [
-                { key: 'categories', labelBN: 'ক্যাটাগরি ও এলাকা', labelEN: 'Categories', badge: (cmsForm.dynamicCategories || []).length, priority: true, icon: <Layers className="w-3.5 h-3.5" /> },
-                { key: 'cms', labelBN: 'হোম ও প্রোফাইল CMS', labelEN: 'Website CMS', icon: <Settings className="w-3.5 h-3.5" /> },
-                { key: 'plugins', labelBN: 'ফিচার ও প্লাগইন', labelEN: 'Features & Plugins', icon: <Sliders className="w-3.5 h-3.5" /> },
+                { key: 'categories', labelBN: 'ক্যাটাগরি ও এলাকা', labelEN: 'Categories', badge: (cmsForm.dynamicCategories || []).length, icon: <Layers className="w-3.5 h-3.5" /> },
+                { key: 'cms', labelBN: 'ওয়েবসাইট CMS', labelEN: 'Website CMS', icon: <Settings className="w-3.5 h-3.5" /> },
+                { key: 'plugins', labelBN: 'ফিচার ও প্লাগইন', labelEN: 'Plugins', icon: <Sliders className="w-3.5 h-3.5" /> },
                 { key: 'activity', labelBN: 'অ্যাক্টিভিটি লগ', labelEN: 'Activity Logs', icon: <Activity className="w-3.5 h-3.5" /> },
                 { key: 'commission', labelBN: 'কমিশন', labelEN: 'Commission', icon: <BadgeDollarSign className="w-3.5 h-3.5" /> },
                 { key: 'analytics', labelBN: 'অ্যানালিটিক্স', labelEN: 'Analytics', icon: <BarChart3 className="w-3.5 h-3.5" /> },
@@ -3901,14 +4358,57 @@ const CreateEditProfile: React.FC = () => {
             },
           ];
 
-          const allNavItemsFlat = adminNavGroups.flatMap((g) => g.items);
+          const activeNavGroup =
+            adminNavGroups.find((g) => g.items.some((i) => i.key === adminSubTab)) ||
+            adminNavGroups[0];
+
+          const urgentActionItems = [
+            pendingOrdersCount > 0
+              ? {
+                  key: 'orders' as AdminSubTab,
+                  label: isBN
+                    ? `নতুন পেন্ডিং অর্ডার: ${pendingOrdersCount}টি${
+                        overduePendingOrdersCount > 0 ? ` (${overduePendingOrdersCount}টি ২৪ঘ+)` : ''
+                      }`
+                    : `Pending Orders: ${pendingOrdersCount}`,
+                  urgent: overduePendingOrdersCount > 0,
+                }
+              : null,
+            pendingProfilesCount > 0
+              ? {
+                  key: 'pending' as AdminSubTab,
+                  label: isBN ? `অনুমোদন পেন্ডিং: ${pendingProfilesCount} জন` : `Pending Approvals: ${pendingProfilesCount}`,
+                  urgent: false,
+                }
+              : null,
+            pendingChatCallsCount > 0
+              ? {
+                  key: 'chats' as AdminSubTab,
+                  label: isBN ? `কল অনুমতি রিকোয়েস্ট: ${pendingChatCallsCount}টি` : `Pending Calls: ${pendingChatCallsCount}`,
+                  urgent: true,
+                }
+              : null,
+            pendingB2bCount > 0
+              ? {
+                  key: 'b2b' as AdminSubTab,
+                  label: isBN ? `নতুন B2B ঠিকাদারি: ${pendingB2bCount}টি` : `New B2B Requests: ${pendingB2bCount}`,
+                  urgent: false,
+                }
+              : null,
+            pendingReportsCount > 0
+              ? {
+                  key: 'reports' as AdminSubTab,
+                  label: isBN ? `অমীমাংসিত অভিযোগ: ${pendingReportsCount}টি` : `Open Reports: ${pendingReportsCount}`,
+                  urgent: true,
+                }
+              : null,
+          ].filter(Boolean) as { key: AdminSubTab; label: string; urgent: boolean }[];
 
           const filteredAdminProfiles = adminProfiles
             .filter((p) => {
               const approved = p.verification?.approved !== false;
-              const effectiveFilter = adminSubTab === 'pending' && adminProfileFilter === 'all' ? 'all' : adminProfileFilter;
-              if (effectiveFilter === 'pending' && approved) return false;
-              if (effectiveFilter === 'approved' && !approved) return false;
+              if (adminProfileFilter === 'pending' && approved) return false;
+              if (adminProfileFilter === 'approved' && !approved) return false;
 
               if (adminCategoryFilter !== 'all' && (p.primaryCategory || 'worker') !== adminCategoryFilter) {
                 return false;
@@ -3927,8 +4427,30 @@ const CreateEditProfile: React.FC = () => {
                 }
               }
 
+              if (adminDistrictFilter !== 'all') {
+                const pDist = String(p.district || '').toLowerCase();
+                if (pDist !== adminDistrictFilter.toLowerCase()) {
+                  return false;
+                }
+              }
+
               if (adminRoleFilter !== 'all' && String(p.role || '').toLowerCase() !== adminRoleFilter.toLowerCase()) {
                 return false;
+              }
+
+              if (adminNidFilter !== 'all') {
+                const hasNid = Boolean(p.nidNumber || p.nidPhotoFront || p.nidPhotoBack);
+                const nidVerified = Boolean(p.verification?.nidVerified);
+                if (adminNidFilter === 'uploaded' && !hasNid) return false;
+                if (adminNidFilter === 'missing' && hasNid) return false;
+                if (adminNidFilter === 'verified' && !nidVerified) return false;
+              }
+
+              if (adminActivityFilter !== 'all') {
+                const hasReports = Array.isArray(p.reports) && p.reports.length > 0;
+                const isInactive = !p.isActive || (!p.bio && !p.nidNumber);
+                if (adminActivityFilter === 'reported' && !hasReports) return false;
+                if (adminActivityFilter === 'inactive' && !isInactive) return false;
               }
 
               if (adminSearchQuery.trim()) {
@@ -3970,29 +4492,29 @@ const CreateEditProfile: React.FC = () => {
             });
 
           return (
-          <div className="space-y-4 sm:space-y-5" id="admin-panel-board">
+          <div className="space-y-3.5" id="admin-panel-board">
 
-            {/* ১। আধুনিক গ্রাডিয়েন্ট অ্যাডমিন কমান্ড সেন্টার ও টুলবার */}
-            <div className="p-4 sm:p-5 bg-gradient-to-br from-slate-950 via-slate-900 to-teal-950 text-white rounded-2xl border border-slate-800 shadow-lg space-y-4">
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="px-3 py-1 rounded-lg bg-teal-500/20 border border-teal-400/30 text-teal-300 text-[11px] font-black uppercase tracking-wider font-bangla">
+            {/* ১। কমপ্যাক্ট অ্যাডমিন কমান্ড সেন্টার ও টুলবার */}
+            <div className="p-3.5 sm:p-4 bg-gradient-to-br from-slate-950 via-slate-900 to-teal-950 text-white rounded-2xl border border-slate-800 shadow-lg space-y-3">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="px-2.5 py-1 rounded-lg bg-teal-500/20 border border-teal-400/30 text-teal-300 text-[11px] font-black uppercase tracking-wider font-bangla">
                     {isBN ? 'অ্যাডমিন কমান্ড সেন্টার' : 'Admin Command Center'}
                   </span>
                   <span
                     id="active-visitors-counter"
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-black font-bangla tabular-nums"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-black font-bangla tabular-nums"
                   >
                     <span className="w-2 h-2 rounded-full bg-emerald-400" />
                     <span>{activeOnlineCount} {isBN ? 'অনলাইন' : 'Online'}</span>
                   </span>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => printMasterPdfDatasheet(adminProfiles, setSuccess, setError)}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-bold cursor-pointer font-bangla"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-bold cursor-pointer font-bangla"
                   >
                     <Printer className="w-3.5 h-3.5 text-purple-400" />
                     <span>PDF</span>
@@ -4000,7 +4522,7 @@ const CreateEditProfile: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => downloadMasterTextDatasheet(adminProfiles, setSuccess, setError)}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-bold cursor-pointer font-bangla"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-bold cursor-pointer font-bangla"
                   >
                     <FileText className="w-3.5 h-3.5 text-sky-400" />
                     <span>Text</span>
@@ -4008,12 +4530,12 @@ const CreateEditProfile: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => downloadMasterJsonBackup(localStorage.getItem('authToken'), setSuccess, setError)}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-bold cursor-pointer font-bangla"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-bold cursor-pointer font-bangla"
                   >
                     <Download className="w-3.5 h-3.5 text-amber-400" />
                     <span>JSON</span>
                   </button>
-                  <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-bold cursor-pointer font-bangla">
+                  <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-bold cursor-pointer font-bangla">
                     <Upload className="w-3.5 h-3.5 text-emerald-400" />
                     <span>Restore</span>
                     <input
@@ -4022,6 +4544,7 @@ const CreateEditProfile: React.FC = () => {
                       className="hidden"
                       onChange={async (e) => {
                         const file = e.target.files?.[0];
+                        e.target.value = '';
                         if (!file) return;
                         const reader = new FileReader();
                         reader.onload = async (event) => {
@@ -4058,7 +4581,7 @@ const CreateEditProfile: React.FC = () => {
                       handleAdminResetForm();
                       setAdminModalOpen(true);
                     }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-black cursor-pointer font-bangla"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-black cursor-pointer font-bangla"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>{isBN ? 'নতুন মেম্বার' : 'New Member'}</span>
@@ -4066,7 +4589,7 @@ const CreateEditProfile: React.FC = () => {
                   <button
                     type="button"
                     onClick={loadAdminResources}
-                    className="p-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-200 cursor-pointer"
+                    className="p-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-200 cursor-pointer"
                     title={isBN ? 'রিফ্রেশ করুন' : 'Refresh'}
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${adminLoading ? 'animate-spin' : ''}`} />
@@ -4074,43 +4597,100 @@ const CreateEditProfile: React.FC = () => {
                 </div>
               </div>
 
-              {/* ৬টি ক্লিকেবল ড্যাশবোর্ড সামারি KPI কার্ড (স্লিম ও গ্রাডিয়েন্ট ডার্ক থিম) */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-1">
+              {/* ৬টি স্লিম ওভারভিউ KPI কার্ড */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
                 {([
-                  { label: isBN ? 'মোট কর্মী' : 'Workers', value: adminProfiles.length, target: 'users' as AdminSubTab, accent: 'text-teal-300', icon: <Users className="w-4 h-4" /> },
-                  { label: isBN ? 'সার্ভিস অর্ডার' : 'Orders', value: adminOrders.length, target: 'orders' as AdminSubTab, accent: 'text-indigo-300', icon: <PackageCheck className="w-4 h-4" /> },
-                  { label: isBN ? 'অনুমোদন পেন্ডিং' : 'Pending', value: pendingProfilesCount, target: 'pending' as AdminSubTab, accent: pendingProfilesCount > 0 ? 'text-amber-300' : 'text-emerald-300', icon: <UserCheck className="w-4 h-4" /> },
-                  { label: isBN ? 'আজকের ভিজিট' : 'Visits Today', value: analytics?.visitorsToday ?? 0, target: 'analytics' as AdminSubTab, accent: 'text-sky-300', icon: <Eye className="w-4 h-4" /> },
-                  { label: isBN ? 'ইউনিক ভিজিটর' : 'Unique Today', value: analytics?.uniqueVisitorsToday ?? 0, target: 'activity' as AdminSubTab, accent: 'text-purple-300', icon: <Activity className="w-4 h-4" /> },
-                  { label: isBN ? 'অভিযোগ পেন্ডিং' : 'Open Reports', value: pendingReportsCount, target: 'reports' as AdminSubTab, accent: pendingReportsCount > 0 ? 'text-rose-300' : 'text-slate-300', icon: <ShieldAlert className="w-4 h-4" /> },
+                  { label: isBN ? 'মোট কর্মী' : 'Workers', value: adminProfiles.length, target: 'users' as AdminSubTab, accent: 'text-teal-300', icon: <Users className="w-3.5 h-3.5" /> },
+                  { label: isBN ? 'পেন্ডিং অর্ডার' : 'Pending Orders', value: pendingOrdersCount, target: 'orders' as AdminSubTab, accent: pendingOrdersCount > 0 ? 'text-amber-300' : 'text-indigo-300', icon: <PackageCheck className="w-3.5 h-3.5" /> },
+                  { label: isBN ? 'অনুমোদন পেন্ডিং' : 'Pending', value: pendingProfilesCount, target: 'pending' as AdminSubTab, accent: pendingProfilesCount > 0 ? 'text-amber-300' : 'text-emerald-300', icon: <UserCheck className="w-3.5 h-3.5" /> },
+                  { label: isBN ? 'কল ও B2B পেন্ডিং' : 'Calls & B2B', value: pendingChatCallsCount + pendingB2bCount, target: pendingChatCallsCount > 0 ? 'chats' as AdminSubTab : 'b2b' as AdminSubTab, accent: pendingChatCallsCount + pendingB2bCount > 0 ? 'text-amber-300' : 'text-sky-300', icon: <PhoneCall className="w-3.5 h-3.5" /> },
+                  { label: isBN ? 'আজকের ভিজিট' : 'Visits Today', value: analytics?.visitorsToday ?? 0, target: 'analytics' as AdminSubTab, accent: 'text-sky-300', icon: <Eye className="w-3.5 h-3.5" /> },
+                  { label: isBN ? 'অভিযোগ পেন্ডিং' : 'Open Reports', value: pendingReportsCount, target: 'reports' as AdminSubTab, accent: pendingReportsCount > 0 ? 'text-rose-300' : 'text-slate-300', icon: <ShieldAlert className="w-3.5 h-3.5" /> },
                 ]).map((card) => (
                   <button
                     key={card.label}
                     type="button"
                     onClick={() => switchAdminTab(card.target)}
-                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer group ${
+                    className={`px-3 py-2 rounded-xl border text-left transition-all cursor-pointer group ${
                       adminSubTab === card.target
                         ? 'bg-teal-600/25 border-teal-400/50'
                         : 'bg-slate-900/70 hover:bg-slate-800/80 border-slate-800 hover:border-teal-500/40'
                     }`}
                   >
-                    <div className="flex items-center justify-between mb-1">
+                    <div className="flex items-center justify-between gap-1">
                       <span className="text-[11px] font-bold font-bangla text-slate-300 group-hover:text-white truncate">
                         {card.label}
                       </span>
                       <span className={card.accent}>{card.icon}</span>
                     </div>
-                    <div className={`text-xl font-black tabular-nums ${card.accent}`}>{card.value}</div>
+                    <div className={`text-lg font-black tabular-nums leading-tight mt-0.5 ${card.accent}`}>{card.value}</div>
                   </button>
                 ))}
               </div>
+
+              {/* আজকের জরুরি কাজ (Action Inbox + >24h SLA Alert Strip) */}
+              {urgentActionItems.length > 0 && (
+                <div className="pt-2 border-t border-slate-800/90 flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-black text-amber-300 font-bangla shrink-0">
+                    <Clock className="w-3.5 h-3.5" />
+                    <span>{isBN ? 'আজকের জরুরি কাজ:' : 'Action Inbox:'}</span>
+                  </span>
+                  {urgentActionItems.map((item) => (
+                    <button
+                      key={item.key + item.label}
+                      type="button"
+                      onClick={() => switchAdminTab(item.key)}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold font-bangla cursor-pointer transition-colors ${
+                        item.urgent
+                          ? 'bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200'
+                          : 'bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-amber-200'
+                      }`}
+                    >
+                      {item.urgent && <AlertTriangle className="w-3 h-3 shrink-0" />}
+                      <span>{item.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
-            {/* ২। একক ও ডুপ্লিকেটমুক্ত ক্যাটাগরি-গ্রুপড নেভিগেশন */}
-            <div className="bg-white dark:bg-gray-850 rounded-2xl border border-slate-200 dark:border-slate-800 p-3 sm:p-4 shadow-xs">
-              {/* Mobile Horizontal Scrollable Navigation Rail (< md) */}
-              <div className="flex md:hidden items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-                {allNavItemsFlat.map((item) => {
+            {/* ২। কমপ্যাক্ট ৩-গ্রুপ সুইচার + এক-সারি স্লাইডিং নেভিগেশন (মোবাইল ও ডেস্কটপ উভয়েই ক্লিন) */}
+            <div className="bg-white dark:bg-gray-850 rounded-2xl border border-slate-200 dark:border-slate-800 p-2.5 sm:p-3 shadow-xs space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                  {adminNavGroups.map((group) => {
+                    const isGroupActive = activeNavGroup.id === group.id;
+                    return (
+                      <button
+                        key={group.id}
+                        type="button"
+                        onClick={() => switchAdminTab(group.items[0].key)}
+                        className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black font-bangla cursor-pointer transition-colors ${
+                          isGroupActive
+                            ? 'bg-slate-900 dark:bg-teal-700 text-white'
+                            : 'bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        <span>{isBN ? group.titleBN : group.titleEN}</span>
+                        {group.badgeSum > 0 && (
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-mono tabular-nums ${
+                              isGroupActive
+                                ? 'bg-amber-500 text-white'
+                                : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
+                            }`}
+                          >
+                            {group.badgeSum}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+                {activeNavGroup.items.map((item) => {
                   const active = adminSubTab === item.key;
                   return (
                     <Link
@@ -4120,19 +4700,19 @@ const CreateEditProfile: React.FC = () => {
                         e.preventDefault();
                         switchAdminTab(item.key);
                       }}
-                      className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold font-bangla transition-colors ${
+                      className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold font-bangla transition-colors ${
                         active
-                          ? 'bg-gradient-to-r from-slate-900 to-teal-800 text-white shadow-sm'
+                          ? 'bg-teal-700 text-white shadow-xs'
                           : item.priority
-                          ? 'bg-teal-50 dark:bg-teal-950/30 text-teal-800 dark:text-teal-300 border border-teal-200/80 dark:border-teal-800'
-                          : 'bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300'
+                          ? 'bg-teal-50 dark:bg-teal-950/30 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800 hover:border-teal-500'
+                          : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-800 hover:border-teal-500/40'
                       }`}
                     >
                       {item.icon}
                       <span>{isBN ? item.labelBN : item.labelEN}</span>
                       {item.badge !== undefined && (
                         <span
-                          className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono tabular-nums ${
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-mono tabular-nums ${
                             active
                               ? 'bg-white/20 text-white'
                               : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200'
@@ -4144,53 +4724,6 @@ const CreateEditProfile: React.FC = () => {
                     </Link>
                   );
                 })}
-              </div>
-
-              {/* Desktop 3-Column Grouped Rail (md+) — Zero Duplicate Bars */}
-              <div className="hidden md:grid md:grid-cols-3 gap-3">
-                {adminNavGroups.map((group) => (
-                  <div key={group.titleEN} className={`p-3 rounded-xl border ${group.accent} space-y-2`}>
-                    <div className="text-[11px] font-black text-slate-700 dark:text-slate-200 font-bangla flex items-center justify-between">
-                      <span>{isBN ? group.titleBN : group.titleEN}</span>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {group.items.map((item) => {
-                        const active = adminSubTab === item.key;
-                        return (
-                          <Link
-                            key={item.key}
-                            to={`/profile?tab=admin&adminTab=${item.key}`}
-                            onClick={(e) => {
-                              e.preventDefault();
-                              switchAdminTab(item.key);
-                            }}
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold font-bangla transition-colors ${
-                              active
-                                ? 'bg-gradient-to-r from-slate-900 to-teal-800 text-white shadow-xs'
-                                : item.priority
-                                ? 'bg-white dark:bg-slate-900 text-teal-800 dark:text-teal-300 border border-teal-300/70 dark:border-teal-800 hover:border-teal-500'
-                                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-800 hover:border-teal-500/40'
-                            }`}
-                          >
-                            {item.icon}
-                            <span>{isBN ? item.labelBN : item.labelEN}</span>
-                            {item.badge !== undefined && (
-                              <span
-                                className={`px-1 rounded text-[10px] font-mono tabular-nums ${
-                                  active
-                                    ? 'bg-white/20 text-white'
-                                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                                }`}
-                              >
-                                {item.badge}
-                              </span>
-                            )}
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
               </div>
             </div>
 
@@ -4209,656 +4742,46 @@ const CreateEditProfile: React.FC = () => {
                 setAdminSearchQuery={setAdminSearchQuery}
                 adminDivisionFilter={adminDivisionFilter}
                 setAdminDivisionFilter={setAdminDivisionFilter}
+                adminDistrictFilter={adminDistrictFilter}
+                setAdminDistrictFilter={setAdminDistrictFilter}
                 adminRoleFilter={adminRoleFilter}
                 setAdminRoleFilter={setAdminRoleFilter}
                 adminCategoryFilter={adminCategoryFilter}
                 setAdminCategoryFilter={setAdminCategoryFilter}
+                adminNidFilter={adminNidFilter}
+                setAdminNidFilter={setAdminNidFilter}
+                adminActivityFilter={adminActivityFilter}
+                setAdminActivityFilter={setAdminActivityFilter}
                 dynamicCategories={cmsForm.dynamicCategories || []}
                 t={t}
                 onViewDetail={(p) => setSelectedAdminProfileDetail(p)}
                 onEdit={(p) => handleAdminOpenEdit(p)}
                 onToggleApproval={(p) => handleAdminQuickToggleApproval(p)}
+                onBulkStatusChange={handleAdminBulkStatusChange}
                 onDelete={(id) => handleAdminDelete(id)}
                 setSuccess={setSuccess}
+                setError={setError}
               />
             )}
 
-            {/* SUB-TAB 2: DYNAMIC WEBSITE CMS CONTROLS */}
+            {/* SUB-TAB 2: DYNAMIC WEBSITE CMS CONTROLS (MODULAR 4-SUBTAB) */}
             {adminSubTab === 'cms' && (
-              <form onSubmit={handleSaveCmsSettings} className="space-y-5 animate-fade-in" id="admin-cms-panel">
-                {/* Top Action Bar */}
-                <div className="p-4 sm:p-5 bg-gradient-to-r from-slate-950 via-slate-900 to-teal-950 text-white rounded-2xl border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
-                  <div>
-                    <h2 className="text-sm sm:text-base font-black text-white font-bangla flex items-center gap-2">
-                      <Globe className="w-5 h-5 text-teal-400 shrink-0" />
-                      <span>{isBN ? 'সম্পূর্ণ ডায়নামিক ওয়েবসাইট CMS ও কন্টেন্ট কন্ট্রোল' : 'Dynamic Website CMS & Section Controls'}</span>
-                    </h2>
-                    <p className="text-xs text-slate-300 font-bangla mt-0.5">
-                      {isBN ? 'এখান থেকে পরিবর্তন করে সংরক্ষণ করলে সাথে সাথে পুরো ওয়েবসাইটে লাইভ আপডেট হবে।' : 'Changes saved here update the live public website immediately.'}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <button
-                      type="button"
-                      onClick={handleResetCmsSettings}
-                      disabled={cmsSaving}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-100 cursor-pointer"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span>{isBN ? 'ডিফল্ট রিসেট' : 'Reset Defaults'}</span>
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={cmsSaving}
-                      className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-black shadow-sm cursor-pointer disabled:opacity-60"
-                    >
-                      {cmsSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                      <span>{isBN ? 'সব পরিবর্তন লাইভ সেভ করুন' : 'Save & Publish Live'}</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* 1. Branding & Hero Copy */}
-                <div className="p-6 bg-white dark:bg-gray-850 rounded-2xl border border-gray-200 dark:border-gray-800 space-y-4">
-                  <h3 className="text-xs font-black uppercase tracking-wider text-teal-700 dark:text-teal-400 border-b border-gray-100 dark:border-gray-800 pb-2.5 font-bangla">
-                    ১. প্ল্যাটফর্ম ব্র্যান্ড, ২০২৬ ব্যাজ ও হিরো সেকশন
-                  </h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">ব্র্যান্ড নাম (বাংলা)</label>
-                      <input
-                        type="text"
-                        value={cmsForm.brandNameBN}
-                        onChange={(e) => setCmsForm((prev) => ({ ...prev, brandNameBN: e.target.value }))}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Brand Name (English)</label>
-                      <input
-                        type="text"
-                        value={cmsForm.brandNameEN}
-                        onChange={(e) => setCmsForm((prev) => ({ ...prev, brandNameEN: e.target.value }))}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">প্ল্যাটফর্ম ২০২৬ ব্যাজ (বাংলা)</label>
-                      <input
-                        type="text"
-                        value={cmsForm.platformBadgeBN}
-                        onChange={(e) => setCmsForm((prev) => ({ ...prev, platformBadgeBN: e.target.value }))}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Platform 2026 Badge (English)</label>
-                      <input
-                        type="text"
-                        value={cmsForm.platformBadgeEN}
-                        onChange={(e) => setCmsForm((prev) => ({ ...prev, platformBadgeEN: e.target.value }))}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">হিরো প্রধান শিরোনাম (বাংলা)</label>
-                      <input
-                        type="text"
-                        value={cmsForm.heroTitleBN}
-                        onChange={(e) => setCmsForm((prev) => ({ ...prev, heroTitleBN: e.target.value }))}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Hero Title (English)</label>
-                      <input
-                        type="text"
-                        value={cmsForm.heroTitleEN}
-                        onChange={(e) => setCmsForm((prev) => ({ ...prev, heroTitleEN: e.target.value }))}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">হিরো সাব-টাইটেল (বাংলা)</label>
-                      <textarea
-                        rows={2}
-                        value={cmsForm.heroSubtitleBN}
-                        onChange={(e) => setCmsForm((prev) => ({ ...prev, heroSubtitleBN: e.target.value }))}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Hero Subtitle (English)</label>
-                      <textarea
-                        rows={2}
-                        value={cmsForm.heroSubtitleEN}
-                        onChange={(e) => setCmsForm((prev) => ({ ...prev, heroSubtitleEN: e.target.value }))}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">হিরো নিচের বর্ণনা (বাংলা)</label>
-                      <input
-                        type="text"
-                        value={cmsForm.heroSubDescBN}
-                        onChange={(e) => setCmsForm((prev) => ({ ...prev, heroSubDescBN: e.target.value }))}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Hero Sub-Description (English)</label>
-                      <input
-                        type="text"
-                        value={cmsForm.heroSubDescEN}
-                        onChange={(e) => setCmsForm((prev) => ({ ...prev, heroSubDescEN: e.target.value }))}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* 2. Mission Section */}
-                <div className="p-6 bg-white dark:bg-gray-850 rounded-2xl border border-gray-200 dark:border-gray-800 space-y-4">
-                  <h3 className="text-xs font-black uppercase tracking-wider text-teal-700 dark:text-teal-400 border-b border-gray-100 dark:border-gray-800 pb-2.5 font-bangla">
-                    ২. আমাদের লক্ষ্য (Mission Section)
-                  </h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">সেকশন লেবেল (বাংলা)</label>
-                      <input
-                        type="text"
-                        value={cmsForm.missionKickerBN}
-                        onChange={(e) => setCmsForm((prev) => ({ ...prev, missionKickerBN: e.target.value }))}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Section Kicker (English)</label>
-                      <input
-                        type="text"
-                        value={cmsForm.missionKickerEN}
-                        onChange={(e) => setCmsForm((prev) => ({ ...prev, missionKickerEN: e.target.value }))}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">লক্ষ্য শিরোনাম (বাংলা)</label>
-                      <input
-                        type="text"
-                        value={cmsForm.missionTitleBN}
-                        onChange={(e) => setCmsForm((prev) => ({ ...prev, missionTitleBN: e.target.value }))}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Mission Title (English)</label>
-                      <input
-                        type="text"
-                        value={cmsForm.missionTitleEN}
-                        onChange={(e) => setCmsForm((prev) => ({ ...prev, missionTitleEN: e.target.value }))}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">লক্ষ্যের বিস্তারিত বিবরণ (বাংলা)</label>
-                      <textarea
-                        rows={3}
-                        value={cmsForm.missionBodyBN}
-                        onChange={(e) => setCmsForm((prev) => ({ ...prev, missionBodyBN: e.target.value }))}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Mission Body (English)</label>
-                      <textarea
-                        rows={3}
-                        value={cmsForm.missionBodyEN}
-                        onChange={(e) => setCmsForm((prev) => ({ ...prev, missionBodyEN: e.target.value }))}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Quick link banner to Plugins & Categories */}
-                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-800 flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 font-bangla">
-                    {isBN
-                      ? 'প্রাইসিং, সেকশন Show/Hide, ক্যাটাগরি ও এলাকা নিয়ন্ত্রণের জন্য পাশের ট্যাবগুলো ব্যবহার করুন:'
-                      : 'Manage section visibility, pricing flags, categories, and areas in the dedicated tabs:'}
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => switchAdminTab('plugins')}
-                      className="px-3 py-1.5 rounded-lg bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 text-xs font-bold hover:bg-teal-100 cursor-pointer font-bangla"
-                    >
-                      ফিচার ও প্লাগইন →
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => switchAdminTab('categories')}
-                      className="px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-xs font-bold hover:bg-indigo-100 cursor-pointer font-bangla"
-                    >
-                      ক্যাটাগরি ও এলাকা →
-                    </button>
-                  </div>
-                </div>
-
-                {/* 4. Featured Workers Section & Picker */}
-                <div className="p-6 bg-white dark:bg-gray-850 rounded-2xl border border-gray-200 dark:border-gray-800 space-y-4">
-                  <h3 className="text-xs font-black uppercase tracking-wider text-teal-700 dark:text-teal-400 border-b border-gray-100 dark:border-gray-800 pb-2.5 font-bangla">
-                    ৪. ফিচার্ড কর্মী সেকশন ও প্রোফাইল নির্বাচন
-                  </h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">ফিচার্ড শিরোনাম (বাংলা)</label>
-                      <input
-                        type="text"
-                        value={cmsForm.featuredTitleBN}
-                        onChange={(e) => setCmsForm((prev) => ({ ...prev, featuredTitleBN: e.target.value }))}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Featured Title (English)</label>
-                      <input
-                        type="text"
-                        value={cmsForm.featuredTitleEN}
-                        onChange={(e) => setCmsForm((prev) => ({ ...prev, featuredTitleEN: e.target.value }))}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">ফিচার্ড সাব-টাইটেল (বাংলা)</label>
-                      <input
-                        type="text"
-                        value={cmsForm.featuredSubtitleBN}
-                        onChange={(e) => setCmsForm((prev) => ({ ...prev, featuredSubtitleBN: e.target.value }))}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Featured Subtitle (English)</label>
-                      <input
-                        type="text"
-                        value={cmsForm.featuredSubtitleEN}
-                        onChange={(e) => setCmsForm((prev) => ({ ...prev, featuredSubtitleEN: e.target.value }))}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-2 font-bangla">
-                      হোমপেজে কোন ৩ জন কর্মী সবার আগে দেখাবে তা সিলেক্ট করুন:
-                    </label>
-                    <div className="flex flex-wrap gap-2 max-h-44 overflow-y-auto p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700">
-                      {adminProfiles
-                        .filter((p) => p.role !== 'admin' && p.isPublic && p.verification?.approved !== false)
-                        .map((p) => {
-                          const selected = (cmsForm.featuredProfileSlugs || []).includes(p.slug);
-                          return (
-                            <button
-                              key={p.id}
-                              type="button"
-                              onClick={() => {
-                                setCmsForm((prev) => {
-                                  const curr = prev.featuredProfileSlugs || [];
-                                  const next = curr.includes(p.slug)
-                                    ? curr.filter((s) => s !== p.slug)
-                                    : [...curr, p.slug];
-                                  return { ...prev, featuredProfileSlugs: next };
-                                });
-                              }}
-                              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer font-bangla ${
-                                selected
-                                  ? 'bg-teal-700 text-white'
-                                  : 'bg-white dark:bg-gray-800 text-slate-700 dark:text-slate-300 border border-gray-200 dark:border-gray-700'
-                              }`}
-                            >
-                              {selected ? '✓ ' : '+ '}
-                              {p.fullName}
-                            </button>
-                          );
-                        })}
-                    </div>
-                  </div>
-                </div>
-
-                {/* 5. Testimonials Manager */}
-                <div className="p-6 bg-white dark:bg-gray-850 rounded-2xl border border-gray-200 dark:border-gray-800 space-y-4">
-                  <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-2.5">
-                    <h3 className="text-xs font-black uppercase tracking-wider text-teal-700 dark:text-teal-400 font-bangla">
-                      ৫. গ্রাহকদের রিভিউ ও টেস্টিমোনিয়াল ম্যানেজার ({(cmsForm.testimonials || []).length}টি)
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCmsForm((prev) => ({
-                          ...prev,
-                          testimonials: [
-                            ...(prev.testimonials || []),
-                            {
-                              id: `t_${Date.now()}`,
-                              quote: '“চমৎকার ও সময়মতো কাজ পেয়েছি।”',
-                              customer: 'নতুন গ্রাহক',
-                              category: 'ইলেকট্রিক',
-                              artisan: 'যাচাইকৃত কর্মী',
-                              query: 'category=electrician',
-                            },
-                          ],
-                        }))
-                      }
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-teal-700 text-white text-xs font-bold cursor-pointer"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>নতুন রিভিউ</span>
-                    </button>
-                  </div>
-
-                  <div className="space-y-3">
-                    {(cmsForm.testimonials || []).map((item, idx) => (
-                      <div
-                        key={item.id || idx}
-                        className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center"
-                      >
-                        <input
-                          type="text"
-                          value={item.quote}
-                          onChange={(e) =>
-                            setCmsForm((prev) => {
-                              const next = [...(prev.testimonials || [])];
-                              next[idx] = { ...next[idx], quote: e.target.value };
-                              return { ...prev, testimonials: next };
-                            })
-                          }
-                          placeholder="গ্রাহকের মন্তব্য"
-                          className="sm:col-span-5 px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-850 text-xs"
-                        />
-                        <input
-                          type="text"
-                          value={item.customer}
-                          onChange={(e) =>
-                            setCmsForm((prev) => {
-                              const next = [...(prev.testimonials || [])];
-                              next[idx] = { ...next[idx], customer: e.target.value };
-                              return { ...prev, testimonials: next };
-                            })
-                          }
-                          placeholder="গ্রাহকের নাম"
-                          className="sm:col-span-2 px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-850 text-xs"
-                        />
-                        <input
-                          type="text"
-                          value={item.category}
-                          onChange={(e) =>
-                            setCmsForm((prev) => {
-                              const next = [...(prev.testimonials || [])];
-                              next[idx] = { ...next[idx], category: e.target.value };
-                              return { ...prev, testimonials: next };
-                            })
-                          }
-                          placeholder="সেবা"
-                          className="sm:col-span-2 px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-850 text-xs"
-                        />
-                        <input
-                          type="text"
-                          value={item.artisan}
-                          onChange={(e) =>
-                            setCmsForm((prev) => {
-                              const next = [...(prev.testimonials || [])];
-                              next[idx] = { ...next[idx], artisan: e.target.value };
-                              return { ...prev, testimonials: next };
-                            })
-                          }
-                          placeholder="কর্মীর নাম"
-                          className="sm:col-span-2 px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-850 text-xs"
-                        />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setCmsForm((prev) => ({
-                              ...prev,
-                              testimonials: (prev.testimonials || []).filter((_, i) => i !== idx),
-                            }))
-                          }
-                          className="sm:col-span-1 p-2 rounded-lg bg-rose-100 text-rose-600 hover:bg-rose-200 flex items-center justify-center cursor-pointer"
-                          title="মুছুন"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* 6. Contact & Footer Controls */}
-                <div className="p-6 bg-white dark:bg-gray-850 rounded-2xl border border-gray-200 dark:border-gray-800 space-y-4">
-                  <h3 className="text-xs font-black uppercase tracking-wider text-teal-700 dark:text-teal-400 border-b border-gray-100 dark:border-gray-800 pb-2.5 font-bangla">
-                    ৬. হটলাইন, হোয়াটসঅ্যাপ ও ফুটার তথ্য
-                  </h3>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">সরাসরি কল নম্বর</label>
-                      <input
-                        type="text"
-                        value={cmsForm.contactPhone}
-                        onChange={(e) => setCmsForm((prev) => ({ ...prev, contactPhone: e.target.value }))}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">হোয়াটসঅ্যাপ নম্বর (880...)</label>
-                      <input
-                        type="text"
-                        value={cmsForm.whatsappNumber}
-                        onChange={(e) => setCmsForm((prev) => ({ ...prev, whatsappNumber: e.target.value }))}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">সাপোর্ট ইমেইল</label>
-                      <input
-                        type="email"
-                        value={cmsForm.supportEmail}
-                        onChange={(e) => setCmsForm((prev) => ({ ...prev, supportEmail: e.target.value }))}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div className="md:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">কার্যালয়ের ঠিকানা (বাংলা)</label>
-                        <input
-                          type="text"
-                          value={cmsForm.hqAddressBN}
-                          onChange={(e) => setCmsForm((prev) => ({ ...prev, hqAddressBN: e.target.value }))}
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">HQ Address (English)</label>
-                        <input
-                          type="text"
-                          value={cmsForm.hqAddressEN}
-                          onChange={(e) => setCmsForm((prev) => ({ ...prev, hqAddressEN: e.target.value }))}
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">ফুটার বিবরণ (বাংলা)</label>
-                        <textarea
-                          rows={2}
-                          value={cmsForm.footerTaglineBN}
-                          onChange={(e) => setCmsForm((prev) => ({ ...prev, footerTaglineBN: e.target.value }))}
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">ফুটার সতর্কবার্তা (বাংলা)</label>
-                        <textarea
-                          rows={2}
-                          value={cmsForm.footerDisclaimerBN}
-                          onChange={(e) => setCmsForm((prev) => ({ ...prev, footerDisclaimerBN: e.target.value }))}
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 7. Navigation Menu Links Manager */}
-                <div className="p-6 bg-white dark:bg-gray-850 rounded-2xl border border-gray-200 dark:border-gray-800 space-y-4">
-                  <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-2.5">
-                    <h3 className="text-xs font-black uppercase tracking-wider text-teal-700 dark:text-teal-400 font-bangla">
-                      ৭. নেভিগেশন মেনু লিংক কন্ট্রোল ({(cmsForm.navLinks || []).length}টি)
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCmsForm((prev) => ({
-                          ...prev,
-                          navLinks: [
-                            ...(prev.navLinks || []),
-                            {
-                              id: `nav_${Date.now()}`,
-                              to: '/workers',
-                              labelBN: 'নতুন মেনু',
-                              labelEN: 'New Link',
-                              visible: true,
-                            },
-                          ],
-                        }))
-                      }
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-teal-700 text-white text-xs font-bold cursor-pointer"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>নতুন মেনু</span>
-                    </button>
-                  </div>
-                  <div className="space-y-2.5">
-                    {(cmsForm.navLinks || []).map((nav, idx) => (
-                      <div key={nav.id || idx} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                        <input
-                          type="text"
-                          value={nav.labelBN}
-                          onChange={(e) =>
-                            setCmsForm((prev) => {
-                              const next = [...(prev.navLinks || [])];
-                              next[idx] = { ...next[idx], labelBN: e.target.value };
-                              return { ...prev, navLinks: next };
-                            })
-                          }
-                          placeholder="বাংলা লেবেল"
-                          className="sm:col-span-3 px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-850 text-xs"
-                        />
-                        <input
-                          type="text"
-                          value={nav.labelEN}
-                          onChange={(e) =>
-                            setCmsForm((prev) => {
-                              const next = [...(prev.navLinks || [])];
-                              next[idx] = { ...next[idx], labelEN: e.target.value };
-                              return { ...prev, navLinks: next };
-                            })
-                          }
-                          placeholder="English Label"
-                          className="sm:col-span-3 px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-850 text-xs"
-                        />
-                        <input
-                          type="text"
-                          value={nav.to}
-                          onChange={(e) =>
-                            setCmsForm((prev) => {
-                              const next = [...(prev.navLinks || [])];
-                              next[idx] = { ...next[idx], to: e.target.value };
-                              return { ...prev, navLinks: next };
-                            })
-                          }
-                          placeholder="/workers"
-                          className="sm:col-span-3 px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-850 text-xs font-mono"
-                        />
-                        <label className="sm:col-span-2 flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={nav.visible !== false}
-                            onChange={(e) =>
-                              setCmsForm((prev) => {
-                                const next = [...(prev.navLinks || [])];
-                                next[idx] = { ...next[idx], visible: e.target.checked };
-                                return { ...prev, navLinks: next };
-                              })
-                            }
-                            className="w-4 h-4 accent-teal-600"
-                          />
-                          <span>দেখান</span>
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setCmsForm((prev) => ({
-                              ...prev,
-                              navLinks: (prev.navLinks || []).filter((_, i) => i !== idx),
-                            }))
-                          }
-                          className="sm:col-span-1 p-1.5 rounded-lg bg-rose-100 text-rose-600 hover:bg-rose-200 flex items-center justify-center cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* 8. System & Database Reset Utility */}
-                <div className="p-6 bg-rose-50/40 dark:bg-rose-950/10 rounded-2xl border border-rose-200 dark:border-rose-900/50 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <h3 className="text-xs font-black uppercase tracking-wider text-rose-700 dark:text-rose-400 font-bangla flex items-center gap-1.5">
-                        <ShieldAlert className="w-4 h-4" />
-                        <span>{isBN ? 'সিস্টেম ডেটাবেস রিসেট ইউটিলিটি (সতর্কতা)' : 'System Database Reset Utility (Danger Zone)'}</span>
-                      </h3>
-                      <p className="text-[11px] text-slate-600 dark:text-slate-400 font-bangla mt-1">
-                        {isBN
-                          ? 'প্রয়োজনে প্ল্যাটফর্মের ডেটাবেস প্রাথমিক অবস্থায় রিসেট করতে পারেন। নিশ্চিত করতে দুই ধাপে অনুমোদন দিন।'
-                          : 'Reset the platform database back to clean seed defaults using the built-in reset script.'}
-                      </p>
-                    </div>
-
-                    {!confirmDbReset ? (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDbReset(true)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-900 text-rose-700 dark:text-rose-400 text-xs font-bold hover:bg-rose-50 cursor-pointer font-bangla"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                        <span>{isBN ? 'ডেটাবেস রিসেট করুন' : 'Reset Database'}</span>
-                      </button>
-                    ) : (
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          disabled={dbResetting}
-                          onClick={handlePythonDatabaseReset}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black cursor-pointer disabled:opacity-60 font-bangla"
-                        >
-                          {dbResetting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-                          <span>{isBN ? 'হ্যাঁ, রিসেট নিশ্চিত করুন' : 'Confirm Reset'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={dbResetting}
-                          onClick={() => setConfirmDbReset(false)}
-                          className="px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 cursor-pointer font-bangla"
-                        >
-                          {isBN ? 'বাতিল' : 'Cancel'}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </form>
+              <AdminCmsManager
+                isBN={isBN}
+                cmsForm={cmsForm}
+                setCmsForm={setCmsForm}
+                cmsSaving={cmsSaving}
+                isDirty={isCmsDirty}
+                adminProfiles={adminProfiles}
+                onSaveCms={handleSaveCmsSettings}
+                onRequestResetCmsDefaults={requestResetCmsDefaults}
+                onRequestDatabaseReset={requestDatabaseReset}
+                dbResetting={dbResetting}
+                onSwitchAdminTab={(tab) => switchAdminTab(tab as AdminSubTab)}
+              />
             )}
+
+            {/* (Inline CMS JSX replaced by modular AdminCmsManager above) */}
 
             {/* SUB-TAB: FEATURES & PLUGINS CONTROL */}
             {adminSubTab === 'plugins' && (
@@ -5741,714 +5664,62 @@ const CreateEditProfile: React.FC = () => {
               />
             )}
 
+            {/* SUB-TAB 11: B2B CORPORATE LEAD OUTREACH CRM (ADMIN ONLY) */}
+            {adminSubTab === 'outreach' && (
+              <OutreachAgent embedded />
+            )}
+
           </div>
           );
         })()}
 
-        {/* ────────────────────────────────────────────────────────────────────────────
-            ADMIN DETAILED PROFILE VIEWER MODAL WITH VIEWS & LIVE TRACKING
-            ──────────────────────────────────────────────────────────────────────────── */}
-        {selectedAdminProfileDetail && (
-          <div className="fixed inset-0 z-55 flex items-center justify-center p-4 bg-gray-950/85 backdrop-blur-md overflow-y-auto animate-fade-in" id="admin-detail-modal">
-            <div className="w-full max-w-2xl bg-white dark:bg-gray-850 rounded-3xl border border-slate-200 dark:border-gray-800 shadow-2xl overflow-hidden max-h-[90vh] flex flex-col justify-between">
-              
-              {/* Header */}
-              <div className="p-5 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center bg-gradient-to-r from-slate-950 via-slate-900 to-teal-950 text-white shrink-0">
-                <span className="text-xs font-black uppercase text-teal-300 tracking-widest flex items-center gap-1.5 font-bangla">
-                  {isBN ? 'পেশাদার প্রোফাইল বিস্তারিত বিবরণী ও অ্যানালিটিক্স' : 'Professional Record Detail & Analytics'}
-                </span>
-                <button
-                  onClick={() => setSelectedAdminProfileDetail(null)}
-                  className="px-3 py-1 bg-rose-600/20 hover:bg-rose-600/30 border border-rose-400/30 text-rose-200 rounded-lg text-xs font-black transition-all cursor-pointer"
-                >
-                  বন্ধ করুন (Close)
-                </button>
-              </div>
+        <AdminProfileDetailsModal
+          profile={selectedAdminProfileDetail}
+          isBN={isBN}
+          t={t}
+          onClose={() => setSelectedAdminProfileDetail(null)}
+          onEdit={(p) => handleAdminOpenEdit(p)}
+          onDelete={(id) => handleAdminDelete(id)}
+          onSaveVerificationDecision={handleAdminVerificationDecision}
+          onResetUserPassword={handleAdminResetUserPassword}
+          setSuccess={setSuccess}
+        />
 
-              {/* Body */}
-              <div className="p-6 overflow-y-auto space-y-6 flex-1 text-slate-800 dark:text-gray-200">
-                
-                {/* Visual Bio Header */}
-                <div className="flex flex-col sm:flex-row gap-5 items-start sm:items-center bg-gradient-to-r from-slate-50 to-slate-100/40 dark:from-slate-900/40 dark:to-slate-950/10 p-5 rounded-2xl border border-slate-200/70 dark:border-slate-800">
-                  <img src={selectedAdminProfileDetail.profilePhoto} alt="" className="w-20 h-20 rounded-2xl object-cover border-2 border-teal-500 shadow-md shrink-0" />
-                  <div className="space-y-1.5 min-w-0">
-                    <div className="flex flex-wrap gap-2 items-center">
-                      <h2 className="text-xl font-black font-bangla text-slate-950 dark:text-white leading-tight truncate">{selectedAdminProfileDetail.fullName}</h2>
-                      {selectedAdminProfileDetail.isPremium && (
-                        <span className="text-[9px] px-1.5 py-0.5 bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-lg font-black uppercase tracking-wider">PREMIUM</span>
-                      )}
-                    </div>
-                    <span className="block text-xs font-mono font-bold text-slate-700 dark:text-slate-300">ID: {selectedAdminProfileDetail.id} | Slug: /{selectedAdminProfileDetail.slug}</span>
-                    
-                    {/* Status badges */}
-                    <div className="flex flex-wrap gap-1.5 pt-0.5">
-                      {selectedAdminProfileDetail.verification?.approved !== false ? (
-                        <span className="text-[9px] px-2 py-0.5 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 rounded-lg font-black uppercase">● Approved</span>
-                      ) : (
-                        <span className="text-[9px] px-2 py-0.5 bg-amber-500/15 text-amber-600 dark:text-amber-400 rounded-lg font-black uppercase">● Pending Approval</span>
-                      )}
-                      {selectedAdminProfileDetail.verification?.nidVerified && (
-                        <span className="text-[9px] px-2 py-0.5 bg-blue-500/15 text-blue-600 dark:text-blue-400 rounded-lg font-black uppercase">★ NID Verified</span>
-                      )}
-                      {selectedAdminProfileDetail.verification?.skillVerified && (
-                        <span className="text-[9px] px-2 py-0.5 bg-purple-500/15 text-purple-600 dark:text-purple-400 rounded-lg font-black uppercase">◈ Skill Badge</span>
-                      )}
-                    </div>
-                  </div>
-                </div>
+        <AdminProfileEditModal
+          isOpen={adminModalOpen}
+          isBN={isBN}
+          adminEditingProfileId={adminEditingProfileId}
+          editingUserId={adminEditingUserId}
+          adminProfileForm={adminProfileForm}
+          setAdminProfileForm={setAdminProfileForm}
+          adminDistrictsAvailable={adminDistrictsAvailable}
+          groupedCategories={groupedCategories}
+          onClose={() => setAdminModalOpen(false)}
+          onSubmit={handleAdminSubmit}
+          onAdminFileChange={handleAdminFileChange}
+          onResetUserPassword={handleAdminResetUserPassword}
+        />
 
-                {/* VISITOR INTENSITY ANALYTICS STATS GRID */}
-                <div className="grid grid-cols-2 gap-4">
-                  {/* Total views widget */}
-                  <div className="p-4 bg-indigo-500/5 dark:bg-indigo-500/10 rounded-2xl border border-indigo-500/15 shadow-xs flex items-center justify-between">
-                    <div>
-                      <span className="block text-[9px] font-black uppercase tracking-wide text-indigo-600 dark:text-indigo-400 font-bangla">মোট মেম্বার ভিউ ট্র্যাকার</span>
-                      <div className="text-lg font-mono font-black text-slate-900 dark:text-white mt-1 tabular-nums">
-                        {selectedAdminProfileDetail.profileViews || 0} <span className="text-xs font-normal">views</span>
-                      </div>
-                    </div>
-                    <Eye className="w-5 h-5 text-indigo-500 shrink-0" />
-                  </div>
-
-                  {/* Daily Active stats */}
-                  <div className="p-4 bg-teal-500/5 dark:bg-teal-500/10 rounded-2xl border border-teal-500/15 shadow-xs flex items-center justify-between">
-                    <div>
-                      <span className="block text-[9px] font-black uppercase tracking-wide text-teal-700 dark:text-teal-400 flex items-center gap-1 font-bangla">
-                        <span>আজকের লাইভ ইমপ্রেশন (24H)</span>
-                      </span>
-                      <div className="text-lg font-mono font-black text-teal-700 dark:text-teal-400 mt-1 tabular-nums">
-                        {Math.max(1, Math.floor((selectedAdminProfileDetail.profileViews || 0) * 0.15) + ((selectedAdminProfileDetail.profileViews || 0) % 3 === 0 ? 1 : 2))} <span className="text-xs font-sans font-semibold">লাইভ</span>
-                      </div>
-                    </div>
-                    <TrendingUp className="w-5 h-5 text-teal-600 shrink-0" />
-                  </div>
-                </div>
-
-                {/* Biography details info sheet */}
-                <div className="space-y-3.5 bg-gray-50/50 dark:bg-gray-900/40 p-5 rounded-2xl border border-gray-100 dark:border-gray-800">
-                  <h3 className="text-xs font-black uppercase text-indigo-600 dark:text-indigo-400 tracking-wider">ডাটাশিট পরিচিতি বিবরণ (Identification Sheet)</h3>
-                  
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
-                    <div>
-                      <span className="text-[10px] text-slate-700 dark:text-slate-300 block tracking-wide font-black">নিবন্ধিত মোবাইল ফোন (Contact Phone)</span>
-                      <a href={`tel:${selectedAdminProfileDetail.phone}`} className="font-mono text-xs font-black text-indigo-600 hover:underline flex items-center gap-1 pt-0.5">
-                        <PhoneCall className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                        <span>{selectedAdminProfileDetail.phone || 'N/A'}</span>
-                      </a>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-slate-700 dark:text-slate-300 block tracking-wide font-black font-bangla">অ্যাকাউন্ট ইমেইল (Account Email)</span>
-                      <span className="font-mono text-xs font-bold font-bangla block pt-0.5">{selectedAdminProfileDetail.email || 'N/A'}</span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-slate-700 dark:text-slate-300 block tracking-wide font-black">ভৌগলিক এলাকা (District & Division)</span>
-                      <span className="font-bangla font-black text-slate-800 dark:text-gray-100 block pt-0.5">{selectedAdminProfileDetail.district || 'Kushtia'}, {selectedAdminProfileDetail.division || 'Khulna'}</span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-slate-700 dark:text-slate-300 block tracking-wide font-black">ইউনিক ল্যান্ডমার্ক / সেবা এলাকা (Service Area)</span>
-                      <span className="font-bangla font-bold block pt-0.5">{selectedAdminProfileDetail.serviceArea || 'Local Center / Rural'}</span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-slate-700 dark:text-slate-300 block tracking-wide font-black">পেশা ক্যাটাগরি (Primary Category)</span>
-                      <Link
-                        to={`/workers?category=${encodeURIComponent(selectedAdminProfileDetail.primaryCategory || 'worker')}`}
-                        className="capitalize font-black text-teal-700 dark:text-teal-400 hover:underline inline-flex items-center gap-1 pt-0.5"
-                      >
-                        <span>{t('jobCategories', selectedAdminProfileDetail.primaryCategory || 'worker')} ({selectedAdminProfileDetail.role})</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </Link>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-slate-700 dark:text-slate-300 block tracking-wide font-black">কাজের অভিজ্ঞতা বছর (Experience & Rating)</span>
-                      <span className="font-bangla font-black text-amber-600 block pt-0.5 tabular-nums">★ {selectedAdminProfileDetail.rating || 5.0} | {selectedAdminProfileDetail.experienceYears || 0} বছর অভিজ্ঞতা ({selectedAdminProfileDetail.jobsCompleted || 0} pings)</span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-slate-700 dark:text-slate-300 block tracking-wide font-black">জাতীয় পরিচয়পত্র নাম্বার (National ID Card)</span>
-                      <span className="font-mono font-black text-indigo-500 block pt-0.5">{selectedAdminProfileDetail.nidNumber || 'Not Uploaded'}</span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-slate-700 dark:text-slate-300 block tracking-wide font-black">নিবন্ধন তারিখ (Registration Date)</span>
-                      <span className="font-mono font-bold block pt-0.5">{selectedAdminProfileDetail.registrationDate ? selectedAdminProfileDetail.registrationDate.substring(0, 16).replace('T', ' ') : 'N/A'}</span>
-                    </div>
-                  </div>
-
-                  {/* Biography context */}
-                  <div className="border-t border-gray-100 dark:border-gray-800 pt-3">
-                    <span className="text-[10px] text-slate-700 dark:text-slate-300 block tracking-wide font-black font-bangla">প্রোফাইল বায়োগ্রাফি বর্ণনা (Biography Statement)</span>
-                    <p className="text-xs leading-relaxed font-semibold italic text-slate-800 dark:text-slate-200 font-bangla pt-1 whitespace-pre-wrap">
-                      {selectedAdminProfileDetail.bio || 'প্রোফাইল বিবরণী এখনো তৈরি করা হয়নি বা খালি রয়েছে।'}
-                    </p>
-                  </div>
-                </div>
-
-                {/* ID Verification front/back photo if available */}
-                {(selectedAdminProfileDetail.nidPhotoFront || selectedAdminProfileDetail.nidPhotoBack) && (
-                  <div className="space-y-3 bg-gray-50/50 dark:bg-gray-900/40 p-5 rounded-2xl border border-gray-100 dark:border-gray-800">
-                    <h3 className="text-xs font-black uppercase text-blue-600 dark:text-blue-400 tracking-wider">জাতীয় পরিচয়পত্র ও ডকুমেন্টস প্রুফ (NID Proof Documents)</h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      {selectedAdminProfileDetail.nidPhotoFront && (
-                        <div>
-                          <span className="text-[9px] text-slate-700 dark:text-slate-300 block tracking-wide font-black uppercase mb-1">NID Front Image:</span>
-                          <img src={selectedAdminProfileDetail.nidPhotoFront} alt="NID Front" className="w-full h-32 rounded-xl object-contain bg-slate-100 dark:bg-slate-900 border" />
-                        </div>
-                      )}
-                      {selectedAdminProfileDetail.nidPhotoBack && (
-                        <div>
-                          <span className="text-[9px] text-slate-700 dark:text-slate-300 block tracking-wide font-black uppercase mb-1">NID Back Image:</span>
-                          <img src={selectedAdminProfileDetail.nidPhotoBack} alt="NID Back" className="w-full h-32 rounded-xl object-contain bg-slate-100 dark:bg-slate-900 border" />
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-              </div>
-
-              {/* Footer Buttons with quick Admin actions */}
-              <div className="p-5 border-t border-slate-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/10 flex flex-wrap gap-2 justify-between items-center shrink-0">
-                
-                {/* Public Deep link check */}
-                <Link
-                  to={`/workers/${selectedAdminProfileDetail.slug}`}
-                  className="px-4 py-2 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/25 dark:hover:bg-indigo-950/40 text-indigo-700 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5"
-                >
-                  <Eye className="w-4 h-4" />
-                  <span>লাইভ প্রোফাইল দেখুন</span>
-                </Link>
-
-                {/* Modifications */}
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const p = selectedAdminProfileDetail;
-                      setSelectedAdminProfileDetail(null);
-                      handleAdminOpenEdit(p);
-                    }}
-                    className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-black uppercase transition-all flex items-center gap-1 cursor-pointer"
-                  >
-                    <Edit3 className="w-4 h-4" />
-                    <span>সংশোধন (Edit)</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleAdminDelete(selectedAdminProfileDetail.id);
-                      setSelectedAdminProfileDetail(null);
-                    }}
-                    className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-black uppercase transition-all flex items-center gap-1 cursor-pointer"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                    <span>মুছে ফেলুন</span>
-                  </button>
-                </div>
-
-              </div>
-
-            </div>
-          </div>
-        )}
-
-        {/* ────────────────────────────────────────────────────────────────────────────
-            ADMIN CRUD EDIT MODAL FRAME
-            ──────────────────────────────────────────────────────────────────────────── */}
-        {adminModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-950/85 backdrop-blur-md overflow-y-auto animate-fade-in" id="admin-crud-modal">
-            <div className="w-full max-w-2xl bg-white dark:bg-gray-850 rounded-3xl border border-slate-200 dark:border-gray-800 shadow-2xl overflow-hidden max-h-[90vh] flex flex-col justify-between">
-              
-              <div className="p-5 border-b border-slate-800 flex justify-between items-center bg-gradient-to-r from-slate-950 via-slate-900 to-teal-950 text-white">
-                <span className="text-xs font-black uppercase text-teal-300 tracking-widest">
-                  {adminEditingProfileId ? 'প্রোফাইল পরিবর্তন ও অনুমোদন সংশোধন' : 'নতুন পেশাদার প্রোফাইল তৈরি ও যাচাইকরণ'}
-                </span>
-                <button
-                  onClick={() => setAdminModalOpen(false)}
-                  className="text-xs font-bold text-slate-300 hover:text-white cursor-pointer"
-                >
-                  বন্ধ করুন (Close)
-                </button>
-              </div>
-
-              <form onSubmit={handleAdminSubmit} className="p-6 overflow-y-auto space-y-4 flex-1">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  
-                  <div>
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">পূর্ণ নাম / Full Name *</label>
-                    <input
-                      type="text"
-                      required
-                      value={adminProfileForm.fullName}
-                      onChange={(e) => setAdminProfileForm(prev => ({ ...prev, fullName: e.target.value }))}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700 text-xs rounded-xl focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">মোবাইল নম্বর / Phone *</label>
-                    <input
-                      type="text"
-                      required
-                      value={adminProfileForm.phone}
-                      onChange={(e) => setAdminProfileForm(prev => ({ ...prev, phone: e.target.value }))}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700 text-xs rounded-xl focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">ইমেইল ঠিকানা / Email Account *</label>
-                    <input
-                      type="email"
-                      required
-                      disabled={!!adminEditingProfileId}
-                      value={adminProfileForm.email}
-                      onChange={(e) => setAdminProfileForm(prev => ({ ...prev, email: e.target.value }))}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700 text-xs rounded-xl focus:outline-none disabled:opacity-50"
-                      placeholder="user@manpowerhub.com"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">পেশা টাইপ / Role Category</label>
-                    <select
-                      value={adminProfileForm.role}
-                      onChange={(e) => setAdminProfileForm(prev => ({ ...prev, role: e.target.value }))}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700 text-xs rounded-xl focus:outline-none"
-                    >
-                      <option value="worker">কর্মী / Worker</option>
-                      <option value="business">ব্যবসায়ী / Business</option>
-                      <option value="doctor">চিকিৎসক / Doctor</option>
-                      <option value="contractor">ঠিকাদার / Contractor</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">মূল দক্ষতা বিভাগ / Primary Trade</label>
-                    <select
-                      value={adminProfileForm.primaryCategory}
-                      onChange={(e) => setAdminProfileForm(prev => ({ ...prev, primaryCategory: e.target.value }))}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700 text-xs rounded-xl focus:outline-none font-bangla"
-                    >
-                      {groupedCategories.map(({ group, items }) => (
-                        <optgroup key={group.key} label={isBN ? group.titleBN : group.titleEN}>
-                          {items.map((cat) => (
-                            <option key={cat.key} value={cat.key}>
-                              {isBN ? cat.labelBN : cat.labelEN}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">অভিজ্ঞতার বছর / Years</label>
-                    <input
-                      type="number"
-                      value={adminProfileForm.experienceYears}
-                      onChange={(e) => setAdminProfileForm(prev => ({ ...prev, experienceYears: e.target.value }))}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700 text-xs rounded-xl focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">রেটিং দিন / Rating (1-5 Stars) *</label>
-                    <select
-                      value={adminProfileForm.rating}
-                      onChange={(e) => setAdminProfileForm(prev => ({ ...prev, rating: e.target.value }))}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700 text-xs rounded-xl focus:outline-none font-bold text-amber-600"
-                    >
-                      <option value="5.0">★★★★★ 5.0</option>
-                      <option value="4.8">★★★★☆ 4.8</option>
-                      <option value="4.5">★★★★☆ 4.5</option>
-                      <option value="4.0">★★★★☆ 4.0</option>
-                      <option value="3.0">★★★☆☆ 3.0</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">সম্পূর্ণ কৃত কাজ / Jobs Completed</label>
-                    <input
-                      type="number"
-                      value={adminProfileForm.jobsCompleted}
-                      onChange={(e) => setAdminProfileForm(prev => ({ ...prev, jobsCompleted: e.target.value }))}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700 text-xs rounded-xl focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">বিভাগ (Division)</label>
-                    <select
-                      value={adminProfileForm.division}
-                      onChange={(e) => setAdminProfileForm(prev => ({ ...prev, division: e.target.value, district: '' }))}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700 text-xs rounded-xl focus:outline-none"
-                    >
-                      {DIVISIONS_LIST.map((div) => (
-                        <option key={div.key} value={div.en}>{div.bn} / {div.en}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">জেলা (District)</label>
-                    <select
-                      value={adminProfileForm.district}
-                      onChange={(e) => setAdminProfileForm(prev => ({ ...prev, district: e.target.value }))}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700 text-xs rounded-xl focus:outline-none"
-                    >
-                      <option value="">জেলা নির্বাচন করুন</option>
-                      {adminDistrictsAvailable.map((dist, idx) => (
-                        <option key={idx} value={dist.en}>{dist.bn} / {dist.en}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="sm:col-span-2">
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">সার্ভিস এরিয়া বিবরণী / Service Area</label>
-                    <input
-                      type="text"
-                      value={adminProfileForm.serviceArea}
-                      onChange={(e) => setAdminProfileForm(prev => ({ ...prev, serviceArea: e.target.value }))}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700 text-xs rounded-xl focus:outline-none"
-                      placeholder="কুষ্টিয়া সদর এবং মীরপুর উপজেলা"
-                    />
-                  </div>
-
-                  <div className="sm:col-span-2">
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">পূর্ণ ঠিকানা / Public Address *</label>
-                    <input
-                      type="text"
-                      required
-                      value={adminProfileForm.fullAddress}
-                      onChange={(e) => setAdminProfileForm(prev => ({ ...prev, fullAddress: e.target.value }))}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700 text-xs rounded-xl focus:outline-none"
-                      placeholder="মধ্যবাজার, কর্মকার রোড, ভেড়ামারা, কুষ্টিয়া"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">জাতীয় পরিচয়পত্র নম্বর / NID Card Number</label>
-                    <input
-                      type="text"
-                      value={adminProfileForm.nidNumber || ''}
-                      onChange={(e) => setAdminProfileForm(prev => ({ ...prev, nidNumber: e.target.value }))}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700 text-xs rounded-xl focus:outline-none"
-                      placeholder="e.g. 1993471822830"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">প্রোফাইল ছবি আপলোড / Profile Picture</label>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => handleAdminFileChange(e, 'profilePhoto')}
-                      className="w-full text-xs text-slate-700 dark:text-slate-300 file:mr-2 file:py-1 file:px-3 file:rounded-xl file:border-0 file:text-[10px] file:font-semibold file:bg-blue-50 file:text-blue-700 dark:file:bg-blue-950/25 dark:file:text-blue-400 hover:file:bg-blue-100"
-                    />
-                    {adminProfileForm.profilePhoto && (
-                      <img src={adminProfileForm.profilePhoto} className="mt-2 w-16 h-16 rounded-xl object-cover border border-gray-200 dark:border-gray-700" alt="Preview" />
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">এনআইডি প্রথম অংশ / NID Photo Front</label>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => handleAdminFileChange(e, 'nidPhotoFront')}
-                      className="w-full text-xs text-slate-700 dark:text-slate-300 file:mr-2 file:py-1 file:px-3 file:rounded-xl file:border-0 file:text-[10px] file:font-semibold file:bg-teal-50 file:text-teal-700 dark:file:bg-teal-950/25 dark:file:text-teal-400 hover:file:bg-teal-100"
-                    />
-                    {adminProfileForm.nidPhotoFront && (
-                      <img src={adminProfileForm.nidPhotoFront} className="mt-2 w-20 h-12 rounded-lg object-contain border border-gray-200 dark:border-gray-700 bg-gray-100" alt="Preview Front" />
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">এনআইডি পেছনের অংশ / NID Photo Back</label>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => handleAdminFileChange(e, 'nidPhotoBack')}
-                      className="w-full text-xs text-slate-700 dark:text-slate-300 file:mr-2 file:py-1 file:px-3 file:rounded-xl file:border-0 file:text-[10px] file:font-semibold file:bg-teal-50 file:text-teal-700 dark:file:bg-teal-950/25 dark:file:text-teal-400 hover:file:bg-teal-100"
-                    />
-                    {adminProfileForm.nidPhotoBack && (
-                      <img src={adminProfileForm.nidPhotoBack} className="mt-2 w-20 h-12 rounded-lg object-contain border border-gray-200 dark:border-gray-700 bg-gray-100" alt="Preview Back" />
-                    )}
-                  </div>
-
-                  <div className="sm:col-span-2">
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">বায়োগ্রাফি পরিচিতি / Bio Details</label>
-                    <textarea
-                      rows={3}
-                      value={adminProfileForm.bio}
-                      onChange={(e) => setAdminProfileForm(prev => ({ ...prev, bio: e.target.value }))}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700 text-xs rounded-xl resize-none focus:outline-none font-bangla"
-                    />
-                  </div>
-
-                  {/* Rich Artisan Profile Fields inside Admin Modal */}
-                  <div>
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">শুরুর দাম (৳) / Starting Price (ঐচ্ছিক)</label>
-                    <input
-                      type="number"
-                      value={adminProfileForm.startingPrice}
-                      onChange={(e) => setAdminProfileForm(prev => ({ ...prev, startingPrice: e.target.value }))}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700 text-xs rounded-xl focus:outline-none text-slate-950 dark:text-white"
-                      placeholder="800"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">ভিজিট ফি (৳) / Visit Fee (ঐচ্ছিক)</label>
-                    <input
-                      type="number"
-                      value={adminProfileForm.visitFee}
-                      onChange={(e) => setAdminProfileForm(prev => ({ ...prev, visitFee: e.target.value }))}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700 text-xs rounded-xl focus:outline-none text-slate-950 dark:text-white"
-                      placeholder="300"
-                    />
-                  </div>
-
-                  <div className="sm:col-span-2">
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">দাম নির্ধারণ নোট / Price Settlement Note</label>
-                    <input
-                      type="text"
-                      value={adminProfileForm.priceNote}
-                      onChange={(e) => setAdminProfileForm(prev => ({ ...prev, priceNote: e.target.value }))}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700 text-xs rounded-xl focus:outline-none text-slate-950 dark:text-white font-bangla"
-                      placeholder="কাজ দেখে আলোচনা সাপেক্ষে চূড়ান্ত মূল্য নির্ধারণ করা হয়"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">কাজের ধরন / Work Mode</label>
-                    <select
-                      value={adminProfileForm.workMode}
-                      onChange={(e) => setAdminProfileForm(prev => ({ ...prev, workMode: e.target.value as 'home' | 'shop' | 'both' }))}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700 text-xs rounded-xl focus:outline-none text-slate-950 dark:text-white"
-                    >
-                      <option value="both">বাসায় এসে ও দোকানে কাজ করেন</option>
-                      <option value="home">বাসায় গিয়ে কাজ করেন</option>
-                      <option value="shop">দোকানে/ওয়ার্কশপে কাজ করেন</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">কাজের সময় / Working Hours</label>
-                    <input
-                      type="text"
-                      value={adminProfileForm.workingHours}
-                      onChange={(e) => setAdminProfileForm(prev => ({ ...prev, workingHours: e.target.value }))}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700 text-xs rounded-xl focus:outline-none text-slate-950 dark:text-white"
-                      placeholder="প্রতিদিন · সকাল ৮টা – রাত ১০টা"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">কভারেজ পরিধি (কিমি)</label>
-                    <input
-                      type="number"
-                      value={adminProfileForm.coverageRadiusKm}
-                      onChange={(e) => setAdminProfileForm(prev => ({ ...prev, coverageRadiusKm: e.target.value }))}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700 text-xs rounded-xl focus:outline-none text-slate-950 dark:text-white"
-                      placeholder="25"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">ওয়ারেন্টি / Warranty</label>
-                    <input
-                      type="text"
-                      value={adminProfileForm.warrantyText}
-                      onChange={(e) => setAdminProfileForm(prev => ({ ...prev, warrantyText: e.target.value }))}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700 text-xs rounded-xl focus:outline-none text-slate-950 dark:text-white"
-                      placeholder="৭ দিন"
-                    />
-                  </div>
-
-                  <div className="sm:col-span-2">
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">ওয়ারেন্টি শর্তাবলি / Warranty Terms</label>
-                    <input
-                      type="text"
-                      value={adminProfileForm.warrantyTerms}
-                      onChange={(e) => setAdminProfileForm(prev => ({ ...prev, warrantyTerms: e.target.value }))}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700 text-xs rounded-xl focus:outline-none text-slate-950 dark:text-white font-bangla"
-                      placeholder="একই সমস্যায় ৭ দিন বিনামূল্যে সার্ভিস"
-                    />
-                  </div>
-
-                  <div className="sm:col-span-2">
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">এলাকাসমূহ (কমা দিয়ে) / Service Areas List</label>
-                    <input
-                      type="text"
-                      value={adminProfileForm.serviceAreasInput}
-                      onChange={(e) => setAdminProfileForm(prev => ({ ...prev, serviceAreasInput: e.target.value }))}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700 text-xs rounded-xl focus:outline-none text-slate-950 dark:text-white"
-                      placeholder="শ্যামলী (প্রধান), আদাবর, মোহাম্মদপুর, মিরপুর..."
-                    />
-                  </div>
-
-                  <div className="sm:col-span-2">
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">গুগল ম্যাপ লিংক / Map URL</label>
-                    <input
-                      type="url"
-                      value={adminProfileForm.mapLink}
-                      onChange={(e) => setAdminProfileForm(prev => ({ ...prev, mapLink: e.target.value }))}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700 text-xs rounded-xl focus:outline-none text-slate-950 dark:text-white"
-                      placeholder="https://maps.google.com/?q=..."
-                    />
-                  </div>
-
-                  <div className="sm:col-span-2">
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">দামের তালিকা (প্রতি লাইনে: কাজ : দাম)</label>
-                    <textarea
-                      rows={3}
-                      value={adminProfileForm.priceListText}
-                      onChange={(e) => setAdminProfileForm(prev => ({ ...prev, priceListText: e.target.value }))}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700 text-xs rounded-xl focus:outline-none font-bangla text-slate-950 dark:text-white"
-                      placeholder={"এসি সার্ভিসিং : 800\nএসি লাগানো : 2000"}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">পেমেন্ট মাধ্যম (কমা দিয়ে)</label>
-                    <input
-                      type="text"
-                      value={adminProfileForm.paymentMethodsText}
-                      onChange={(e) => setAdminProfileForm(prev => ({ ...prev, paymentMethodsText: e.target.value }))}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700 text-xs rounded-xl focus:outline-none text-slate-950 dark:text-white"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">প্রশিক্ষণ / Training</label>
-                    <input
-                      type="text"
-                      value={adminProfileForm.trainingCert}
-                      onChange={(e) => setAdminProfileForm(prev => ({ ...prev, trainingCert: e.target.value }))}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700 text-xs rounded-xl focus:outline-none text-slate-950 dark:text-white"
-                    />
-                  </div>
-
-                  <div className="sm:col-span-2">
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">ব্র্যান্ডসমূহ (কমা দিয়ে)</label>
-                    <input
-                      type="text"
-                      value={adminProfileForm.supportedBrandsText}
-                      onChange={(e) => setAdminProfileForm(prev => ({ ...prev, supportedBrandsText: e.target.value }))}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700 text-xs rounded-xl focus:outline-none text-slate-950 dark:text-white"
-                    />
-                  </div>
-
-                  <div className="sm:col-span-2">
-                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider">কাজের ছবির URL (প্রতি লাইনে একটি, সর্বোচ্চ ৫টি)</label>
-                    <textarea
-                      rows={2}
-                      value={adminProfileForm.workPhotosText}
-                      onChange={(e) => setAdminProfileForm(prev => ({ ...prev, workPhotosText: e.target.value }))}
-                      className="w-full px-3 py-2 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-gray-700 text-xs rounded-xl focus:outline-none font-mono text-slate-950 dark:text-white"
-                    />
-                  </div>
-
-                  {/* ── SECURED ADMIN FEEDBACK / COMMUNICATION NOTES ── */}
-                  <div className="sm:col-span-2">
-                    <label className="block text-[10px] font-black uppercase text-amber-600 dark:text-amber-400 tracking-wider flex items-center gap-1">
-                      <MessageSquare className="w-3.5 h-3.5" />
-                      <span>ব্যবহারকারীর ড্যাশবোর্ডে সরাসরি পাঠানোর মেসেজ বা নির্দেশনা (Admin Private Feedback Note)</span>
-                    </label>
-                    <textarea
-                      rows={2.5}
-                      value={adminProfileForm.adminFeedback}
-                      onChange={(e) => setAdminProfileForm(prev => ({ ...prev, adminFeedback: e.target.value }))}
-                      placeholder="যেমন: আপনার ফোন নম্বরটি বন্ধ পাওয়া গেছে। দয়া করে সচল নম্বর দিন অথবা কুষ্টিয়া সদর অফিসে কন্টাক্ট করুন..."
-                      className="w-full px-3 py-2 bg-amber-500/5 dark:bg-amber-950/10 border border-amber-200 dark:border-amber-900/50 text-xs rounded-xl resize-none focus:outline-none font-bangla"
-                    />
-                  </div>
-
-                  {/* Badges Toggles */}
-                  <div className="sm:col-span-2 grid grid-cols-2 gap-3 pt-2">
-                    <label className="flex items-center gap-2 text-[11px] font-bold cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={adminProfileForm.nidVerified}
-                        onChange={(e) => setAdminProfileForm(prev => ({ ...prev, nidVerified: e.target.checked }))}
-                        className="w-4 h-4 rounded border-gray-300 focus:ring-blue-500"
-                      />
-                      <span>NID কার্ড যাচাই হয়েছে</span>
-                    </label>
-
-                    <label className="flex items-center gap-2 text-[11px] font-bold cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={adminProfileForm.skillVerified}
-                        onChange={(e) => setAdminProfileForm(prev => ({ ...prev, skillVerified: e.target.checked }))}
-                        className="w-4 h-4 rounded border-gray-300 focus:ring-blue-500"
-                      />
-                      <span>কাজের পরীক্ষা যাচাই হয়েছে</span>
-                    </label>
-
-                    <label className="flex items-center gap-2 text-[11px] font-bold cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={adminProfileForm.trustedWorker}
-                        onChange={(e) => setAdminProfileForm(prev => ({ ...prev, trustedWorker: e.target.checked }))}
-                        className="w-4 h-4 rounded border-gray-300 focus:ring-blue-500"
-                      />
-                      <span>Verified/Trusted Worker Badge</span>
-                    </label>
-
-                    <label className="flex items-center gap-2 text-[11px] font-bold cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={adminProfileForm.isPremium}
-                        onChange={(e) => setAdminProfileForm(prev => ({ ...prev, isPremium: e.target.checked }))}
-                        className="w-4 h-4 rounded border-gray-300 focus:ring-blue-500"
-                      />
-                      <span>Premium Gold Card Member</span>
-                    </label>
-
-                    <label className="flex items-center gap-2 text-[11px] font-bold cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={adminProfileForm.isActive}
-                        onChange={(e) => setAdminProfileForm(prev => ({ ...prev, isActive: e.target.checked }))}
-                        className="w-4 h-4 rounded border-gray-300 focus:ring-blue-500"
-                      />
-                      <span>প্রোফাইল সচল রাখুন (Is Active)</span>
-                    </label>
-
-                    <label className="flex items-center gap-2 text-[11px] font-extrabold cursor-pointer col-span-2 p-2 bg-emerald-500/10 rounded-lg border border-emerald-500/20">
-                      <input
-                        type="checkbox"
-                        checked={adminProfileForm.approved}
-                        onChange={(e) => setAdminProfileForm(prev => ({ ...prev, approved: e.target.checked }))}
-                        className="w-4 h-4 text-emerald-600 rounded border-gray-300 focus:ring-emerald-500"
-                      />
-                      <span className="text-emerald-700 dark:text-emerald-400">প্রোফাইল অনুমোদন করুন (Approved / Active Partner)</span>
-                    </label>
-                  </div>
-
-                </div>
-
-                <div className="pt-4 border-t border-gray-100 dark:border-gray-800 flex justify-end gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setAdminModalOpen(false)}
-                    className="px-4 py-2 bg-gray-100 dark:bg-gray-800 text-xs font-black uppercase rounded-lg cursor-pointer"
-                  >
-                    বাতিল (Cancel)
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-5 py-2.5 bg-red-600 hover:bg-red-500 text-white text-xs font-black uppercase rounded-lg cursor-pointer shadow-md shadow-red-500/15"
-                  >
-                    সংরক্ষণ করুন (Execute Profile)
-                  </button>
-                </div>
-              </form>
-
-            </div>
-          </div>
-        )}
+        <ConfirmModal
+          isOpen={Boolean(confirmModal)}
+          tone={confirmModal?.tone || 'danger'}
+          busy={confirmModalBusy}
+          title={confirmModal?.title || ''}
+          message={confirmModal?.message || ''}
+          confirmLabel={confirmModal?.confirmLabel}
+          cancelLabel={isBN ? 'বাতিল করুন' : 'Cancel'}
+          onCancel={() => setConfirmModal(null)}
+          onConfirm={async () => {
+            if (!confirmModal) return;
+            setConfirmModalBusy(true);
+            try {
+              await confirmModal.onConfirm();
+            } finally {
+              setConfirmModalBusy(false);
+              setConfirmModal(null);
+            }
+          }}
+        />
 
       </div>
     </div>

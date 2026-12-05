@@ -4,6 +4,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useSiteSettings } from '../../context/SiteSettingsContext';
 import { MapPin, Phone, Mail, MessageSquare, Smartphone, X, ArrowRight } from 'lucide-react';
 import DistrictMapModal from '../home/DistrictMapModal';
+import GuestTrackerModal from '../common/GuestTrackerModal';
 import PWAInstallButton from '../common/PWAInstallButton';
 
 const Footer: React.FC = () => {
@@ -11,6 +12,7 @@ const Footer: React.FC = () => {
   const { settings } = useSiteSettings();
   const [policyModal, setPolicyModal] = useState<{ title: string; body: string } | null>(null);
   const [showDistrictMap, setShowDistrictMap] = useState(false);
+  const [trackerOpen, setTrackerOpen] = useState(false);
 
   const waDigits = (settings.whatsappNumber || '8801717968098').replace(/\D/g, '');
   const waDisplay = waDigits.startsWith('880') ? `+88 0${waDigits.slice(3)}` : settings.whatsappNumber;
@@ -46,9 +48,9 @@ const Footer: React.FC = () => {
       titleBN: 'ব্যবহারের শর্তাবলি',
       titleEN: 'Terms of Use',
       bodyBN:
-        'এই প্ল্যাটফর্ম স্বাধীন কর্মী, বিশেষজ্ঞ, ঠিকাদার ও গ্রাহকদের মধ্যে নিরাপদ ডিজিটাল সংযোগ তৈরি করে। সাধারণ নাগরিকদের জন্য এটি সম্পূর্ণ ফ্রি ও অলাভজনক। ভবিষ্যৎ কর্পোরেট ঠিকাদারি (চাহিদামতো বাল্ক ম্যানপাওয়ার সাপ্লাই) প্রকল্পের ক্ষেত্রে আলাদা চুক্তি ও কমিশন শর্ত প্রযোজ্য হবে।',
+        'এই প্ল্যাটফর্ম স্বাধীন কর্মী, বিশেষজ্ঞ, ঠিকাদার ও গ্রাহকদের মধ্যে নিরাপদ ডিজিটাল সংযোগ তৈরি করে। সাধারণ নাগরিকদের জন্য এটি সম্পূর্ণ ফ্রি, এবং কর্পোরেট ঠিকাদারি (চাহিদামতো বাল্ক ম্যানপাওয়ার সাপ্লাই) প্রকল্পের ক্ষেত্রে আলাদা চুক্তি ও কমিশন শর্ত প্রযোজ্য হয়।',
       bodyEN:
-        'This platform safely connects independent workers, specialists, contractors, and clients. It is free and non-profit for everyday citizens, with structured service agreements for enterprise B2B Bulk Manpower contracting supply.',
+        'This platform safely connects independent workers, specialists, contractors, and clients. It is free for everyday citizens, with structured service agreements for enterprise B2B Bulk Manpower contracting supply.',
     },
     refund: {
       titleBN: 'সেবা ও ফি নীতিমালা',
@@ -110,14 +112,14 @@ const Footer: React.FC = () => {
                   : 'Find. Connect. Hire Verified Workers & Contracting Teams.'}
               </p>
 
-              <p className="text-xs text-slate-400 leading-relaxed font-bangla">
+              <p className="text-xs text-slate-300 leading-relaxed font-bangla">
                 {isBN ? settings.footerTaglineBN : settings.footerTaglineEN}
               </p>
 
               <div className="flex flex-wrap items-center gap-2.5 pt-1">
                 <a
                   href={`mailto:${settings.supportEmail || 'support@manpowerhub.com'}`}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-100 transition-colors"
                 >
                   <Mail className="w-3.5 h-3.5 text-teal-400" />
                   <span>{settings.supportEmail || 'support@manpowerhub.com'}</span>
@@ -126,14 +128,14 @@ const Footer: React.FC = () => {
                   href={`https://wa.me/${waDigits}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-950/60 border border-emerald-800/60 hover:bg-emerald-900/60 text-xs text-emerald-300 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-950/60 border border-emerald-800/60 hover:bg-emerald-900/60 text-xs text-emerald-200 transition-colors"
                 >
                   <MessageSquare className="w-3.5 h-3.5" />
                   <span>WhatsApp</span>
                 </a>
               </div>
 
-              <ul className="space-y-2 text-xs text-slate-400 pt-2">
+              <ul className="space-y-2 text-xs text-slate-300 pt-2">
                 <li className="flex items-start gap-2">
                   <MapPin className="w-4 h-4 text-teal-400 shrink-0 mt-0.5" />
                   <span className="font-bangla">{isBN ? settings.hqAddressBN : settings.hqAddressEN}</span>
@@ -222,8 +224,17 @@ const Footer: React.FC = () => {
                   </a>
                 </li>
                 <li>
-                  <Link to="/outreach" className="hover:text-white transition-colors">
-                    {isBN ? 'বাল্ক আউটরিচ' : 'Outreach Tools'}
+                  <button
+                    type="button"
+                    onClick={() => setTrackerOpen(true)}
+                    className="hover:text-white transition-colors cursor-pointer"
+                  >
+                    {isBN ? 'আমার জব / বুকিং ট্র্যাক' : 'Track My Job / Order'}
+                  </button>
+                </li>
+                <li>
+                  <Link to="/register?mode=b2b" className="hover:text-white transition-colors">
+                    {isBN ? 'ঠিকাদারি ও বাল্ক কর্মী' : 'B2B Contracting Team'}
                   </Link>
                 </li>
               </ul>
@@ -294,24 +305,24 @@ const Footer: React.FC = () => {
 
               <div className="pt-2 space-y-2">
                 <PWAInstallButton compact />
-                <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs text-slate-200">
-                  <Smartphone className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>{isBN ? 'অলাভজনক জনসেবা + B2B ঠিকাদারি ভিশন' : 'Non-Profit + B2B Contracting Vision'}</span>
-                </span>
+                <p className="flex items-center gap-2 text-xs font-medium text-slate-200 font-bangla pt-1">
+                  <Smartphone className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span>{isBN ? '০% গ্রাহক ফি · কাজ শেষে নিরাপদ পেমেন্ট' : '0% Customer Fee · Safe Payment After Work'}</span>
+                </p>
               </div>
             </div>
           </div>
 
           {/* Disclaimer + Payment Methods + Copyright */}
-          <div className="border-t border-slate-800 mt-10 pt-6 space-y-4 text-xs text-slate-400 font-bangla">
+          <div className="border-t border-slate-800 mt-10 pt-6 space-y-4 text-xs text-slate-300 font-bangla">
             <p className="leading-relaxed max-w-4xl">
               {isBN ? settings.footerDisclaimerBN : settings.footerDisclaimerEN}
             </p>
 
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-800/80 text-[11px] text-slate-500">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-800/80 text-xs text-slate-300">
               <span>
                 {isBN
-                  ? 'ভবিষ্যৎ ঠিকাদারি ও এসক্রো মাধ্যম: bKash · Nagad · Rocket · Bank Transfer · Direct Cash'
+                  ? 'অনলাইন এসক্রো ও পেমেন্ট মাধ্যম: bKash · Nagad · Rocket · Bank Transfer · Direct Cash'
                   : 'Supported Channels: bKash · Nagad · Rocket · Bank Transfer · Direct Cash'}
               </span>
               <span>{t('footer.copyright')}</span>
@@ -350,6 +361,10 @@ const Footer: React.FC = () => {
       <DistrictMapModal
         isOpen={showDistrictMap}
         onClose={() => setShowDistrictMap(false)}
+      />
+      <GuestTrackerModal
+        isOpen={trackerOpen}
+        onClose={() => setTrackerOpen(false)}
       />
     </>
   );

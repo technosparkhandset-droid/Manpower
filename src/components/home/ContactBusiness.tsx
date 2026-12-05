@@ -1,14 +1,13 @@
 import React, { useState } from 'react';
-import { Phone, MessageSquare, ArrowRight, ShieldCheck, Building2, CheckCircle2, Send, AlertCircle } from 'lucide-react';
+import { Phone, MessageSquare, ShieldCheck, Building2, CheckCircle2, Send, AlertCircle } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useSiteSettings } from '../../context/SiteSettingsContext';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { groupCategories } from '../../data/categoryCatalog';
 
 const ContactBusiness: React.FC = () => {
   const { isBN } = useLanguage();
   const { settings } = useSiteSettings();
-  const navigate = useNavigate();
 
   const [companyName, setCompanyName] = useState('');
   const [contactName, setContactName] = useState('');
@@ -84,39 +83,39 @@ const ContactBusiness: React.FC = () => {
 
   return (
     <section
-      className="py-16 bg-gray-50 dark:bg-gray-905 transition-colors duration-300 border-b border-gray-100 dark:border-gray-800"
+      className="py-12 bg-gray-50 dark:bg-gray-950 transition-colors duration-300 border-b border-gray-100 dark:border-gray-800"
       id="contact-business-section"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-          {/* Left Column: Quick Support + Merchant Overview */}
-          <div className="lg:col-span-5 space-y-6">
-            <span className="inline-block px-3 py-1 text-[10px] font-black tracking-widest text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/30 rounded border border-teal-500/20 uppercase font-bangla">
+          {/* Left Column: Quick Support + Core Trust Pillars */}
+          <div className="lg:col-span-5 space-y-5">
+            <p className="text-xs font-bold text-teal-800 dark:text-teal-400 font-bangla">
               {isBN ? 'সহায়তা ও ঠিকাদারি ডেস্ক' : 'Support & Contracting Desk'}
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight leading-tight font-bangla">
+            </p>
+            <h2 className="text-3xl sm:text-4xl font-black text-slate-950 dark:text-white tracking-tight leading-tight font-bangla">
               {isBN ? 'আমাদের সাথে যোগাযোগ ও পার্টনারশিপ' : 'Contact & B2B Contracting'}
             </h2>
-            <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 font-semibold leading-relaxed font-bangla">
+            <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 font-semibold leading-relaxed font-bangla">
               {isBN
-                ? 'বর্তমানে অলাভজনক জনসেবা এবং ভবিষ্যৎ কমিশন-ভিত্তিক ঠিকাদারি ও চাহিদা অনুযায়ী বাল্ক কর্মী সরবরাহের জন্য সরাসরি যোগাযোগ করুন।'
-                : 'Reach out for citizen support today or partner for our upcoming commission-based bulk manpower contracting network.'}
+                ? 'গ্রাহকদের জন্য ০% প্ল্যাটফর্ম ফি ও কাজ শেষে নিরাপদ পেমেন্ট, এবং কর্পোরেট প্রতিষ্ঠানের জন্য বাল্ক কর্মী ও ঠিকাদারি সরবরাহ সেবা।'
+                : '0% customer platform fee with safe payment after work, plus bulk skilled manpower contracting for enterprises.'}
             </p>
 
             {/* Support cards */}
-            <div className="space-y-3.5">
+            <div className="space-y-3">
               <a
                 href={telHref}
-                className="flex items-center gap-4 p-4 bg-white dark:bg-gray-850 rounded-2xl border border-gray-100 dark:border-gray-800/80 shadow-xs hover:shadow-md transition-all group"
+                className="flex items-center gap-4 p-4 bg-white dark:bg-gray-850 rounded-2xl border border-gray-200 dark:border-gray-800/80 shadow-xs hover:shadow-md transition-all group"
               >
                 <div className="p-3 rounded-xl bg-zinc-900 group-hover:bg-teal-700 text-white shrink-0 transition-colors">
                   <Phone className="w-5 h-5" />
                 </div>
                 <div>
-                  <span className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider font-bangla">
+                  <span className="block text-xs font-bold text-slate-700 dark:text-slate-300 font-bangla">
                     {isBN ? 'সরাসরি হটলাইন (সকাল ৯টা - রাত ৯টা)' : 'Direct Hotline (9 AM - 9 PM)'}
                   </span>
-                  <span className="block text-base sm:text-lg font-black text-slate-900 dark:text-white font-mono tracking-wider">
+                  <span className="block text-base sm:text-lg font-black text-slate-950 dark:text-white font-mono tracking-wider">
                     {settings.contactPhone}
                   </span>
                 </div>
@@ -126,29 +125,37 @@ const ContactBusiness: React.FC = () => {
                 href={`https://wa.me/${waDigits}?text=Hello%20Admin%2C%20I%20am%20contacting%20you%20from%20Manpower%20Hub.`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-4 p-4 bg-white dark:bg-gray-850 rounded-2xl border border-gray-100 dark:border-gray-800/80 shadow-xs hover:shadow-md transition-all group"
+                className="flex items-center gap-4 p-4 bg-white dark:bg-gray-850 rounded-2xl border border-gray-200 dark:border-gray-800/80 shadow-xs hover:shadow-md transition-all group"
               >
                 <div className="p-3 rounded-xl bg-zinc-900 group-hover:bg-emerald-600 text-white shrink-0 transition-colors">
                   <MessageSquare className="w-5 h-5" />
                 </div>
                 <div>
-                  <span className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider font-bangla">
+                  <span className="block text-xs font-bold text-slate-700 dark:text-slate-300 font-bangla">
                     {isBN ? 'হোয়াটসঅ্যাপ সাপোর্ট ডেস্ক' : 'WhatsApp Support Desk'}
                   </span>
-                  <span className="block text-base sm:text-lg font-black text-slate-900 dark:text-white font-mono tracking-wider">
+                  <span className="block text-base sm:text-lg font-black text-slate-950 dark:text-white font-mono tracking-wider">
                     {waDisplay}
                   </span>
                 </div>
               </a>
+            </div>
 
-              <button
-                type="button"
-                onClick={() => navigate('/register')}
-                className="w-full py-3.5 px-5 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:text-slate-950 text-white font-black text-xs tracking-wider uppercase rounded-2xl flex items-center justify-center gap-2 cursor-pointer transition-colors font-bangla"
-              >
-                <span>{isBN ? 'ব্যবসায়িক পার্টনারশিপ / মার্চেন্ট হিসেবে যুক্ত হোন' : 'Join Merchant & Contracting Program'}</span>
-                <ArrowRight className="w-4 h-4 shrink-0" />
-              </button>
+            {/* Compact Mission & Safety Guarantees */}
+            <div className="p-4 rounded-2xl bg-white dark:bg-gray-850 border border-slate-200 dark:border-gray-800 space-y-2 text-xs text-slate-800 dark:text-slate-200 font-bangla">
+              <div className="flex items-center gap-2 font-bold text-slate-950 dark:text-white">
+                <ShieldCheck className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" />
+                <span>{isBN ? 'নিরাপত্তা ও সেবার নিশ্চয়তা' : 'Trust & Payment Guarantee'}</span>
+              </div>
+              <p className="leading-relaxed">
+                ✓ {isBN ? 'NID যাচাইকৃত কর্মী ও প্রোফাইল ব্যাজ' : 'NID-verified worker profiles'}
+              </p>
+              <p className="leading-relaxed">
+                ✓ {isBN ? 'গ্রাহকের জন্য ০% প্ল্যাটফর্ম ফি · কাজ শেষে নিরাপদ পেমেন্ট' : '0% customer fee · Pay safely after completion'}
+              </p>
+              <p className="leading-relaxed">
+                ✓ {isBN ? 'ফ্যাক্টরি ও প্রজেক্টের জন্য চাহিদামাফিক বাল্ক ঠিকাদারি টিম' : 'Custom bulk contracting teams for factories & builders'}
+              </p>
             </div>
           </div>
 
@@ -158,7 +165,7 @@ const ContactBusiness: React.FC = () => {
               onSubmit={handleB2BSubmit}
               className="bg-white dark:bg-gray-850 p-6 sm:p-8 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-lg space-y-4"
             >
-              <div className="flex items-start justify-between gap-3 border-b border-gray-100 dark:border-gray-800 pb-4">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 dark:border-gray-800 pb-4">
                 <div>
                   <div className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase text-teal-700 dark:text-teal-400 font-bangla mb-1">
                     <Building2 className="w-4 h-4" />
@@ -170,6 +177,12 @@ const ContactBusiness: React.FC = () => {
                       : 'Request Bulk Skilled Workers / Contracting Team'}
                   </h3>
                 </div>
+                <Link
+                  to="/register?mode=b2b"
+                  className="text-xs font-bold text-teal-700 dark:text-teal-400 hover:underline font-bangla whitespace-nowrap"
+                >
+                  {isBN ? 'টিম সাইজ হিসাব করতে চান? এস্টিমেটর দেখুন →' : 'Need team estimate? Open Estimator →'}
+                </Link>
               </div>
 
               {submitError && (
@@ -294,7 +307,7 @@ const ContactBusiness: React.FC = () => {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-3.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-black text-xs tracking-wider uppercase transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 font-bangla"
+                className="w-full py-3.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-black text-xs sm:text-sm tracking-wide transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 font-bangla"
               >
                 <Send className="w-4 h-4" />
                 <span>
@@ -303,13 +316,13 @@ const ContactBusiness: React.FC = () => {
                       ? 'জমা হচ্ছে...'
                       : 'Submitting...'
                     : isBN
-                    ? 'ঠিকাদারি / বাল্ক কর্মী চাহিদা জমা দিন'
-                    : 'Submit Bulk Manpower Inquiry'}
+                    ? 'বাল্ক কর্মীর প্রস্তাব পান (২৪ ঘণ্টায়)'
+                    : 'Get Bulk Worker Proposal (24h)'}
                 </span>
               </button>
 
-              <div className="flex items-center justify-center gap-1.5 text-[10px] font-bold text-gray-400 uppercase tracking-wider">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
+              <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <span className="font-bangla">
                   {isBN ? 'যাচাইকৃত ঠিকাদারি ও কমিশন-ভিত্তিক ম্যানপাওয়ার নেটওয়ার্ক' : 'Verified Commission-Based Contracting Network'}
                 </span>

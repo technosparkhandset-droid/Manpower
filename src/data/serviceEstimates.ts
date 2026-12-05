@@ -1,0 +1,185 @@
+export interface ServiceCostEstimate {
+  visitFeeBN: string;
+  visitFeeEN: string;
+  typicalRangeBN: string;
+  typicalRangeEN: string;
+  suggestedBudgetInput: string;
+  estimatedTimeBN: string;
+  estimatedTimeEN: string;
+  noteBN: string;
+  noteEN: string;
+}
+
+export const SERVICE_COST_ESTIMATES: Record<string, ServiceCostEstimate> = {
+  electrician: {
+    visitFeeBN: '৳২০০–৳৩০০',
+    visitFeeEN: '৳200–৳300',
+    typicalRangeBN: '৳৪০০ – ৳১,৫০০',
+    typicalRangeEN: '৳400 – ৳1,500',
+    suggestedBudgetInput: '৫০০ - ১,২০০ টাকা',
+    estimatedTimeBN: '১ – ২ ঘণ্টা',
+    estimatedTimeEN: '1 – 2 hours',
+    noteBN: 'বোর্ড/ওয়্যারিং চেক ও সাধারণ মেরামত (যন্ত্রাংশের খরচ আলাদা)',
+    noteEN: 'Covers inspection, switch/wiring repair (spare parts billed separately)',
+  },
+  ac_technician: {
+    visitFeeBN: '৳৩০০–৳৪০০',
+    visitFeeEN: '৳300–৳400',
+    typicalRangeBN: '৳৫০০ – ৳১,৮০০',
+    typicalRangeEN: '৳500 – ৳1,800',
+    suggestedBudgetInput: '৬০০ - ১,৫০০ টাকা',
+    estimatedTimeBN: '১ – ২.৫ ঘণ্টা',
+    estimatedTimeEN: '1 – 2.5 hours',
+    noteBN: 'জেনারেল সার্ভিসিং, ওয়াটার লিকেজ ও ফিল্টার ক্লিনিং (গ্যাস রিফিল আলাদা)',
+    noteEN: 'Covers general servicing & cleaning (gas refill priced per capacity)',
+  },
+  fridge_ac: {
+    visitFeeBN: '৳৩০০–৳৪০০',
+    visitFeeEN: '৳300–৳400',
+    typicalRangeBN: '৳৫০০ – ৳২,০০০',
+    typicalRangeEN: '৳500 – ৳2,000',
+    suggestedBudgetInput: '৬০০ - ১,৮০০ টাকা',
+    estimatedTimeBN: '১ – ২.৫ ঘণ্টা',
+    estimatedTimeEN: '1 – 2.5 hours',
+    noteBN: 'ফ্রিজ/এসি চেকআপ ও বেসিক সার্ভিসিং',
+    noteEN: 'Covers fridge/AC checkup and standard servicing',
+  },
+  plumber: {
+    visitFeeBN: '৳২০০–৳৩০০',
+    visitFeeEN: '৳200–৳300',
+    typicalRangeBN: '৳৪০০ – ৳১,২০০',
+    typicalRangeEN: '৳400 – ৳1,200',
+    suggestedBudgetInput: '৫০০ - ১,০০০ টাকা',
+    estimatedTimeBN: '১ – ২ ঘণ্টা',
+    estimatedTimeEN: '1 – 2 hours',
+    noteBN: 'পাইপ লিকেজ, ট্যাপ/বেসিন বা ট্যাংক ফিটিং মেরামত',
+    noteEN: 'Covers leak repair, tap/basin fitting, and tank line servicing',
+  },
+  mason: {
+    visitFeeBN: 'কাজ দেখে নির্ধারিত',
+    visitFeeEN: 'Site inspection',
+    typicalRangeBN: 'দৈনিক ৳৭০০ – ৳১,২০০ / চুক্তি',
+    typicalRangeEN: '৳700 – ৳1,200/day or quote',
+    suggestedBudgetInput: '৮০০ - ২,০০০ টাকা',
+    estimatedTimeBN: '১ দিন+',
+    estimatedTimeEN: '1 day+',
+    noteBN: 'প্লাস্টার, টাইলস ও সংস্কার কাজের ধরন অনুযায়ী মজুরি নির্ধারিত হয়',
+    noteEN: 'Depends on masonry, plastering, or tile work volume',
+  },
+  welder: {
+    visitFeeBN: '৳২৫০–৳৩৫০',
+    visitFeeEN: '৳250–৳350',
+    typicalRangeBN: '৳৫০০ – ৳২,৫০০',
+    typicalRangeEN: '৳500 – ৳2,500',
+    suggestedBudgetInput: '৭০০ - ২,০০০ টাকা',
+    estimatedTimeBN: '১.৫ – ৩ ঘণ্টা',
+    estimatedTimeEN: '1.5 – 3 hours',
+    noteBN: 'গ্রিল, গেট, থাই/স্টিল ঝালাইয়ের মাপ অনুযায়ী চূড়ান্ত দর',
+    noteEN: 'Final rate depends on welding joint length and steel gauge',
+  },
+  painter: {
+    visitFeeBN: 'ফ্রি পরিদর্শন',
+    visitFeeEN: 'Free site quote',
+    typicalRangeBN: '৳৭০০ – ৳১,১০০/দিন বা স্কয়ার ফিট',
+    typicalRangeEN: '৳700 – ৳1,100/day or sq.ft',
+    suggestedBudgetInput: '১,০০০ - ৩,০০০ টাকা',
+    estimatedTimeBN: '১ দিন+',
+    estimatedTimeEN: '1 day+',
+    noteBN: 'রঙ ও কেমিক্যাল ছাড়া শুধু কাজের মজুরি বা পূর্ণ প্যাকেজ আলোচনায়',
+    noteEN: 'Labor-only or material-included package agreed after viewing wall',
+  },
+  carpenter: {
+    visitFeeBN: '৳২৫০–৳৩০০',
+    visitFeeEN: '৳250–৳300',
+    typicalRangeBN: '৳৫০০ – ৳১,৮০০',
+    typicalRangeEN: '৳500 – ৳1,800',
+    suggestedBudgetInput: '৬০০ - ১,৫০০ টাকা',
+    estimatedTimeBN: '১ – ৩ ঘণ্টা',
+    estimatedTimeEN: '1 – 3 hours',
+    noteBN: 'দরজা, তালা, কবজা ও আসবাবপত্র মেরামত',
+    noteEN: 'Door alignment, lock, hinge, and furniture repair',
+  },
+  technical_repair: {
+    visitFeeBN: '৳৩০০',
+    visitFeeEN: '৳300',
+    typicalRangeBN: '৳৫০০ – ৳১,৮০০',
+    typicalRangeEN: '৳500 – ৳1,800',
+    suggestedBudgetInput: '৫০০ - ১,৫০০ টাকা',
+    estimatedTimeBN: '১ – ২ ঘণ্টা',
+    estimatedTimeEN: '1 – 2 hours',
+    noteBN: 'আইপিএস, ওয়াশিং মেশিন, গিজার ও ইলেকট্রনিক্স সার্ভিসিং',
+    noteEN: 'IPS, washing machine, geyser, and appliance diagnostics',
+  },
+  digital_service: {
+    visitFeeBN: '৳২০০–৳৩০০',
+    visitFeeEN: '৳200–৳300',
+    typicalRangeBN: '৳৫০০ – ৳২,০০০',
+    typicalRangeEN: '৳500 – ৳2,000',
+    suggestedBudgetInput: '৫০০ - ১,৫০০ টাকা',
+    estimatedTimeBN: '১ – ৩ ঘণ্টা',
+    estimatedTimeEN: '1 – 3 hours',
+    noteBN: 'সিসিটিভি, ওয়াইফাই, কম্পিউটার ও সফটওয়্যার সাপোর্ট',
+    noteEN: 'CCTV setup, router config, and PC troubleshooting',
+  },
+  cleaner: {
+    visitFeeBN: 'ভিজিট চার্জ নেই',
+    visitFeeEN: 'No visit fee',
+    typicalRangeBN: '৳৫০০ – ৳১,৫০০',
+    typicalRangeEN: '৳500 – ৳1,500',
+    suggestedBudgetInput: '৬০০ - ১,২০০ টাকা',
+    estimatedTimeBN: '২ – ৪ ঘণ্টা',
+    estimatedTimeEN: '2 – 4 hours',
+    noteBN: 'বাসা, পানির ট্যাংক বা অফিস ডিপ-ক্লিনিং (আয়তন অনুযায়ী)',
+    noteEN: 'Home, water tank, or office deep cleaning based on size',
+  },
+  driver: {
+    visitFeeBN: 'নির্ধারিত ট্রিপ/দিন',
+    visitFeeEN: 'Per trip / day',
+    typicalRangeBN: '৳৮০০ – ৳১,৫০০ / দিন',
+    typicalRangeEN: '৳800 – ৳1,500 / day',
+    suggestedBudgetInput: '১,০০০ টাকা',
+    estimatedTimeBN: 'তাৎক্ষণিক',
+    estimatedTimeEN: 'Same day',
+    noteBN: 'অভিজ্ঞ ও লাইসেন্সধারী প্রাইভেট কার বা ডেলিভারি চালক',
+    noteEN: 'Verified licensed private car or commercial drivers',
+  },
+  delivery: {
+    visitFeeBN: 'দূরত্ব অনুযায়ী',
+    visitFeeEN: 'Distance based',
+    typicalRangeBN: '৳১৫০ – ৳২,৫০০',
+    typicalRangeEN: '৳150 – ৳2,500',
+    suggestedBudgetInput: '৩০০ - ১,৫০০ টাকা',
+    estimatedTimeBN: '৩০ মি. – ৩ ঘণ্টা',
+    estimatedTimeEN: '30m – 3 hours',
+    noteBN: 'পার্সেল ডেলিভারি, পিকআপ ও বাসা বদলের ভ্যান সার্ভিস',
+    noteEN: 'Parcel courier, pickup van, and house shifting helpers',
+  },
+  contractor: {
+    visitFeeBN: 'ফ্রি প্রজেক্ট এস্টিমেট',
+    visitFeeEN: 'Free project quote',
+    typicalRangeBN: 'টিম ও সময় অনুযায়ী চুক্তি',
+    typicalRangeEN: 'Custom team contract',
+    suggestedBudgetInput: 'প্রজেক্ট অনুযায়ী',
+    estimatedTimeBN: '২৪ ঘণ্টার মধ্যে প্রস্তাব',
+    estimatedTimeEN: 'Proposal within 24h',
+    noteBN: 'কারখানা, নির্মাণ বা প্রজেক্টের জন্য ১০–১০০+ জন বাল্ক কর্মী',
+    noteEN: '10–100+ verified tradespeople for factories & civil sites',
+  },
+};
+
+export function getServiceEstimate(categoryKey?: string): ServiceCostEstimate {
+  if (categoryKey && SERVICE_COST_ESTIMATES[categoryKey]) {
+    return SERVICE_COST_ESTIMATES[categoryKey];
+  }
+  return {
+    visitFeeBN: '৳২০০–৳৩০০',
+    visitFeeEN: '৳200–৳300',
+    typicalRangeBN: '৳৫০০ – ৳১,৫০০',
+    typicalRangeEN: '৳500 – ৳1,500',
+    suggestedBudgetInput: '৫০০ - ১,২০০ টাকা',
+    estimatedTimeBN: '১ – ৩ ঘণ্টা',
+    estimatedTimeEN: '1 – 3 hours',
+    noteBN: 'কাজের ধরন ও স্থান পরিদর্শনের পর কোনো অগ্রিম ছাড়াই ন্যায্য দর নির্ধারিত হয়',
+    noteEN: 'Fair rate confirmed after scope check with zero advance platform fee',
+  };
+}
