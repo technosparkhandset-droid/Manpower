@@ -14,6 +14,7 @@ import CreateEditProfile from './components/profile/CreateEditProfile';
 import MerchantJoin from './pages/MerchantJoin';
 import OutreachAgent from './pages/OutreachAgent';
 import OfflineIndicator from './components/common/OfflineIndicator';
+import GuestProposalNotifier from './components/common/GuestProposalNotifier';
 
 const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   return (
@@ -21,6 +22,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
       <Navbar />
       <main className="flex-grow">{children}</main>
       <Footer />
+      <GuestProposalNotifier />
       <OfflineIndicator />
     </div>
   );

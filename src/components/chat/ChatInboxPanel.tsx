@@ -141,8 +141,8 @@ const ChatInboxPanel: React.FC = () => {
     if (messageType !== 'call_request' && containsPhoneNumber(content)) {
       setWarningMsg(
         isBN
-          ? 'নিরাপত্তার স্বার্থে চ্যাটে মোবাইল নম্বর দেওয়া নিষেধ। সরাসরি কথা বলতে উপরের "কল রিকোয়েস্ট" বাটনে ক্লিক করুন।'
-          : 'Sharing phone numbers in chat is blocked for safety. Use the "Call Request" button above.'
+          ? 'স্প্যাম সুরক্ষার জন্য চ্যাটে মোবাইল নম্বর দেওয়া নিষেধ। প্রথমে চ্যাটে কথা বলুন — সম্মত হলে উপরের "কল রিকোয়েস্ট" বাটনে ক্লিক করুন।'
+          : 'Direct phone sharing in chat is blocked for anti-spam protection. Chat first, then use "Call Request" above.'
       );
       return;
     }
@@ -279,8 +279,8 @@ const ChatInboxPanel: React.FC = () => {
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 font-bangla">
             {isBN
-              ? 'কর্মী ও গ্রাহকদের সাথে নিরাপদে সরাসরি কথা বলুন ও অ্যাডমিন অনুমোদনে কল রিকোয়েস্ট করুন।'
-              : 'Chat directly with workers and clients safely with admin-approved call requests.'}
+              ? 'প্রথমে ইন-অ্যাপ চ্যাটে কথা বলুন — সম্মত হলেই কল নম্বর শেয়ার পাবেন (স্প্যাম সুরক্ষার জন্য)।'
+              : 'Chat inside the app first — unlock phone numbers once mutually agreed (anti-spam).'}
           </p>
         </div>
         <button
@@ -439,8 +439,8 @@ const ChatInboxPanel: React.FC = () => {
                     <Lock className="w-3 h-3 text-amber-600 shrink-0" />
                     <span>
                       {isBN
-                        ? 'চ্যাটে ফোন নম্বর শেয়ার নিষেধ। নম্বর পেতে "কল রিকোয়েস্ট" পাঠান — অ্যাডমিন অনুমতি দিলে নম্বর দেখতে পাবেন।'
-                        : 'Numbers blocked in chat. Send Call Request for Admin approval.'}
+                        ? 'প্রথমে ইন-অ্যাপ চ্যাটে কথা বলুন — সম্মত হলেই কল নম্বর শেয়ার পাবেন (স্প্যাম সুরক্ষার জন্য)।'
+                        : 'Chat in-app first — unlock phone numbers once mutually agreed (anti-spam protection).'}
                     </span>
                   </>
                 )}

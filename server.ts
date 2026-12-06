@@ -12,6 +12,7 @@ import { dbStore, verifyFirebaseIdToken } from './src/server/dbStore';
 import { suggestBio, researchBrand } from './src/server/geminiService';
 import { realtimeHub } from './src/server/realtimeHub';
 import { containsPhoneNumber } from './src/utils/phonePrivacy';
+import { ENTRY_LEVEL_CATEGORY_KEYS } from './src/data/youthCatalog';
 import { ChatConversation, UserRole } from './src/types';
 
 const app = express();
@@ -147,10 +148,11 @@ const getRequesterPrivilege = (req: Request): { role: string; isAdmin: boolean; 
 
 const getRequesterRole = (req: Request): string => getRequesterPrivilege(req).role;
 
-// Redacts private information (Mobile, Email, Full physical address) from non-privileged users
+// Redacts private information (Mobile, Email, Full physical address, Guardian reference phone) from non-privileged users
 const redactProfileForPublic = (profile: any, revealPhone = false) => {
+  const { referencePhone: _hiddenRefPhone, ...restProfile } = profile;
   return {
-    ...profile,
+    ...restProfile,
     phone: revealPhone ? profile.phone : '০১৭১৭-****** (কল রিকোয়েস্টের মাধ্যমে সুরক্ষিত)',
     fullAddress: 'এডমিন প্যানেলে সংরক্ষিত (Protected / Admin Only)',
     email: '******@manpowerhub.com (Protected)',
@@ -327,6 +329,12 @@ app.get('/api/public/testimonials', (req: Request, res: Response) => {
     );
     const slugSet = new Set(publicProfiles.map((p) => p.slug));
 
+    const bnNameMap: Record<string, string> = {
+      'md al amin sarker': 'মোঃ আল আমিন সরকার',
+      'mohammad shamim': 'মোহাম্মদ শামীম',
+      'ac repairing centre': 'এসি রিপেয়ারিং সেন্টার',
+    };
+
     const liveReviews = publicProfiles.flatMap((prof) =>
       (prof.reviews || [])
         .filter((r) => r && r.comment && r.comment.trim().length > 4)
@@ -341,7 +349,7 @@ app.get('/api/public/testimonials', (req: Request, res: Response) => {
           category: r.jobTag || prof.primaryCategory || 'সার্ভিস',
           categoryBN: r.jobTag || prof.primaryCategory || 'সার্ভিস',
           categoryEN: prof.primaryCategory || 'Service',
-          artisan: prof.fullName,
+          artisan: bnNameMap[prof.fullName.trim().toLowerCase()] || prof.fullName,
           artisanEN: prof.fullName,
           query: `profile=${encodeURIComponent(prof.slug)}`,
           rating: r.rating || 5,
@@ -778,12 +786,19 @@ app.get('/api/profiles', (req: Request, res: Response) => {
     const {
       role,
       category,
+      subCategory,
       division,
       district,
       search,
       exclude,
       availableToday,
       verifiedOnly,
+      entryLevel,
+      apprenticeOnly,
+      trainedOnly,
+      shift,
+      asset,
+      employmentStatus,
       minRating,
       sort = 'default',
       page = '1',
@@ -815,6 +830,46 @@ app.get('/api/profiles', (req: Request, res: Response) => {
     if (category) {
       list = list.filter((p) => p && (p.primaryCategory === category || (Array.isArray(p.specialties) && p.specialties.includes(category as string))));
     }
+    if (subCategory) {
+      const subQ = String(subCategory).toLowerCase().trim();
+      list = list.filter((p) => {
+        if (!p) return false;
+        const subMatch = Array.isArray(p.subCategories) && p.subCategories.some((sc) => sc.toLowerCase().includes(subQ));
+        const specMatch = Array.isArray(p.specialties) && p.specialties.some((sp) => sp.toLowerCase().includes(subQ));
+        const bioMatch = typeof p.bio === 'string' && p.bio.toLowerCase().includes(subQ);
+        return subMatch || specMatch || bioMatch;
+      });
+    }
+    if (entryLevel === 'true') {
+      list = list.filter((p) => {
+        if (!p) return false;
+        const hasYouthCat = Boolean(p.primaryCategory && ENTRY_LEVEL_CATEGORY_KEYS.has(p.primaryCategory));
+        const hasYouthStatus = Boolean(p.employmentStatus && p.employmentStatus !== 'experienced_pro');
+        return hasYouthCat || hasYouthStatus || Boolean(p.apprenticeMode);
+      });
+    }
+    if (apprenticeOnly === 'true') {
+      list = list.filter((p) => p && (Boolean(p.apprenticeMode) || p.primaryCategory === 'apprentice_helper'));
+    }
+    if (trainedOnly === 'true') {
+      list = list.filter((p) => p && Boolean(p.verification?.trainedBadge || p.trainingCert || p.trainingCenterName));
+    }
+    if (shift) {
+      const sVal = String(shift).trim();
+      list = list.filter(
+        (p) =>
+          p &&
+          Array.isArray(p.availableShifts) &&
+          (p.availableShifts.includes(sVal) || p.availableShifts.includes('anytime_fulltime'))
+      );
+    }
+    if (asset) {
+      const aVal = String(asset).trim();
+      list = list.filter((p) => p && Array.isArray(p.ownAssets) && p.ownAssets.includes(aVal));
+    }
+    if (employmentStatus) {
+      list = list.filter((p) => p && p.employmentStatus === employmentStatus);
+    }
     if (division) {
       list = list.filter((p) => p && p.division && p.division.toLowerCase() === (division as string).toLowerCase());
     }
@@ -825,7 +880,7 @@ app.get('/api/profiles', (req: Request, res: Response) => {
       list = list.filter((p) => p && p.availableToday !== false);
     }
     if (verifiedOnly === 'true') {
-      list = list.filter((p) => p && Boolean(p.verification?.nidVerified || p.verification?.approved));
+      list = list.filter((p) => p && Boolean(p.verification?.nidVerified || p.verification?.referenceVerified || p.verification?.approved));
     }
     if (minRating) {
       const minR = parseFloat(minRating as string);
@@ -845,7 +900,9 @@ app.get('/api/profiles', (req: Request, res: Response) => {
         const thanaMatch = typeof p.thana === 'string' && p.thana.toLowerCase().includes(q);
         const districtMatch = typeof p.district === 'string' && p.district.toLowerCase().includes(q);
         const areasMatch = Array.isArray(p.serviceAreasList) && p.serviceAreasList.some(a => a.toLowerCase().includes(q));
-        return nameMatch || bioMatch || categoryMatch || serviceMatch || thanaMatch || districtMatch || areasMatch;
+        const subCatsMatch = Array.isArray(p.subCategories) && p.subCategories.some(sc => sc.toLowerCase().includes(q));
+        const trainingMatch = typeof p.trainingCenterName === 'string' && p.trainingCenterName.toLowerCase().includes(q);
+        return nameMatch || bioMatch || categoryMatch || serviceMatch || thanaMatch || districtMatch || areasMatch || subCatsMatch || trainingMatch;
       });
     }
 
@@ -947,6 +1004,36 @@ app.put('/api/profiles/me', protect, (req: AuthenticatedRequest, res: Response) 
     delete sanitizingFields.rating;
     delete sanitizingFields.verification;
     delete sanitizingFields.isPremium;
+
+    if (typeof sanitizingFields.voiceIntroAudio === 'string') {
+      const trimmedAudio = sanitizingFields.voiceIntroAudio.trim();
+      if (
+        trimmedAudio &&
+        (!trimmedAudio.startsWith('data:audio/') || trimmedAudio.length > 600000)
+      ) {
+        delete sanitizingFields.voiceIntroAudio;
+      } else {
+        sanitizingFields.voiceIntroAudio = trimmedAudio;
+      }
+    }
+    if (typeof sanitizingFields.voiceIntroNote === 'string') {
+      sanitizingFields.voiceIntroNote = sanitizingFields.voiceIntroNote.trim().slice(0, 260);
+    }
+    for (const arrField of ['subCategories', 'availableShifts', 'ownAssets', 'preferredWorkTypes'] as const) {
+      if (Array.isArray(sanitizingFields[arrField])) {
+        sanitizingFields[arrField] = sanitizingFields[arrField]
+          .filter((x: unknown) => typeof x === 'string' && x.trim().length > 0)
+          .map((x: string) => x.trim().slice(0, 80))
+          .slice(0, 12);
+      }
+    }
+    sanitizingFields.apprenticeMode =
+      sanitizingFields.apprenticeMode !== undefined ? Boolean(sanitizingFields.apprenticeMode) : undefined;
+    for (const txtField of ['apprenticeDailyWage', 'referenceName', 'referencePhone', 'referenceRelation', 'trainingCenterName', 'employmentStatus'] as const) {
+      if (typeof sanitizingFields[txtField] === 'string') {
+        sanitizingFields[txtField] = sanitizingFields[txtField].trim().slice(0, 160);
+      }
+    }
 
     const updated = dbStore.updateProfile(req.user!.id, sanitizingFields);
     if (!updated) {
@@ -1319,7 +1406,7 @@ app.delete('/api/admin/profiles/:profileId/reports/:reportId', protect, adminOnl
 // Get all jobs with custom filters
 app.get('/api/jobs', (req: Request, res: Response) => {
   try {
-    const { category, division, district, search } = req.query;
+    const { category, division, district, search, jobType, shiftSlot } = req.query;
     let list = dbStore.getJobsList();
 
     // Only show open jobs by default
@@ -1327,6 +1414,16 @@ app.get('/api/jobs', (req: Request, res: Response) => {
 
     if (category) {
       list = list.filter(j => j.category === category);
+    }
+    if (jobType) {
+      if (jobType === 'standard') {
+        list = list.filter(j => !j.jobType || j.jobType === 'standard');
+      } else {
+        list = list.filter(j => j.jobType === jobType);
+      }
+    }
+    if (shiftSlot) {
+      list = list.filter(j => j.shiftSlot === shiftSlot || j.shiftSlot === 'anytime_fulltime');
     }
     if (division) {
       list = list.filter(j => j.division.toLowerCase() === (division as string).toLowerCase());
@@ -1441,6 +1538,12 @@ app.post('/api/jobs', async (req: Request, res: Response) => {
       contactEmail,
       postedByName,
       isUrgent,
+      jobType,
+      shiftSlot,
+      workersNeeded,
+      durationText,
+      issuePhoto,
+      audioNote,
     } = req.body;
 
     if (!category || !district || !contactPhone || !postedByName) {
@@ -1465,6 +1568,20 @@ app.post('/api/jobs', async (req: Request, res: Response) => {
       description && String(description).trim().length > 0
         ? String(description).trim()
         : `${areaText || String(district).trim()} এলাকায় দক্ষ কর্মীর সাথে সরাসরি যোগাযোগ ও কাজের রেট নির্ধারণ করতে চাই।`;
+    const safeIssuePhoto =
+      typeof issuePhoto === 'string' &&
+      issuePhoto.startsWith('data:image/') &&
+      issuePhoto.length <= 800000
+        ? issuePhoto
+        : undefined;
+    const safeAudioNote =
+      typeof audioNote === 'string' &&
+      audioNote.startsWith('data:audio/') &&
+      audioNote.length <= 650000
+        ? audioNote
+        : undefined;
+    const safeJobType =
+      jobType === 'daily_gig' || jobType === 'apprentice_pair' ? jobType : 'standard';
 
     const job = dbStore.createJob(posterId, {
       title: resolvedTitle,
@@ -1480,6 +1597,12 @@ app.post('/api/jobs', async (req: Request, res: Response) => {
       contactEmail: contactEmail || actor.email || '',
       postedByName: String(postedByName).trim(),
       isUrgent: Boolean(isUrgent),
+      jobType: safeJobType,
+      ...(shiftSlot ? { shiftSlot: String(shiftSlot).trim().slice(0, 60) } : {}),
+      ...(workersNeeded ? { workersNeeded: Math.max(1, Math.min(500, Number(workersNeeded) || 1)) } : {}),
+      ...(durationText ? { durationText: String(durationText).trim().slice(0, 120) } : {}),
+      ...(safeIssuePhoto ? { issuePhoto: safeIssuePhoto } : {}),
+      ...(safeAudioNote ? { audioNote: safeAudioNote } : {}),
     });
 
     res.status(201).json({
@@ -1755,18 +1878,32 @@ app.get('/api/chats/:id/messages', (req: Request, res: Response) => {
 
 app.post('/api/chats/:id/messages', async (req: Request, res: Response) => {
   try {
-    const { text, messageType, senderNameOverride } = req.body;
-    if (!text || typeof text !== 'string' || !text.trim()) {
-      res.status(400).json({ success: false, message: 'মেসেজ খালি রাখা যাবে না।' });
+    const { text, messageType, senderNameOverride, imageUrl, audioUrl } = req.body;
+    const trimmedText = typeof text === 'string' ? text.trim() : '';
+    const safeImageUrl =
+      typeof imageUrl === 'string' &&
+      imageUrl.startsWith('data:image/') &&
+      imageUrl.length <= 900_000
+        ? imageUrl
+        : undefined;
+    const safeAudioUrl =
+      typeof audioUrl === 'string' &&
+      audioUrl.startsWith('data:audio/') &&
+      audioUrl.length <= 650_000
+        ? audioUrl
+        : undefined;
+
+    if (!trimmedText && !safeImageUrl && !safeAudioUrl) {
+      res.status(400).json({ success: false, message: 'মেসেজ, ছবি বা ভয়েস নোট যোগ করুন।' });
       return;
     }
 
     // Enforce anti-phone-number privacy inside two-way chat (clean 400 validation, never crashes chat)
-    if (messageType !== 'call_request' && containsPhoneNumber(text)) {
+    if (trimmedText && messageType !== 'call_request' && containsPhoneNumber(trimmedText)) {
       res.status(400).json({
         success: false,
         code: 'PHONE_BLOCKED',
-        message: 'নিরাপত্তার স্বার্থে চ্যাটে মোবাইল নম্বর দেওয়া নিষেধ। সরাসরি কথা বলতে "কল রিকোয়েস্ট" পাঠান — অ্যাডমিন অনুমতি দিলে নম্বর দেখতে পাবেন।',
+        message: 'নিরাপদ লেনদেনের জন্য আগে চ্যাটে দাম ও সময় ঠিক করুন, এরপর ১ ক্লিকে কল নম্বর আনলক হবে।',
       });
       return;
     }
@@ -1800,13 +1937,17 @@ app.post('/api/chats/:id/messages', async (req: Request, res: Response) => {
     }
 
     const senderName = (senderNameOverride && String(senderNameOverride).trim()) || actor.name;
+    const resolvedType =
+      messageType || (safeImageUrl || safeAudioUrl ? 'media' : 'text');
     const msg = dbStore.addChatMessage({
       conversationId: conv.id,
       senderId: actor.id,
       senderName,
       senderRole: actor.role,
-      text: text.trim().slice(0, 4000),
-      messageType: messageType || 'text',
+      text: trimmedText.slice(0, 4000),
+      imageUrl: safeImageUrl,
+      audioUrl: safeAudioUrl,
+      messageType: resolvedType,
     });
 
     if (!msg) {
@@ -2173,7 +2314,7 @@ app.put('/api/admin/orders/:id', protect, adminOnly, async (req: AuthenticatedRe
     realtimeHub.sendToExactUser(updated.artisanUserId, { type: 'order:updated', order: updated });
     realtimeHub.sendToUser('usr_admin', { type: 'order:updated', order: updated });
 
-    res.json({ success: true, message: 'অর্ডার ও এসক্রো তথ্য আপডেট হয়েছে!', data: updated });
+    res.json({ success: true, message: 'অর্ডার ও পেমেন্ট তথ্য আপডেট হয়েছে!', data: updated });
   } catch (error: any) {
     res.status(500).json({ success: false, message: 'অর্ডার আপডেট ব্যর্থ।' });
   }
@@ -2234,6 +2375,77 @@ app.patch('/api/admin/b2b-requests/:id', protect, adminOnly, (req: Authenticated
 app.delete('/api/admin/b2b-requests/:id', protect, adminOnly, (req: AuthenticatedRequest, res: Response) => {
   try {
     const ok = dbStore.deleteB2BRequest(req.params.id);
+    if (!ok) {
+      res.status(404).json({ success: false, message: 'অনুরোধ পাওয়া যায়নি।' });
+      return;
+    }
+    res.json({ success: true });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: 'ডিলিট ব্যর্থ।' });
+  }
+});
+
+// --- 30-SECOND EMERGENCY CALLBACK REQUESTS ---
+
+app.post('/api/public/callback-requests', (req: Request, res: Response) => {
+  try {
+    const { phone, area, category } = req.body || {};
+    const cleanDigits = normalizeBdPhoneDigits(String(phone || ''));
+    if (cleanDigits.length < 10) {
+      res.status(400).json({
+        success: false,
+        message: 'অনুগ্রহ করে ১১ ডিজিটের সঠিক মোবাইল নম্বর দিন।',
+      });
+      return;
+    }
+    const cleanArea = String(area || '').trim();
+    if (cleanArea.length < 2) {
+      res.status(400).json({
+        success: false,
+        message: 'অনুগ্রহ করে আপনার এলাকার নাম লিখুন।',
+      });
+      return;
+    }
+    const created = dbStore.createCallbackRequest({
+      phone: cleanDigits,
+      area: cleanArea,
+      category: category ? String(category).trim() : undefined,
+    });
+    res.status(201).json({
+      success: true,
+      message: '৫ মিনিটের মধ্যে ম্যানপাওয়ার হাব টিম কল করে সেরা কর্মী ঠিক করে দেবে!',
+      data: created,
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error?.message || 'কলব্যাক অনুরোধ জমা ব্যর্থ হয়েছে।' });
+  }
+});
+
+app.get('/api/admin/callback-requests', protect, adminOnly, (req: AuthenticatedRequest, res: Response) => {
+  try {
+    res.json({ success: true, data: dbStore.getAllCallbackRequests() });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: 'কলব্যাক তালিকা লোড ব্যর্থ।' });
+  }
+});
+
+app.patch('/api/admin/callback-requests/:id', protect, adminOnly, (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { status } = req.body || {};
+    const updated = dbStore.updateCallbackRequestStatus(req.params.id, status);
+    if (!updated) {
+      res.status(404).json({ success: false, message: 'অনুরোধ পাওয়া যায়নি।' });
+      return;
+    }
+    res.json({ success: true, data: updated });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: 'আপডেট ব্যর্থ।' });
+  }
+});
+
+app.delete('/api/admin/callback-requests/:id', protect, adminOnly, (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const ok = dbStore.deleteCallbackRequest(req.params.id);
     if (!ok) {
       res.status(404).json({ success: false, message: 'অনুরোধ পাওয়া যায়নি।' });
       return;
@@ -2432,7 +2644,7 @@ app.get('/api/admin/jobs', protect, adminOnly, (req: AuthenticatedRequest, res: 
 // Admin Create & Edit Jobs directly
 app.post('/api/admin/jobs', protect, adminOnly, (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { title, description, category, division, district, thana, union, serviceArea, budget, contactPhone, postedByName } = req.body;
+    const { title, description, category, division, district, thana, union, serviceArea, budget, contactPhone, postedByName, jobType, shiftSlot, workersNeeded, durationText } = req.body;
     if (!title || !description || !category || !district) {
       res.status(400).json({ success: false, message: 'কাজের শিরোনাম, বিবরণ, ক্যাটাগরি ও জেলা আবশ্যক।' });
       return;
@@ -2450,6 +2662,10 @@ app.post('/api/admin/jobs', protect, adminOnly, (req: AuthenticatedRequest, res:
       contactPhone: contactPhone ? String(contactPhone).trim() : '01733777473',
       contactEmail: req.user!.email,
       postedByName: postedByName ? String(postedByName).trim() : 'ম্যানপাওয়ার হাব অ্যাডমিন',
+      jobType: jobType === 'daily_gig' || jobType === 'apprentice_pair' ? jobType : 'standard',
+      ...(shiftSlot ? { shiftSlot: String(shiftSlot).trim() } : {}),
+      ...(workersNeeded ? { workersNeeded: Number(workersNeeded) || 1 } : {}),
+      ...(durationText ? { durationText: String(durationText).trim() } : {}),
     });
     res.status(201).json({ success: true, message: 'নতুন কাজ সফলভাবে যুক্ত হয়েছে!', data: created });
   } catch (error: any) {

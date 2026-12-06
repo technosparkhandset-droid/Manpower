@@ -185,8 +185,7 @@ const AdminMemberManager: React.FC<AdminMemberManagerProps> = ({
   }
 
   const activeCategoryEntries: Array<[string, number]> = Object.entries(activeCategoryMap)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 12);
+    .sort((a, b) => b[1] - a[1]);
 
   const resolveCategoryName = (key: string) => {
     const found = (dynamicCategories || []).find((c) => c.key === key);
@@ -581,6 +580,15 @@ const AdminMemberManager: React.FC<AdminMemberManagerProps> = ({
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-700 dark:text-slate-300 font-medium">
                       <span className="font-bold text-amber-600 tabular-nums">★ {p.rating || 5.0}</span>
                       <span className="font-mono tabular-nums">{pct}% সম্পূর্ণ</span>
+                      {p.verification?.referenceVerified && (
+                        <span className="text-teal-700 dark:text-teal-400 font-bold">· NID+Ref</span>
+                      )}
+                      {p.verification?.trainedBadge && (
+                        <span className="text-indigo-700 dark:text-indigo-400 font-bold">· প্রশিক্ষিত</span>
+                      )}
+                      {p.apprenticeMode && (
+                        <span className="text-amber-700 dark:text-amber-400 font-bold">· হেল্পার</span>
+                      )}
                       {reportsCount > 0 && (
                         <span className="text-rose-600 dark:text-rose-400 font-bold tabular-nums">
                           · {reportsCount} অভিযোগ
@@ -771,7 +779,7 @@ const AdminMemberManager: React.FC<AdminMemberManagerProps> = ({
                             </span>
                             <span className="text-[10px] font-mono text-slate-700 dark:text-slate-300 tabular-nums">{pct}%</span>
                           </div>
-                          <div className="flex items-center gap-2 mt-1 text-[10px] font-bangla">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-[10px] font-bangla">
                             {nidVerified ? (
                               <span className="inline-flex items-center gap-0.5 text-emerald-700 dark:text-emerald-400 font-bold">
                                 <ShieldCheck className="w-3 h-3" /> NID ভেরিফায়েড
@@ -780,6 +788,15 @@ const AdminMemberManager: React.FC<AdminMemberManagerProps> = ({
                               <span className="text-sky-700 dark:text-sky-400 font-semibold">NID জমা আছে</span>
                             ) : (
                               <span className="text-slate-500">NID নেই</span>
+                            )}
+                            {p.verification?.referenceVerified && (
+                              <span className="text-teal-700 dark:text-teal-400 font-bold">· রেফারেন্স</span>
+                            )}
+                            {p.verification?.trainedBadge && (
+                              <span className="text-indigo-700 dark:text-indigo-400 font-bold">· প্রশিক্ষিত</span>
+                            )}
+                            {p.apprenticeMode && (
+                              <span className="text-amber-700 dark:text-amber-400 font-bold">· হেল্পার</span>
                             )}
                             {reportsCount > 0 && (
                               <span className="inline-flex items-center gap-0.5 text-rose-600 dark:text-rose-400 font-bold tabular-nums">

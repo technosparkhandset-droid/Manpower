@@ -4,6 +4,7 @@ import { Star, ShieldCheck } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useSiteSettings } from '../../context/SiteSettingsContext';
 import { CmsTestimonial } from '../../types';
+import { normalizeAreaText, normalizeWorkerName } from '../../utils/bnNormalize';
 
 const CustomerTestimonials: React.FC = () => {
   const { isBN } = useLanguage();
@@ -30,11 +31,11 @@ const CustomerTestimonials: React.FC = () => {
 
   return (
     <section
-      className="py-12 sm:py-14 bg-slate-50 dark:bg-gray-950 border-b border-slate-200/80 dark:border-slate-800"
+      className="py-10 sm:py-12 bg-slate-50 dark:bg-gray-950 border-b border-slate-200/80 dark:border-slate-800"
       id="customer-testimonials"
     >
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="mb-7">
+        <div className="mb-6">
           <h2 className="text-2xl sm:text-3xl font-bold text-slate-950 dark:text-white font-bangla tracking-tight">
             {isBN ? 'গ্রাহকরা যা বলছেন' : 'What Customers Are Saying'}
           </h2>
@@ -49,8 +50,14 @@ const CustomerTestimonials: React.FC = () => {
           {testimonials.map((tItem, idx) => {
             const quoteText = isBN ? (tItem.quoteBN || tItem.quote) : (tItem.quoteEN || tItem.quote);
             const customerText = isBN ? tItem.customer : (tItem.customerEN || tItem.customer);
-            const categoryText = isBN ? (tItem.categoryBN || tItem.category) : (tItem.categoryEN || tItem.category);
-            const artisanText = isBN ? tItem.artisan : (tItem.artisanEN || tItem.artisan);
+            const categoryText = normalizeAreaText(
+              isBN ? (tItem.categoryBN || tItem.category) : (tItem.categoryEN || tItem.category),
+              isBN
+            );
+            const artisanText = normalizeWorkerName(
+              isBN ? tItem.artisan : (tItem.artisanEN || tItem.artisan),
+              isBN
+            );
             const starCount = Math.min(5, Math.max(1, Math.round(tItem.rating || 5)));
             const targetUrl = tItem.slug
               ? `/workers/${encodeURIComponent(tItem.slug)}`
@@ -80,10 +87,14 @@ const CustomerTestimonials: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800 space-y-1 text-xs font-bangla">
-                  <div className="text-slate-700 dark:text-slate-300 font-medium">
-                    — <span className="font-bold text-slate-950 dark:text-white">{customerText}</span> ·{' '}
-                    {categoryText}
+                <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800 space-y-1.5 text-xs font-bangla">
+                  <div className="flex flex-wrap items-center justify-between gap-1 text-slate-800 dark:text-slate-200">
+                    <span>
+                      — <strong className="text-slate-950 dark:text-white">{customerText}</strong>
+                    </span>
+                    <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-400 tabular-nums">
+                      {categoryText}
+                    </span>
                   </div>
                   <button
                     type="button"

@@ -4,7 +4,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useSiteSettings, DEFAULT_CLIENT_SITE_SETTINGS } from '../../context/SiteSettingsContext';
 import { useRealtime } from '../../context/RealtimeContext';
-import { SiteSettings, SiteSectionsVisibility, Job, B2BManpowerRequest, CategoryGroupKey, ServiceOrder, Profile as DirectoryProfile } from '../../types';
+import { SiteSettings, SiteSectionsVisibility, Job, B2BManpowerRequest, CallbackRequest, CategoryGroupKey, ServiceOrder, Profile as DirectoryProfile } from '../../types';
 import { BANGLADESH_LOCATIONS, DIVISIONS_LIST } from '../../data/bangladeshData';
 import {
   CATEGORY_GROUPS,
@@ -12,12 +12,20 @@ import {
   normalizeCategoriesList,
   resolveCategoryGroup,
 } from '../../data/categoryCatalog';
+import {
+  EMPLOYMENT_STATUS_OPTIONS,
+  WORK_SHIFT_OPTIONS,
+  OWN_ASSET_OPTIONS,
+  PREFERRED_WORK_TYPE_OPTIONS,
+  REFERENCE_RELATION_OPTIONS,
+  DAILY_GIG_TEMPLATES,
+} from '../../data/youthCatalog';
 import { 
   Save, Loader2, Sparkles, Check, ArrowRight, User, Users, UserCheck, ShieldAlert, BadgeInfo,
   Briefcase, Activity, Calendar, MapPin, Star, Plus, Eye, Trash2, Edit3, MessageSquare, Megaphone,
   Download, Upload, FileText, Printer, TrendingUp, AlertCircle, AlertTriangle, ShoppingBag, EyeOff, Lock, Unlock, PhoneCall, Camera, RefreshCw, ExternalLink,
   Settings, RotateCcw, CheckCircle2, Globe, PackageCheck, Building2, Clock,
-  Sliders, Layers, BadgeDollarSign, BarChart3, Mail
+  Sliders, Layers, BadgeDollarSign, BarChart3, Mail, Mic, Square
 } from 'lucide-react';
 import Spinner from '../common/Spinner';
 import ConfirmModal from '../common/ConfirmModal';
@@ -161,7 +169,18 @@ const CreateEditProfile: React.FC = () => {
     nidPhotoBack: '',
     role: 'worker',
     primaryCategory: 'electrician',
+    subCategories: [] as string[],
     specialties: [] as string[],
+    employmentStatus: '',
+    availableShifts: [] as string[],
+    ownAssets: [] as string[],
+    preferredWorkTypes: [] as string[],
+    apprenticeMode: false,
+    apprenticeDailyWage: '৳৪০০–৳৬০০ / দিন',
+    trainingCenterName: '',
+    referenceName: '',
+    referencePhone: '',
+    referenceRelation: '',
     experienceYears: '',
     bio: '',
     profilePhoto: '',
@@ -183,10 +202,18 @@ const CreateEditProfile: React.FC = () => {
     supportedBrandsText: '',
     priceListText: '',
     workPhotosText: '',
-    beforeAfterSamples: [] as { id?: string; titleBN?: string; titleEN?: string; beforeImage: string; afterImage: string }[]
+    beforeAfterSamples: [] as { id?: string; titleBN?: string; titleEN?: string; beforeImage: string; afterImage: string }[],
+    voiceIntroAudio: '',
+    voiceIntroNote: ''
   });
   const [newAreaChip, setNewAreaChip] = useState('');
   const [compressingPhotoMsg, setCompressingPhotoMsg] = useState('');
+  const [recordingVoice, setRecordingVoice] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const [voiceError, setVoiceError] = useState('');
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const voiceChunksRef = useRef<Blob[]>([]);
+  const voiceTimerRef = useRef<number | null>(null);
 
   // --- MERCHANT & BUSINESS CALCULATOR STATE ---
   const [markupBaseWage, setMarkupBaseWage] = useState<number>(800);
@@ -199,6 +226,10 @@ const CreateEditProfile: React.FC = () => {
     title: '',
     description: '',
     category: 'electrician',
+    jobType: 'standard' as 'standard' | 'daily_gig' | 'apprentice_pair',
+    shiftSlot: '',
+    workersNeeded: '',
+    durationText: '',
     division: 'Khulna',
     district: 'Kushtia',
     thana: '',
@@ -267,6 +298,7 @@ const CreateEditProfile: React.FC = () => {
   const [jobsLoading, setJobsLoading] = useState(false);
   const [b2bRequests, setB2bRequests] = useState<B2BManpowerRequest[]>([]);
   const [b2bLoading, setB2bLoading] = useState(false);
+  const [callbackRequests, setCallbackRequests] = useState<CallbackRequest[]>([]);
 
   const [confirmModal, setConfirmModal] = useState<{
     title: string;
@@ -353,6 +385,10 @@ const CreateEditProfile: React.FC = () => {
   const [adminJobForm, setAdminJobForm] = useState({
     title: '',
     category: 'electrician',
+    jobType: 'standard' as 'standard' | 'daily_gig' | 'apprentice_pair',
+    shiftSlot: '',
+    workersNeeded: '',
+    durationText: '',
     division: 'Khulna',
     district: 'Kushtia',
     serviceArea: '',
@@ -381,6 +417,17 @@ const CreateEditProfile: React.FC = () => {
     fullName: '',
     role: 'worker',
     primaryCategory: 'electrician',
+    subCategories: [],
+    employmentStatus: '',
+    availableShifts: [],
+    ownAssets: [],
+    preferredWorkTypes: [],
+    apprenticeMode: false,
+    apprenticeDailyWage: '৳৪০০–৳৬০০ / দিন',
+    trainingCenterName: '',
+    referenceName: '',
+    referencePhone: '',
+    referenceRelation: '',
     division: 'Khulna',
     district: 'Kushtia',
     thana: '',
@@ -403,6 +450,8 @@ const CreateEditProfile: React.FC = () => {
     nidVerified: true,
     skillVerified: true,
     trustedWorker: false,
+    referenceVerified: false,
+    trainedBadge: false,
     approved: true,
     startingPrice: '',
     visitFee: '',
@@ -564,6 +613,10 @@ const CreateEditProfile: React.FC = () => {
           setProfileSlug(pObj.slug || '');
           setProfileApproved(pObj.verification?.approved !== false);
           setProfileViewsCount(pObj.profileViews || 0);
+          const wantsEntryOnboarding = localStorage.getItem('mh_entry_level_onboarding') === '1';
+          if (wantsEntryOnboarding) {
+            localStorage.removeItem('mh_entry_level_onboarding');
+          }
           setForm({
             fullName: pObj.fullName || '',
             phone: pObj.phone || '',
@@ -580,8 +633,24 @@ const CreateEditProfile: React.FC = () => {
             nidPhotoBack: pObj.nidPhotoBack || '',
             fullAddress: pObj.fullAddress || '',
             role: pObj.role || 'worker',
-            primaryCategory: pObj.primaryCategory || 'electrician',
+            primaryCategory:
+              wantsEntryOnboarding && (!pObj.primaryCategory || pObj.primaryCategory === 'electrician')
+                ? 'apprentice_helper'
+                : pObj.primaryCategory || 'electrician',
+            subCategories: Array.isArray(pObj.subCategories) ? pObj.subCategories : [],
             specialties: pObj.specialties || [],
+            employmentStatus:
+              pObj.employmentStatus || (wantsEntryOnboarding ? 'student' : ''),
+            availableShifts: Array.isArray(pObj.availableShifts) ? pObj.availableShifts : [],
+            ownAssets: Array.isArray(pObj.ownAssets) ? pObj.ownAssets : [],
+            preferredWorkTypes: Array.isArray(pObj.preferredWorkTypes) ? pObj.preferredWorkTypes : [],
+            apprenticeMode:
+              pObj.apprenticeMode !== undefined ? Boolean(pObj.apprenticeMode) : wantsEntryOnboarding,
+            apprenticeDailyWage: pObj.apprenticeDailyWage || '৳৪০০–৳৬০০ / দিন',
+            trainingCenterName: pObj.trainingCenterName || '',
+            referenceName: pObj.referenceName || '',
+            referencePhone: pObj.referencePhone || '',
+            referenceRelation: pObj.referenceRelation || '',
             experienceYears: pObj.experienceYears !== undefined ? pObj.experienceYears.toString() : '0',
             bio: pObj.bio || '',
             profilePhoto: pObj.profilePhoto || '',
@@ -603,7 +672,9 @@ const CreateEditProfile: React.FC = () => {
             supportedBrandsText: Array.isArray(pObj.supportedBrands) ? pObj.supportedBrands.join(', ') : '',
             priceListText: formatPriceListText(pObj.priceList),
             workPhotosText: Array.isArray(pObj.workPhotos) ? pObj.workPhotos.join('\n') : '',
-            beforeAfterSamples: Array.isArray(pObj.beforeAfterSamples) ? pObj.beforeAfterSamples : []
+            beforeAfterSamples: Array.isArray(pObj.beforeAfterSamples) ? pObj.beforeAfterSamples : [],
+            voiceIntroAudio: pObj.voiceIntroAudio || '',
+            voiceIntroNote: pObj.voiceIntroNote || ''
           });
 
           // Pre-fill job post contacts for user ease
@@ -629,8 +700,95 @@ const CreateEditProfile: React.FC = () => {
       if (streamRef.current) {
         streamRef.current.getTracks().forEach(track => track.stop());
       }
+      if (voiceTimerRef.current) {
+        window.clearInterval(voiceTimerRef.current);
+      }
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {
+          // ignore
+        }
+      }
     };
   }, []);
+
+  const stopVoiceRecording = () => {
+    if (voiceTimerRef.current) {
+      window.clearInterval(voiceTimerRef.current);
+      voiceTimerRef.current = null;
+    }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        // ignore
+      }
+    }
+    setRecordingVoice(false);
+  };
+
+  const startVoiceRecording = async () => {
+    setVoiceError('');
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setVoiceError(
+        isBN
+          ? 'আপনার ব্রাউজারে মাইক্রোফোন রেকর্ডিং সাপোর্ট নেই—নিচের সংক্ষিপ্ত টেক্সট পরিচিতি লিখলেই অডিও প্লেয়ার চালু হবে।'
+          : 'Microphone recording is unavailable on this browser—enter a short note below for audio playback.'
+      );
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? 'audio/webm;codecs=opus'
+        : MediaRecorder.isTypeSupported('audio/webm')
+        ? 'audio/webm'
+        : '';
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      voiceChunksRef.current = [];
+      mediaRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) voiceChunksRef.current.push(ev.data);
+      };
+
+      recorder.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(voiceChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        if (blob.size > 520 * 1024) {
+          setVoiceError(isBN ? 'রেকর্ডিং সাইজ বেশি বড়—দয়া করে ১৫-২৫ সেকেন্ডের মধ্যে রাখুন।' : 'Recording too large—please keep under 25 seconds.');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          if (typeof reader.result === 'string' && reader.result.startsWith('data:audio/')) {
+            setForm((prev) => ({ ...prev, voiceIntroAudio: reader.result as string }));
+          }
+        };
+        reader.readAsDataURL(blob);
+      };
+
+      recorder.start();
+      setRecordingVoice(true);
+      setRecordSeconds(0);
+      voiceTimerRef.current = window.setInterval(() => {
+        setRecordSeconds((prev) => {
+          if (prev + 1 >= 30) {
+            stopVoiceRecording();
+            return 30;
+          }
+          return prev + 1;
+        });
+      }, 1000);
+    } catch {
+      setVoiceError(
+        isBN
+          ? 'মাইক্রোফোন অনুমতি দেওয়া হয়নি। ব্রাউজার সেটিংস থেকে মাইক্রোফোন Allow করুন অথবা সংক্ষিপ্ত টেক্সট নোট লিখুন।'
+          : 'Microphone permission denied. Allow mic access or enter a short voice summary note.'
+      );
+    }
+  };
 
   // Dynamic Profile Completeness Progress Tracker
   const calculateCompleteness = () => {
@@ -695,7 +853,18 @@ const CreateEditProfile: React.FC = () => {
           fullAddress: form.fullAddress,
           role: form.role,
           primaryCategory: form.primaryCategory,
+          subCategories: form.subCategories,
           specialties: form.specialties,
+          employmentStatus: form.employmentStatus || undefined,
+          availableShifts: form.availableShifts,
+          ownAssets: form.ownAssets,
+          preferredWorkTypes: form.preferredWorkTypes,
+          apprenticeMode: form.apprenticeMode,
+          apprenticeDailyWage: form.apprenticeDailyWage,
+          trainingCenterName: form.trainingCenterName,
+          referenceName: form.referenceName,
+          referencePhone: form.referencePhone,
+          referenceRelation: form.referenceRelation,
           experienceYears: Number(form.experienceYears) || 0,
           bio: form.bio,
           profilePhoto: form.profilePhoto,
@@ -716,7 +885,9 @@ const CreateEditProfile: React.FC = () => {
           supportedBrands: form.supportedBrandsText.split(',').map((s: string) => s.trim()).filter(Boolean),
           priceList: parsePriceListText(form.priceListText),
           workPhotos: form.workPhotosText.split(/[\n,]+/).map((s: string) => s.trim()).filter(Boolean).slice(0, 5),
-          beforeAfterSamples: (form.beforeAfterSamples || []).filter((s) => s.beforeImage && s.afterImage).slice(0, 3)
+          beforeAfterSamples: (form.beforeAfterSamples || []).filter((s) => s.beforeImage && s.afterImage).slice(0, 3),
+          voiceIntroAudio: form.voiceIntroAudio || '',
+          voiceIntroNote: form.voiceIntroNote || ''
         };
 
         const res = await fetch('/api/profiles/me', {
@@ -753,7 +924,7 @@ const CreateEditProfile: React.FC = () => {
       setB2bLoading(true);
       const token = localStorage.getItem('authToken');
       
-      const [profRes, analRes, dailyRes, jobsRes, b2bRes, ordersRes, chatsRes] = await Promise.all([
+      const [profRes, analRes, dailyRes, jobsRes, b2bRes, ordersRes, chatsRes, cbRes] = await Promise.all([
         fetch('/api/admin/profiles', { headers: { Authorization: `Bearer ${token}` } }),
         fetch('/api/admin/analytics', { headers: { Authorization: `Bearer ${token}` } }),
         fetch('/api/admin/analytics/daily', { headers: { Authorization: `Bearer ${token}` } }),
@@ -761,6 +932,7 @@ const CreateEditProfile: React.FC = () => {
         fetch('/api/admin/b2b-requests', { headers: { Authorization: `Bearer ${token}` } }),
         fetch('/api/admin/orders', { headers: { Authorization: `Bearer ${token}` } }),
         fetch('/api/admin/chats', { headers: { Authorization: `Bearer ${token}` } }),
+        fetch('/api/admin/callback-requests', { headers: { Authorization: `Bearer ${token}` } }),
       ]);
 
       const profData = await profRes.json();
@@ -770,10 +942,12 @@ const CreateEditProfile: React.FC = () => {
       const b2bData = await b2bRes.json();
       const ordersData = await ordersRes.json();
       const chatsData = await chatsRes.json();
+      const cbData = await cbRes.json();
 
       if (profData.success) setAdminProfiles(profData.data);
       if (jobsData.success && Array.isArray(jobsData.data)) setAdminJobs(jobsData.data);
       if (b2bData.success && Array.isArray(b2bData.data)) setB2bRequests(b2bData.data);
+      if (cbData.success && Array.isArray(cbData.data)) setCallbackRequests(cbData.data);
       if (ordersData.success && Array.isArray(ordersData.data)) setAdminOrders(ordersData.data);
       if (chatsData.success && Array.isArray(chatsData.data)) {
         const pendingCalls = chatsData.data.filter(
@@ -972,6 +1146,10 @@ const CreateEditProfile: React.FC = () => {
     setAdminJobForm({
       title: '',
       category: 'electrician',
+      jobType: 'standard',
+      shiftSlot: '',
+      workersNeeded: '',
+      durationText: '',
       division: 'Khulna',
       district: 'Kushtia',
       serviceArea: 'কুষ্টিয়া সদর',
@@ -989,6 +1167,10 @@ const CreateEditProfile: React.FC = () => {
     setAdminJobForm({
       title: job.title || '',
       category: job.category || 'electrician',
+      jobType: job.jobType || 'standard',
+      shiftSlot: job.shiftSlot || '',
+      workersNeeded: job.workersNeeded !== undefined ? String(job.workersNeeded) : '',
+      durationText: job.durationText || '',
       division: job.division || 'Khulna',
       district: job.district || 'Kushtia',
       serviceArea: job.serviceArea || '',
@@ -1018,7 +1200,12 @@ const CreateEditProfile: React.FC = () => {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`
         },
-        body: JSON.stringify(adminJobForm)
+        body: JSON.stringify({
+          ...adminJobForm,
+          shiftSlot: adminJobForm.shiftSlot || undefined,
+          workersNeeded: adminJobForm.workersNeeded ? Number(adminJobForm.workersNeeded) : undefined,
+          durationText: adminJobForm.durationText.trim() || undefined,
+        })
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.message || 'Save failed');
@@ -1032,6 +1219,46 @@ const CreateEditProfile: React.FC = () => {
       setTimeout(() => setSuccess(''), 3000);
     } catch (err: any) {
       setError(err.message || (isBN ? 'জব সংরক্ষণ ব্যর্থ হয়েছে।' : 'Failed to save job.'));
+    }
+  };
+
+  const handleUpdateCallbackStatus = async (id: string, status: CallbackRequest['status']) => {
+    try {
+      const token = localStorage.getItem('authToken');
+      const res = await fetch(`/api/admin/callback-requests/${id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ status }),
+      });
+      const data = await res.json();
+      if (data.success && data.data) {
+        setCallbackRequests((prev) => prev.map((item) => (item.id === id ? data.data : item)));
+        setSuccess(isBN ? 'কলব্যাক রিকোয়েস্টের অবস্থা আপডেট হয়েছে।' : 'Callback status updated.');
+        setTimeout(() => setSuccess(''), 3000);
+      }
+    } catch {
+      setError(isBN ? 'কলব্যাক স্ট্যাটাস আপডেট ব্যর্থ হয়েছে।' : 'Failed to update callback status.');
+    }
+  };
+
+  const handleDeleteCallbackRequest = async (id: string) => {
+    try {
+      const token = localStorage.getItem('authToken');
+      const res = await fetch(`/api/admin/callback-requests/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (data.success) {
+        setCallbackRequests((prev) => prev.filter((item) => item.id !== id));
+        setSuccess(isBN ? 'কলব্যাক রিকোয়েস্ট মুছে ফেলা হয়েছে।' : 'Callback request removed.');
+        setTimeout(() => setSuccess(''), 3000);
+      }
+    } catch {
+      setError(isBN ? 'মুছতে ব্যর্থ হয়েছে।' : 'Delete failed.');
     }
   };
 
@@ -1222,6 +1449,19 @@ const CreateEditProfile: React.FC = () => {
     });
   };
 
+  const toggleFormArrayField = (
+    field: 'subCategories' | 'availableShifts' | 'ownAssets' | 'preferredWorkTypes',
+    val: string,
+    maxItems = 6
+  ) => {
+    setForm(prev => {
+      const list = prev[field] || [];
+      const active = list.includes(val);
+      const next = active ? list.filter(item => item !== val) : [...list, val];
+      return { ...prev, [field]: next.slice(0, maxItems) };
+    });
+  };
+
   // Invoke Gemini AI bio description suggestion
   const handleAiSuggestBio = async () => {
     if (!form.fullName || !form.primaryCategory) {
@@ -1290,7 +1530,18 @@ const CreateEditProfile: React.FC = () => {
         fullAddress: form.fullAddress,
         role: form.role,
         primaryCategory: form.primaryCategory,
+        subCategories: form.subCategories,
         specialties: form.specialties,
+        employmentStatus: form.employmentStatus,
+        availableShifts: form.availableShifts,
+        ownAssets: form.ownAssets,
+        preferredWorkTypes: form.preferredWorkTypes,
+        apprenticeMode: form.apprenticeMode,
+        apprenticeDailyWage: form.apprenticeDailyWage,
+        trainingCenterName: form.trainingCenterName,
+        referenceName: form.referenceName,
+        referencePhone: form.referencePhone,
+        referenceRelation: form.referenceRelation,
         experienceYears: form.experienceYears,
         bio: form.bio,
         profilePhoto: form.profilePhoto,
@@ -1311,7 +1562,9 @@ const CreateEditProfile: React.FC = () => {
         supportedBrandsText: form.supportedBrandsText,
         priceListText: form.priceListText,
         workPhotosText: form.workPhotosText,
-        beforeAfterSamples: form.beforeAfterSamples
+        beforeAfterSamples: form.beforeAfterSamples,
+        voiceIntroAudio: form.voiceIntroAudio,
+        voiceIntroNote: form.voiceIntroNote
       };
 
       const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(backupObj, null, 2));
@@ -1361,7 +1614,18 @@ const CreateEditProfile: React.FC = () => {
         fullAddress: profileData.fullAddress || '',
         role: profileData.role || 'worker',
         primaryCategory: profileData.primaryCategory || 'electrician',
+        subCategories: Array.isArray(profileData.subCategories) ? profileData.subCategories : [],
         specialties: profileData.specialties || [],
+        employmentStatus: profileData.employmentStatus || '',
+        availableShifts: Array.isArray(profileData.availableShifts) ? profileData.availableShifts : [],
+        ownAssets: Array.isArray(profileData.ownAssets) ? profileData.ownAssets : [],
+        preferredWorkTypes: Array.isArray(profileData.preferredWorkTypes) ? profileData.preferredWorkTypes : [],
+        apprenticeMode: Boolean(profileData.apprenticeMode),
+        apprenticeDailyWage: profileData.apprenticeDailyWage || '৳৪০০–৳৬০০ / দিন',
+        trainingCenterName: profileData.trainingCenterName || '',
+        referenceName: profileData.referenceName || '',
+        referencePhone: profileData.referencePhone || '',
+        referenceRelation: profileData.referenceRelation || '',
         experienceYears: profileData.experienceYears !== undefined ? profileData.experienceYears.toString() : '0',
         bio: profileData.bio || '',
         profilePhoto: profileData.profilePhoto || '',
@@ -1383,7 +1647,9 @@ const CreateEditProfile: React.FC = () => {
         supportedBrandsText: profileData.supportedBrandsText || (Array.isArray(profileData.supportedBrands) ? profileData.supportedBrands.join(', ') : ''),
         priceListText: profileData.priceListText || formatPriceListText(profileData.priceList),
         workPhotosText: profileData.workPhotosText || (Array.isArray(profileData.workPhotos) ? profileData.workPhotos.join('\n') : ''),
-        beforeAfterSamples: Array.isArray(profileData.beforeAfterSamples) ? profileData.beforeAfterSamples : []
+        beforeAfterSamples: Array.isArray(profileData.beforeAfterSamples) ? profileData.beforeAfterSamples : [],
+        voiceIntroAudio: profileData.voiceIntroAudio || '',
+        voiceIntroNote: profileData.voiceIntroNote || ''
       };
 
       // Set state
@@ -1407,7 +1673,18 @@ const CreateEditProfile: React.FC = () => {
         fullAddress: updatedForm.fullAddress,
         role: updatedForm.role,
         primaryCategory: updatedForm.primaryCategory,
+        subCategories: updatedForm.subCategories,
         specialties: updatedForm.specialties,
+        employmentStatus: updatedForm.employmentStatus || undefined,
+        availableShifts: updatedForm.availableShifts,
+        ownAssets: updatedForm.ownAssets,
+        preferredWorkTypes: updatedForm.preferredWorkTypes,
+        apprenticeMode: updatedForm.apprenticeMode,
+        apprenticeDailyWage: updatedForm.apprenticeDailyWage,
+        trainingCenterName: updatedForm.trainingCenterName,
+        referenceName: updatedForm.referenceName,
+        referencePhone: updatedForm.referencePhone,
+        referenceRelation: updatedForm.referenceRelation,
         experienceYears: Number(updatedForm.experienceYears) || 0,
         bio: updatedForm.bio,
         profilePhoto: updatedForm.profilePhoto,
@@ -1428,7 +1705,9 @@ const CreateEditProfile: React.FC = () => {
         supportedBrands: updatedForm.supportedBrandsText.split(',').map((s: string) => s.trim()).filter(Boolean),
         priceList: parsePriceListText(updatedForm.priceListText),
         workPhotos: updatedForm.workPhotosText.split(/[\n,]+/).map((s: string) => s.trim()).filter(Boolean).slice(0, 5),
-        beforeAfterSamples: (updatedForm.beforeAfterSamples || []).filter((s) => s.beforeImage && s.afterImage).slice(0, 3)
+        beforeAfterSamples: (updatedForm.beforeAfterSamples || []).filter((s) => s.beforeImage && s.afterImage).slice(0, 3),
+        voiceIntroAudio: updatedForm.voiceIntroAudio || '',
+        voiceIntroNote: updatedForm.voiceIntroNote || ''
       };
 
       const res = await fetch('/api/profiles/me', {
@@ -1509,7 +1788,18 @@ const CreateEditProfile: React.FC = () => {
         fullAddress: form.fullAddress,
         role: form.role,
         primaryCategory: form.primaryCategory,
+        subCategories: form.subCategories,
         specialties: form.specialties,
+        employmentStatus: form.employmentStatus || undefined,
+        availableShifts: form.availableShifts,
+        ownAssets: form.ownAssets,
+        preferredWorkTypes: form.preferredWorkTypes,
+        apprenticeMode: form.apprenticeMode,
+        apprenticeDailyWage: form.apprenticeDailyWage,
+        trainingCenterName: form.trainingCenterName,
+        referenceName: form.referenceName,
+        referencePhone: form.referencePhone,
+        referenceRelation: form.referenceRelation,
         experienceYears: Number(form.experienceYears) || 0,
         bio: form.bio,
         profilePhoto: form.profilePhoto,
@@ -1530,7 +1820,9 @@ const CreateEditProfile: React.FC = () => {
         supportedBrands: form.supportedBrandsText.split(',').map((s: string) => s.trim()).filter(Boolean),
         priceList: parsePriceListText(form.priceListText),
         workPhotos: form.workPhotosText.split(/[\n,]+/).map((s: string) => s.trim()).filter(Boolean).slice(0, 5),
-        beforeAfterSamples: (form.beforeAfterSamples || []).filter((s) => s.beforeImage && s.afterImage).slice(0, 3)
+        beforeAfterSamples: (form.beforeAfterSamples || []).filter((s) => s.beforeImage && s.afterImage).slice(0, 3),
+        voiceIntroAudio: form.voiceIntroAudio || '',
+        voiceIntroNote: form.voiceIntroNote || ''
       };
 
       const res = await fetch('/api/profiles/me', {
@@ -1569,7 +1861,10 @@ const CreateEditProfile: React.FC = () => {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`
         },
-        body: JSON.stringify(jobForm)
+        body: JSON.stringify({
+          ...jobForm,
+          workersNeeded: jobForm.workersNeeded ? Number(jobForm.workersNeeded) : undefined,
+        })
       });
 
       const data = await res.json();
@@ -1580,7 +1875,9 @@ const CreateEditProfile: React.FC = () => {
         ...prev,
         title: '',
         description: '',
-        budget: ''
+        budget: '',
+        workersNeeded: '',
+        durationText: ''
       }));
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err: any) {
@@ -1601,6 +1898,17 @@ const CreateEditProfile: React.FC = () => {
       fullName: '',
       role: 'worker',
       primaryCategory: 'electrician',
+      subCategories: [],
+      employmentStatus: '',
+      availableShifts: [],
+      ownAssets: [],
+      preferredWorkTypes: [],
+      apprenticeMode: false,
+      apprenticeDailyWage: '৳৪০০–৳৬০০ / দিন',
+      trainingCenterName: '',
+      referenceName: '',
+      referencePhone: '',
+      referenceRelation: '',
       division: 'Khulna',
       district: 'Kushtia',
       thana: '',
@@ -1623,6 +1931,8 @@ const CreateEditProfile: React.FC = () => {
       nidVerified: false,
       skillVerified: false,
       trustedWorker: false,
+      referenceVerified: false,
+      trainedBadge: false,
       approved: true,
       startingPrice: '500',
       visitFee: '300',
@@ -1654,6 +1964,17 @@ const CreateEditProfile: React.FC = () => {
       fullName: p.fullName || '',
       role: p.role || 'worker',
       primaryCategory: p.primaryCategory || 'electrician',
+      subCategories: Array.isArray(p.subCategories) ? p.subCategories : [],
+      employmentStatus: p.employmentStatus || '',
+      availableShifts: Array.isArray(p.availableShifts) ? p.availableShifts : [],
+      ownAssets: Array.isArray(p.ownAssets) ? p.ownAssets : [],
+      preferredWorkTypes: Array.isArray(p.preferredWorkTypes) ? p.preferredWorkTypes : [],
+      apprenticeMode: Boolean(p.apprenticeMode),
+      apprenticeDailyWage: p.apprenticeDailyWage || '৳৪০০–৳৬০০ / দিন',
+      trainingCenterName: p.trainingCenterName || '',
+      referenceName: p.referenceName || '',
+      referencePhone: p.referencePhone || '',
+      referenceRelation: p.referenceRelation || '',
       division: p.division || 'Khulna',
       district: p.district || 'Kushtia',
       thana: p.thana || '',
@@ -1676,6 +1997,8 @@ const CreateEditProfile: React.FC = () => {
       nidVerified: p.verification?.nidVerified || false,
       skillVerified: p.verification?.skillVerified || false,
       trustedWorker: p.verification?.trustedWorker || false,
+      referenceVerified: p.verification?.referenceVerified || false,
+      trainedBadge: p.verification?.trainedBadge || false,
       approved: p.verification?.approved !== false,
       startingPrice: p.startingPrice !== undefined ? String(p.startingPrice) : '',
       visitFee: p.visitFee !== undefined ? String(p.visitFee) : '',
@@ -1711,6 +2034,17 @@ const CreateEditProfile: React.FC = () => {
         email: adminProfileForm.email,
         role: adminProfileForm.role,
         primaryCategory: adminProfileForm.primaryCategory,
+        subCategories: adminProfileForm.subCategories,
+        employmentStatus: adminProfileForm.employmentStatus || undefined,
+        availableShifts: adminProfileForm.availableShifts,
+        ownAssets: adminProfileForm.ownAssets,
+        preferredWorkTypes: adminProfileForm.preferredWorkTypes,
+        apprenticeMode: adminProfileForm.apprenticeMode,
+        apprenticeDailyWage: adminProfileForm.apprenticeDailyWage,
+        trainingCenterName: adminProfileForm.trainingCenterName,
+        referenceName: adminProfileForm.referenceName,
+        referencePhone: adminProfileForm.referencePhone,
+        referenceRelation: adminProfileForm.referenceRelation,
         division: adminProfileForm.division,
         district: adminProfileForm.district,
         thana: adminProfileForm.thana,
@@ -1751,6 +2085,8 @@ const CreateEditProfile: React.FC = () => {
           nidVerified: adminProfileForm.nidVerified,
           skillVerified: adminProfileForm.skillVerified,
           trustedWorker: adminProfileForm.trustedWorker,
+          referenceVerified: adminProfileForm.referenceVerified,
+          trainedBadge: adminProfileForm.trainedBadge,
           premiumUser: adminProfileForm.isPremium,
           approved: adminProfileForm.approved,
           phoneVerified: true
@@ -1894,6 +2230,8 @@ const CreateEditProfile: React.FC = () => {
       nidVerified: boolean;
       skillVerified: boolean;
       trustedWorker: boolean;
+      referenceVerified: boolean;
+      trainedBadge: boolean;
       adminFeedback: string;
     }
   ) => {
@@ -1916,6 +2254,8 @@ const CreateEditProfile: React.FC = () => {
             nidVerified: decision.nidVerified,
             skillVerified: decision.skillVerified,
             trustedWorker: decision.trustedWorker,
+            referenceVerified: decision.referenceVerified,
+            trainedBadge: decision.trainedBadge,
           },
         }),
       });
@@ -2642,26 +2982,244 @@ const CreateEditProfile: React.FC = () => {
                       />
                     </div>
 
-                    <div className="sm:col-span-2">
-                      <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider mb-1.5 font-bangla">
-                        {isBN ? 'মূল বা প্রাথমিক দক্ষতা বিভাগ / মেইন ক্যাটাগরি *' : 'Main Primary Category *'}
-                      </label>
-                      <select
-                        name="primaryCategory"
-                        value={form.primaryCategory}
-                        onChange={handleInputChange}
-                        className="w-full px-4 py-2.5 bg-gray-50 dark:bg-slate-900 border border-slate-200 dark:border-gray-800 text-xs font-semibold text-slate-900 dark:text-gray-50 rounded-xl focus:outline-none font-bangla"
-                      >
-                        {groupedCategories.map(({ group, items }) => (
-                          <optgroup key={group.key} label={isBN ? group.titleBN : group.titleEN}>
-                            {items.map((cat) => (
-                              <option key={cat.key} value={cat.key}>
-                                {isBN ? cat.labelBN : cat.labelEN}
-                              </option>
-                            ))}
-                          </optgroup>
-                        ))}
-                      </select>
+                    <div className="sm:col-span-2 space-y-3">
+                      <div>
+                        <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider mb-1.5 font-bangla">
+                          {isBN ? 'মূল বা প্রাথমিক দক্ষতা বিভাগ / মেইন ক্যাটাগরি *' : 'Main Primary Category *'}
+                        </label>
+                        <select
+                          name="primaryCategory"
+                          value={form.primaryCategory}
+                          onChange={(e) => {
+                            const nextCat = e.target.value;
+                            setForm((prev) => ({
+                              ...prev,
+                              primaryCategory: nextCat,
+                              subCategories: [],
+                            }));
+                          }}
+                          className="w-full px-4 py-2.5 bg-gray-50 dark:bg-slate-900 border border-slate-200 dark:border-gray-800 text-xs font-semibold text-slate-900 dark:text-gray-50 rounded-xl focus:outline-none font-bangla"
+                        >
+                          {groupedCategories.map(({ group, items }) => (
+                            <optgroup key={group.key} label={isBN ? group.titleBN : group.titleEN}>
+                              {items.map((cat) => (
+                                <option key={cat.key} value={cat.key}>
+                                  {isBN ? cat.labelBN : cat.labelEN}
+                                </option>
+                              ))}
+                            </optgroup>
+                          ))}
+                        </select>
+                      </div>
+
+                      {(() => {
+                        const selectedCatObj = normalizedCategories.find((c) => c.key === form.primaryCategory);
+                        const subs = isBN
+                          ? selectedCatObj?.subCategoriesBN || []
+                          : selectedCatObj?.subCategoriesEN || [];
+                        if (subs.length === 0) return null;
+                        return (
+                          <div className="p-3.5 bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2">
+                            <label className="block text-[10px] font-black uppercase text-teal-700 dark:text-teal-400 tracking-wider font-bangla">
+                              {isBN
+                                ? 'সাব-ক্যাটাগরি / নির্দিষ্ট কাজের ক্ষেত্র বেছে নিন'
+                                : 'Select Sub-Categories / Focus Areas'}
+                            </label>
+                            <div className="flex flex-wrap gap-1.5">
+                              {subs.map((sub) => {
+                                const active = form.subCategories.includes(sub);
+                                return (
+                                  <button
+                                    key={sub}
+                                    type="button"
+                                    onClick={() => toggleFormArrayField('subCategories', sub, 6)}
+                                    className={`text-xs px-2.5 py-1.5 rounded-lg font-bold border cursor-pointer transition-colors font-bangla ${
+                                      active
+                                        ? 'bg-teal-700 border-teal-700 text-white'
+                                        : 'bg-white dark:bg-gray-850 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                                    }`}
+                                  >
+                                    {active ? '✓ ' : '+ '}
+                                    {sub}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </div>
+
+                    {/* Youth, Student, Part-Time & Apprentice Pairing Controls */}
+                    <div className="sm:col-span-2 p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+                      <div>
+                        <h3 className="text-xs font-black text-slate-900 dark:text-white font-bangla">
+                          {isBN
+                            ? 'শিক্ষার্থী, পার্ট-টাইম ও শিক্ষানবিশ প্রোফাইল (Youth, Shift & Apprentice Mode)'
+                            : 'Student, Part-Time Shift, Own Assets & Apprentice Setup'}
+                        </h3>
+                        <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300 font-bangla mt-0.5">
+                          {isBN
+                            ? 'দৈনিক গিগ, পার্ট-টাইম শিফট বা অভিজ্ঞ ওস্তাদের সহকারী (হেল্পার) হিসেবে কাজ পেতে আপনার সুবিধা ও সময়সূচী দিন।'
+                            : 'Set your current status, time shifts, own gear, and helper/apprentice availability.'}
+                        </p>
+                      </div>
+
+                      {/* 1. Employment Status */}
+                      <div className="space-y-1.5">
+                        <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider font-bangla">
+                          {isBN ? 'বর্তমান অবস্থা' : 'Current Status'}
+                        </label>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {EMPLOYMENT_STATUS_OPTIONS.map((opt) => {
+                            const active = form.employmentStatus === opt.key;
+                            return (
+                              <button
+                                key={opt.key}
+                                type="button"
+                                onClick={() => setForm((prev) => ({ ...prev, employmentStatus: opt.key }))}
+                                className={`text-left px-3 py-2 rounded-xl border text-xs font-bold cursor-pointer transition-colors font-bangla ${
+                                  active
+                                    ? 'bg-teal-700 border-teal-700 text-white'
+                                    : 'bg-white dark:bg-gray-850 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200'
+                                }`}
+                              >
+                                {isBN ? opt.bn : opt.en}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* 2. Available Shifts */}
+                      <div className="space-y-1.5">
+                        <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider font-bangla">
+                          {isBN ? 'কাজের উপযুক্ত সময় (শিফট নির্বাচন করুন)' : 'Available Work Shifts'}
+                        </label>
+                        <div className="flex flex-wrap gap-1.5">
+                          {WORK_SHIFT_OPTIONS.map((opt) => {
+                            const active = form.availableShifts.includes(opt.key);
+                            return (
+                              <button
+                                key={opt.key}
+                                type="button"
+                                onClick={() => toggleFormArrayField('availableShifts', opt.key, 4)}
+                                className={`px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-colors font-bangla ${
+                                  active
+                                    ? 'bg-teal-700 border-teal-700 text-white'
+                                    : 'bg-white dark:bg-gray-850 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200'
+                                }`}
+                              >
+                                {active ? '✓ ' : ''}
+                                {isBN ? opt.bn : opt.en}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* 3. Own Assets */}
+                      <div className="space-y-1.5">
+                        <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider font-bangla">
+                          {isBN ? 'নিজস্ব সুবিধা ও যন্ত্রপাতি (Own Assets)' : 'Own Assets / Tools'}
+                        </label>
+                        <div className="flex flex-wrap gap-1.5">
+                          {OWN_ASSET_OPTIONS.map((opt) => {
+                            const active = form.ownAssets.includes(opt.key);
+                            return (
+                              <button
+                                key={opt.key}
+                                type="button"
+                                onClick={() => toggleFormArrayField('ownAssets', opt.key, 4)}
+                                className={`px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-colors font-bangla ${
+                                  active
+                                    ? 'bg-teal-700 border-teal-700 text-white'
+                                    : 'bg-white dark:bg-gray-850 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200'
+                                }`}
+                              >
+                                {active ? '✓ ' : ''}
+                                {isBN ? opt.bn : opt.en}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* 4. Preferred Work Types */}
+                      <div className="space-y-1.5">
+                        <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider font-bangla">
+                          {isBN ? 'কোন ধরনের কাজ করতে আগ্রহী? (Preferred Work)' : 'Preferred Work Types'}
+                        </label>
+                        <div className="flex flex-wrap gap-1.5">
+                          {PREFERRED_WORK_TYPE_OPTIONS.map((opt) => {
+                            const active = form.preferredWorkTypes.includes(opt.key);
+                            return (
+                              <button
+                                key={opt.key}
+                                type="button"
+                                onClick={() => toggleFormArrayField('preferredWorkTypes', opt.key, 4)}
+                                className={`px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-colors font-bangla ${
+                                  active
+                                    ? 'bg-teal-700 border-teal-700 text-white'
+                                    : 'bg-white dark:bg-gray-850 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200'
+                                }`}
+                              >
+                                {active ? '✓ ' : ''}
+                                {isBN ? opt.bn : opt.en}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* 5. Apprentice Helper Mode & Training Center */}
+                      <div className="pt-2 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="sm:col-span-2">
+                          <label className="flex items-start gap-2.5 cursor-pointer font-bangla">
+                            <input
+                              type="checkbox"
+                              checked={form.apprenticeMode}
+                              onChange={(e) => setForm((prev) => ({ ...prev, apprenticeMode: e.target.checked }))}
+                              className="mt-0.5 w-4 h-4 rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+                            />
+                            <span className="text-xs font-bold text-slate-900 dark:text-white">
+                              {isBN
+                                ? 'শিক্ষানবিশ / সহকারী (Helper) মোড চালু করুন — কাজ শিখতে ও অভিজ্ঞ ওস্তাদের সাথে সহকারী হিসেবে কাজ করতে চাই'
+                                : 'Enable Apprentice / Helper Mode — Looking to assist senior technicians & learn on the job'}
+                            </span>
+                          </label>
+                        </div>
+
+                        {form.apprenticeMode && (
+                          <div>
+                            <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider mb-1 font-bangla">
+                              {isBN ? 'দৈনিক প্রত্যাশিত ভাতা (Helper Wage)' : 'Expected Daily Helper Allowance'}
+                            </label>
+                            <input
+                              type="text"
+                              name="apprenticeDailyWage"
+                              value={form.apprenticeDailyWage}
+                              onChange={handleInputChange}
+                              placeholder="যেমন: ৳৪০০–৳৬০০ / দিন"
+                              className="w-full px-3.5 py-2 bg-white dark:bg-gray-850 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white rounded-xl focus:outline-none font-bangla"
+                            />
+                          </div>
+                        )}
+
+                        <div className={form.apprenticeMode ? '' : 'sm:col-span-2'}>
+                          <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider mb-1 font-bangla">
+                            {isBN ? 'স্থানীয় প্রশিক্ষণ কেন্দ্র বা ওস্তাদের নাম (ঐচ্ছিক)' : 'Training Center / Mentor Name (Optional)'}
+                          </label>
+                          <input
+                            type="text"
+                            name="trainingCenterName"
+                            value={form.trainingCenterName}
+                            onChange={handleInputChange}
+                            placeholder="যেমন: যুব উন্নয়ন অধিদপ্তর / টিটিসি / ওস্তাদের নাম"
+                            className="w-full px-3.5 py-2 bg-white dark:bg-gray-850 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white rounded-xl focus:outline-none font-bangla"
+                          />
+                        </div>
+                      </div>
                     </div>
 
                     {/* Specialties grouped loops */}
@@ -3099,6 +3657,74 @@ const CreateEditProfile: React.FC = () => {
                         </div>
                       </div>
 
+                      {/* 30-Second Worker Voice Intro Recorder */}
+                      <div className="sm:col-span-2 p-4 rounded-2xl bg-teal-50/60 dark:bg-teal-950/20 border border-teal-200 dark:border-teal-800/70 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <label className="block text-xs font-black text-slate-900 dark:text-white font-bangla">
+                              ৩০ সেকেন্ডের ভয়েস পরিচিতি / 30s Voice Intro (ঐচ্ছিক)
+                            </label>
+                            <p className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 font-bangla">
+                              আপনার কণ্ঠে কাজের অভিজ্ঞতা রেকর্ড করুন—নতুন গ্রাহকদের আস্থা দ্রুত বাড়ে।
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {recordingVoice ? (
+                              <button
+                                type="button"
+                                onClick={stopVoiceRecording}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer font-bangla tabular-nums"
+                              >
+                                <Square className="w-3.5 h-3.5 fill-current" />
+                                <span>{isBN ? `থামান (${recordSeconds}/৩০ সে.)` : `Stop (${recordSeconds}/30s)`}</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={startVoiceRecording}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold cursor-pointer font-bangla"
+                              >
+                                <Mic className="w-3.5 h-3.5" />
+                                <span>{form.voiceIntroAudio ? (isBN ? 'আবার রেকর্ড করুন' : 'Re-record') : (isBN ? 'ভয়েস রেকর্ড শুরু করুন' : 'Record 30s Voice')}</span>
+                              </button>
+                            )}
+                            {form.voiceIntroAudio && !recordingVoice && (
+                              <button
+                                type="button"
+                                onClick={() => setForm(prev => ({ ...prev, voiceIntroAudio: '' }))}
+                                className="px-2.5 py-2 rounded-xl border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-400 text-xs font-bold cursor-pointer font-bangla"
+                              >
+                                {isBN ? 'মুছুন' : 'Clear'}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {voiceError && (
+                          <p className="text-[11px] font-bold text-rose-700 dark:text-rose-400 font-bangla">
+                            {voiceError}
+                          </p>
+                        )}
+
+                        {form.voiceIntroAudio && (
+                          <audio
+                            controls
+                            preload="metadata"
+                            src={form.voiceIntroAudio}
+                            className="w-full h-9 rounded-lg"
+                          />
+                        )}
+
+                        <input
+                          type="text"
+                          maxLength={240}
+                          value={form.voiceIntroNote}
+                          onChange={(e) => setForm(prev => ({ ...prev, voiceIntroNote: e.target.value }))}
+                          placeholder={isBN ? 'ভয়েস বা অডিও সারসংক্ষেপ লিখুন (যেমন: আমি ৮ বছর ধরে ইনভার্টার এসি ও ফ্রিজ রিপেয়ার করছি)...' : 'Short voice note summary (used for audio intro)...'}
+                          className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white font-bangla"
+                        />
+                      </div>
+
                       <div className="sm:col-span-2">
                         <label className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200 cursor-pointer">
                           <input
@@ -3522,6 +4148,68 @@ const CreateEditProfile: React.FC = () => {
                       )}
                     </div>
                   </div>
+
+                  {/* Guardian / Local Reference Verification */}
+                  <div className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3">
+                    <div>
+                      <h3 className="text-xs font-black text-slate-900 dark:text-white font-bangla">
+                        {isBN
+                          ? 'সহজ পরিচয় ও রেফারেন্স ভেরিফিকেশন (অভিভাবক / ওস্তাদ / পরিচিতজন)'
+                          : 'Reference Verification (Guardian / Teacher / Local Contact)'}
+                      </h3>
+                      <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300 font-bangla mt-0.5">
+                        {isBN
+                          ? 'রেফারেন্স ফোন নম্বর সম্পূর্ণ গোপন থাকবে — শুধুমাত্র অ্যাডমিন যাচাই করে প্রোফাইলে বিশ্বস্ত ব্যাজ যুক্ত করবেন।'
+                          : 'Reference phone number is strictly private for admin verification and never shown publicly.'}
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider mb-1 font-bangla">
+                          {isBN ? 'রেফারেন্সকারীর নাম' : 'Reference Name'}
+                        </label>
+                        <input
+                          type="text"
+                          name="referenceName"
+                          value={form.referenceName}
+                          onChange={handleInputChange}
+                          placeholder="যেমন: মো. করিম উদ্দিন"
+                          className="w-full px-3.5 py-2 bg-slate-50 dark:bg-gray-850 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white rounded-xl focus:outline-none font-bangla"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider mb-1 font-bangla">
+                          {isBN ? 'সম্পর্ক' : 'Relationship'}
+                        </label>
+                        <select
+                          name="referenceRelation"
+                          value={form.referenceRelation}
+                          onChange={handleInputChange}
+                          className="w-full px-3.5 py-2 bg-slate-50 dark:bg-gray-850 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white rounded-xl focus:outline-none font-bangla"
+                        >
+                          <option value="">{isBN ? 'নির্বাচন করুন' : 'Select relation'}</option>
+                          {REFERENCE_RELATION_OPTIONS.map((rel) => (
+                            <option key={rel.key} value={rel.key}>
+                              {isBN ? rel.bn : rel.en}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider mb-1 font-bangla">
+                          {isBN ? 'রেফারেন্স মোবাইল নম্বর' : 'Reference Mobile'}
+                        </label>
+                        <input
+                          type="tel"
+                          name="referencePhone"
+                          value={form.referencePhone}
+                          onChange={handleInputChange}
+                          placeholder="017XXXXXXXX"
+                          className="w-full px-3.5 py-2 bg-slate-50 dark:bg-gray-850 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white rounded-xl focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
                 </div>
 
                 {/* 6. Live Public Card Status checkbox */}
@@ -3610,6 +4298,63 @@ const CreateEditProfile: React.FC = () => {
               <span>নতুন জবের চাহিদা / কাজের বিজ্ঞাপন লাইভ বোর্ডে পোস্ট করুন</span>
             </h2>
 
+            {/* Job Type & Quick Daily Gig Templates */}
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-black text-slate-800 dark:text-slate-200 font-bangla">
+                  {isBN ? 'কাজের ধরণ নির্বাচন করুন:' : 'Select Job Type:'}
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {([
+                    { key: 'standard', labelBN: 'নিয়মিত কাজ', labelEN: 'Standard Job' },
+                    { key: 'daily_gig', labelBN: '⚡ দৈনিক / কুইক গিগ', labelEN: 'Daily / Quick Gig' },
+                    { key: 'apprentice_pair', labelBN: '🛠️ হেল্পার / শিক্ষানবিশ', labelEN: 'Apprentice Helper' },
+                  ] as const).map((jt) => (
+                    <button
+                      key={jt.key}
+                      type="button"
+                      onClick={() => setJobForm((prev) => ({ ...prev, jobType: jt.key }))}
+                      className={`px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-colors font-bangla ${
+                        jobForm.jobType === jt.key
+                          ? 'bg-teal-700 border-teal-700 text-white'
+                          : 'bg-white dark:bg-gray-850 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                      }`}
+                    >
+                      {isBN ? jt.labelBN : jt.labelEN}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 font-bangla mr-1">
+                  {isBN ? 'দ্রুত টেমপ্লেট:' : 'Quick fill:'}
+                </span>
+                {DAILY_GIG_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() =>
+                      setJobForm((prev) => ({
+                        ...prev,
+                        title: isBN ? tpl.titleBN : tpl.titleEN,
+                        category: tpl.category,
+                        jobType: tpl.jobType,
+                        shiftSlot: tpl.shiftSlot,
+                        workersNeeded: String(tpl.workersNeeded),
+                        durationText: tpl.durationBN,
+                        budget: isBN ? tpl.budgetBN : tpl.budgetEN,
+                        description: tpl.descBN,
+                      }))
+                    }
+                    className="px-2.5 py-1 rounded-lg bg-white dark:bg-gray-850 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:border-teal-600 cursor-pointer font-bangla"
+                  >
+                    + {isBN ? tpl.titleBN : tpl.titleEN}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="sm:col-span-2">
                 <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider mb-1.5">
@@ -3659,6 +4404,54 @@ const CreateEditProfile: React.FC = () => {
                   className="w-full px-4 py-2.5 bg-gray-50 dark:bg-slate-900 border border-slate-200 dark:border-gray-800 text-xs font-semibold text-slate-900 dark:text-gray-50 rounded-xl focus:outline-none"
                 />
               </div>
+
+              {(jobForm.jobType === 'daily_gig' || jobForm.jobType === 'apprentice_pair') && (
+                <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider mb-1.5 font-bangla">
+                      {isBN ? 'শিফট / সময়সূচী' : 'Work Shift'}
+                    </label>
+                    <select
+                      value={jobForm.shiftSlot}
+                      onChange={(e) => setJobForm((prev) => ({ ...prev, shiftSlot: e.target.value }))}
+                      className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-slate-900 border border-slate-200 dark:border-gray-800 text-xs font-semibold text-slate-900 dark:text-gray-50 rounded-xl focus:outline-none font-bangla"
+                    >
+                      <option value="">{isBN ? 'যেকোনো সময়' : 'Flexible'}</option>
+                      {WORK_SHIFT_OPTIONS.map((s) => (
+                        <option key={s.key} value={s.key}>
+                          {isBN ? s.bn : s.en}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider mb-1.5 font-bangla">
+                      {isBN ? 'কতজন কর্মী প্রয়োজন' : 'Workers Needed'}
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="100"
+                      value={jobForm.workersNeeded}
+                      onChange={(e) => setJobForm((prev) => ({ ...prev, workersNeeded: e.target.value }))}
+                      placeholder="যেমন: ৩"
+                      className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-slate-900 border border-slate-200 dark:border-gray-800 text-xs font-semibold text-slate-900 dark:text-gray-50 rounded-xl focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider mb-1.5 font-bangla">
+                      {isBN ? 'কাজের সময়কাল' : 'Duration'}
+                    </label>
+                    <input
+                      type="text"
+                      value={jobForm.durationText}
+                      onChange={(e) => setJobForm((prev) => ({ ...prev, durationText: e.target.value }))}
+                      placeholder="যেমন: ১ দিন / ২ সপ্তাহ"
+                      className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-slate-900 border border-slate-200 dark:border-gray-800 text-xs font-semibold text-slate-900 dark:text-gray-50 rounded-xl focus:outline-none font-bangla"
+                    />
+                  </div>
+                </div>
+              )}
 
               <div>
                 <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 tracking-wider mb-1.5">
@@ -4301,7 +5094,8 @@ const CreateEditProfile: React.FC = () => {
               o.createdAt &&
               Date.now() - new Date(o.createdAt).getTime() > 24 * 60 * 60 * 1000
           ).length;
-          const pendingB2bCount = b2bRequests.filter((b) => b.status === 'pending').length;
+          const pendingCallbacksCount = callbackRequests.filter((c) => c.status === 'pending').length;
+          const pendingB2bCount = b2bRequests.filter((b) => b.status === 'pending').length + pendingCallbacksCount;
           const activeOnlineCount = analytics?.activeVisitors ?? liveVisitors ?? 0;
 
           const adminNavGroups: {
@@ -4326,7 +5120,7 @@ const CreateEditProfile: React.FC = () => {
               items: [
                 { key: 'pending', labelBN: 'ইউজার অনুমোদন', labelEN: 'Approvals', badge: pendingProfilesCount, priority: true, icon: <UserCheck className="w-3.5 h-3.5" /> },
                 { key: 'users', labelBN: 'সকল মেম্বার', labelEN: 'All Members', badge: adminProfiles.length, icon: <Users className="w-3.5 h-3.5" /> },
-                { key: 'orders', labelBN: 'অর্ডার ও এসক্রো', labelEN: 'Orders & Escrow', badge: pendingOrdersCount || adminOrders.length, priority: pendingOrdersCount > 0, icon: <PackageCheck className="w-3.5 h-3.5" /> },
+                { key: 'orders', labelBN: 'অর্ডার ও পেমেন্ট', labelEN: 'Orders & Payments', badge: pendingOrdersCount || adminOrders.length, priority: pendingOrdersCount > 0, icon: <PackageCheck className="w-3.5 h-3.5" /> },
                 { key: 'jobs', labelBN: 'জব লিস্ট', labelEN: 'Job Board', badge: adminJobs.length, icon: <Briefcase className="w-3.5 h-3.5" /> },
               ],
             },
@@ -4894,7 +5688,7 @@ const CreateEditProfile: React.FC = () => {
                       ['featuredArtisans', 'ফিচার্ড কর্মী'],
                       ['howItWorks', 'কীভাবে কাজ করে'],
                       ['testimonials', 'গ্রাহকদের রিভিউ'],
-                      ['coverageMap', '৬৪ জেলা কভারেজ'],
+                      ['coverageMap', 'এলাকা ও কভারেজ ম্যাপ'],
                       ['recruitment', 'কর্মী নিয়োগ'],
                       ['liveStats', 'রিয়েল-টাইম স্ট্যাটস'],
                       ['categories', 'সার্ভিস ক্যাটাগরি'],
@@ -5441,6 +6235,52 @@ const CreateEditProfile: React.FC = () => {
                           </select>
                         </div>
                         <div>
+                          <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">কাজের ধরণ (Job Type)</label>
+                          <select
+                            value={adminJobForm.jobType}
+                            onChange={(e) => setAdminJobForm((p) => ({ ...p, jobType: e.target.value as 'standard' | 'daily_gig' | 'apprentice_pair' }))}
+                            className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs font-bangla"
+                          >
+                            <option value="standard">নিয়মিত কাজ</option>
+                            <option value="daily_gig">দৈনিক / কুইক গিগ</option>
+                            <option value="apprentice_pair">হেল্পার / শিক্ষানবিশ</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">শিফট (Shift Slot)</label>
+                          <select
+                            value={adminJobForm.shiftSlot}
+                            onChange={(e) => setAdminJobForm((p) => ({ ...p, shiftSlot: e.target.value }))}
+                            className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs font-bangla"
+                          >
+                            <option value="">যেকোনো সময়</option>
+                            {WORK_SHIFT_OPTIONS.map((s) => (
+                              <option key={s.key} value={s.key}>{isBN ? s.bn : s.en}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">কর্মী সংখ্যা (Workers)</label>
+                          <input
+                            type="number"
+                            min="1"
+                            value={adminJobForm.workersNeeded}
+                            onChange={(e) => setAdminJobForm((p) => ({ ...p, workersNeeded: e.target.value }))}
+                            placeholder="যেমন: ৩"
+                            className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">সময়কাল (Duration)</label>
+                          <input
+                            type="text"
+                            value={adminJobForm.durationText}
+                            onChange={(e) => setAdminJobForm((p) => ({ ...p, durationText: e.target.value }))}
+                            placeholder="যেমন: ১ দিন / ২ সপ্তাহ"
+                            className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs font-bangla"
+                          />
+                        </div>
+                        <div>
                           <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">জেলা</label>
                           <input
                             type="text"
@@ -5537,6 +6377,72 @@ const CreateEditProfile: React.FC = () => {
             {/* SUB-TAB 7: B2B CONTRACTING, BROADCAST & BULK WORKER REQUESTS */}
             {adminSubTab === 'b2b' && (
               <div className="space-y-5 animate-fade-in" id="admin-b2b-panel">
+                <div className="bg-white dark:bg-gray-850 rounded-2xl border border-amber-200 dark:border-amber-900/50 overflow-hidden">
+                  <div className="p-4 sm:p-5 bg-gradient-to-r from-amber-950 via-slate-900 to-teal-950 text-white border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-sm sm:text-base font-black text-white font-bangla flex items-center gap-2">
+                        <PhoneCall className="w-5 h-5 text-amber-400 shrink-0" />
+                        <span>{isBN ? '৩০ সেকেন্ডের ইমার্জেন্সি কলব্যাক অনুরোধ' : '30-Sec Emergency Callback Requests'}</span>
+                      </h2>
+                      <p className="text-xs text-slate-300 font-bangla mt-0.5">
+                        {isBN ? 'হিরো সেকশন থেকে গ্রাহকদের জরুরি কলব্যাক রিকোয়েস্ট এখানে দেখা যায়।' : 'Manage instant phone + area callback leads submitted from the homepage.'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="p-4 sm:p-5">
+                    {callbackRequests.length === 0 ? (
+                      <p className="text-center py-6 text-xs text-slate-500 font-bangla">
+                        {isBN ? 'এখনো কোনো জরুরি কলব্যাক অনুরোধ আসেনি।' : 'No emergency callback requests yet.'}
+                      </p>
+                    ) : (
+                      <div className="divide-y divide-gray-100 dark:divide-gray-800">
+                        {callbackRequests.map((cb) => (
+                          <div key={cb.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div className="space-y-1 min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-mono text-sm font-black text-slate-950 dark:text-white">
+                                  {cb.phone}
+                                </span>
+                                <span className="px-2 py-0.5 rounded bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 text-xs font-bold font-bangla">
+                                  {cb.area}
+                                </span>
+                                {cb.category && (
+                                  <span className="text-xs text-slate-600 dark:text-slate-300 font-bangla">
+                                    · {cb.category}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                {new Date(cb.createdAt).toLocaleString(isBN ? 'bn-BD' : 'en-US')}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <select
+                                value={cb.status}
+                                onChange={(e) => handleUpdateCallbackStatus(cb.id, e.target.value as CallbackRequest['status'])}
+                                className="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs font-bold"
+                              >
+                                <option value="pending">Pending (অপেক্ষমাণ)</option>
+                                <option value="called">Called (কল করা হয়েছে)</option>
+                                <option value="resolved">Resolved (সমাধান)</option>
+                              </select>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteCallbackRequest(cb.id)}
+                                className="p-2 rounded-lg bg-rose-100 text-rose-600 hover:bg-rose-200 cursor-pointer"
+                                title="মুছে ফেলুন"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
                 <AdminBroadcastBox
                   cmsForm={cmsForm}
                   setCmsForm={setCmsForm}

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import HeroSection from '../components/home/HeroSection';
 import FeaturedArtisans from '../components/home/FeaturedArtisans';
+import ServiceCostCalculator from '../components/home/ServiceCostCalculator';
 import HowItWorks from '../components/home/HowItWorks';
 import CustomerTestimonials from '../components/home/CustomerTestimonials';
 import WorkerAndB2BHub from '../components/home/WorkerAndB2BHub';
@@ -166,7 +167,7 @@ const HomePage: React.FC = () => {
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-slate-700 dark:text-slate-300 hover:text-teal-700 font-bold cursor-pointer"
               >
                 <MapPin className="w-3.5 h-3.5" />
-                <span>{isBN ? '৬৪ জেলা ম্যাপ' : '64-District Map'}</span>
+                <span>{isBN ? 'এলাকা ম্যাপ দেখুন' : 'Coverage Map'}</span>
               </button>
             </div>
           </div>
@@ -176,19 +177,22 @@ const HomePage: React.FC = () => {
       {/* 2. Featured Verified Workers Immediately After Hero */}
       {vis.featuredArtisans !== false && <FeaturedArtisans onOpenPostJob={handleOpenPostJob} />}
 
-      {/* 3. Interactive How It Works */}
-      {vis.howItWorks !== false && <HowItWorks />}
+      {/* 2b. Interactive Service Cost & Time Estimator */}
+      <ServiceCostCalculator onOpenPostJob={handleOpenPostJob} />
 
-      {/* 4. Verified Customer Testimonials */}
+      {/* 3. Verified Customer Testimonials (Trust proof right after Estimator) */}
       {vis.testimonials !== false && <CustomerTestimonials />}
 
-      {/* 5. Unified Worker Onboarding + Merchant/B2B Contracting 2-Tab Hub */}
-      {(vis.recruitment !== false || vis.merchants !== false) && <WorkerAndB2BHub />}
-
-      {/* 6. Platform Reliability & Cold-Start Safe Activity Overview */}
+      {/* 4. Compact Platform Reliability & Coverage Stats */}
       {vis.liveStats !== false && <PlatformActivityStats />}
 
-      {/* 7. Contact, Trust Guarantees & Direct Contracting Inquiry */}
+      {/* 5. Interactive How It Works */}
+      {vis.howItWorks !== false && <HowItWorks />}
+
+      {/* 6. Unified Worker Onboarding + Merchant/B2B Contracting 2-Tab Hub */}
+      {(vis.recruitment !== false || vis.merchants !== false) && <WorkerAndB2BHub />}
+
+      {/* 7. Contact & Direct Contracting Inquiry */}
       {vis.contact !== false && <ContactBusiness />}
 
       {/* Modals */}
@@ -210,26 +214,36 @@ const HomePage: React.FC = () => {
         initialQuery={lastTrackQuery}
       />
 
-      {/* Sticky Mobile Bottom Action Bar ONLY (md:hidden) */}
+      {/* Sticky Mobile Bottom Action Bar ONLY (md:hidden) — Primary Quote + Directory + WhatsApp Quick Help */}
       <div
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 h-12 px-3 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 flex items-center gap-2 shadow-lg"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 h-12 px-2.5 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 flex items-center gap-2 shadow-lg"
         id="mobile-sticky-action-bar"
       >
+        <button
+          type="button"
+          onClick={() => handleOpenPostJob()}
+          className="flex-[3] h-9 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer font-bangla shadow-xs"
+        >
+          <PlusCircle className="w-3.5 h-3.5 shrink-0" />
+          <span>{isBN ? 'বিনা খরচে দর জানুন' : 'Get Free Quotes'}</span>
+        </button>
         <Link
           to="/workers"
-          className="flex-1 h-9 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-bangla"
+          className="flex-[2] h-9 rounded-xl border border-teal-700 bg-teal-50 hover:bg-teal-100 text-teal-900 dark:border-teal-500 dark:bg-teal-950/40 dark:text-teal-300 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-bangla"
         >
           <Search className="w-3.5 h-3.5 shrink-0" />
           <span>{isBN ? 'কর্মী খুঁজুন' : 'Find Workers'}</span>
         </Link>
-        <button
-          type="button"
-          onClick={() => handleOpenPostJob()}
-          className="flex-1 h-9 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer font-bangla"
+        <a
+          href={`https://wa.me/${whatsappNum}?text=Hello%20Admin%2C%20I%20need%20help%20finding%20a%20worker.`}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={isBN ? 'WhatsApp সহায়তা' : 'WhatsApp Help'}
+          title={isBN ? 'WhatsApp সহায়তা' : 'WhatsApp Help'}
+          className="w-9 h-9 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white inline-flex items-center justify-center shrink-0 shadow-xs"
         >
-          <PlusCircle className="w-3.5 h-3.5 shrink-0" />
-          <span>{isBN ? 'ফ্রি কাজ পোস্ট' : 'Post Free Job'}</span>
-        </button>
+          <MessageSquare className="w-4 h-4 fill-current" />
+        </a>
       </div>
 
       {/* Desktop-only Floating WhatsApp Support (hidden on mobile to prevent bottom button clutter) */}

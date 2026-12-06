@@ -6,11 +6,16 @@ import { LOCATIONS_BN, LOCATIONS_EN } from '../data/translations';
 import { BANGLADESH_LOCATIONS, DIVISIONS_LIST } from '../data/bangladeshData';
 import { groupCategories, normalizeCategoriesList } from '../data/categoryCatalog';
 import {
+  WORK_SHIFT_OPTIONS,
+  OWN_ASSET_OPTIONS,
+  EMPLOYMENT_STATUS_OPTIONS,
+  resolveOptionLabel,
+} from '../data/youthCatalog';
+import {
   MapPin,
   Award,
   ShieldCheck,
   Clock,
-  ArrowRight,
   MessageSquare,
   Bookmark,
   SlidersHorizontal,
@@ -25,6 +30,8 @@ import {
   ChevronUp,
   CheckCircle2,
   Send,
+  Share2,
+  GraduationCap,
 } from 'lucide-react';
 import { Profile } from '../types';
 import WorkerProfileView from '../components/profile/WorkerProfileView';
@@ -35,6 +42,7 @@ import { useSavedWorkers } from '../utils/savedWorkers';
 import { getServiceEstimate } from '../data/serviceEstimates';
 import { detectNearestDistrict } from '../utils/geoDistrict';
 import { getActorHeaders, setStoredGuestName } from '../context/RealtimeContext';
+import { normalizeAreaText, normalizeWorkerName, toBengaliDigits } from '../utils/bnNormalize';
 import QuickJobModal from '../components/home/QuickJobModal';
 import DirectChatModal from '../components/chat/DirectChatModal';
 import Spinner from '../components/common/Spinner';
@@ -55,9 +63,6 @@ const KUSHTIA_QUICK_AREAS = [
   { bn: 'মিরপুর', en: 'Mirpur', query: 'মিরপুর' },
   { bn: 'দৌলতপুর', en: 'Daulatpur', query: 'দৌলতপুর' },
 ];
-
-const toBengaliDigits = (val: string | number): string =>
-  String(val).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[Number(d)]);
 
 const findDivisionByDistrict = (districtParam: string): string => {
   const cleaned = districtParam.trim();
@@ -105,16 +110,23 @@ const WorkerList: React.FC = () => {
     title?: string;
     category?: string;
     district?: string;
+    jobType?: 'standard' | 'daily_gig' | 'apprentice_pair';
   }>({});
   const [chatTarget, setChatTarget] = useState<Profile | null>(null);
 
   const [roleFilter, setRoleFilter] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
+  const [subCategoryFilter, setSubCategoryFilter] = useState('');
   const [divisionFilter, setDivisionFilter] = useState('');
   const [districtFilter, setDistrictFilter] = useState('');
   const [searchKeyword, setSearchKeyword] = useState('');
 
   // Quick filters & sorting
+  const [entryLevelOnly, setEntryLevelOnly] = useState(false);
+  const [apprenticeOnly, setApprenticeOnly] = useState(false);
+  const [trainedOnly, setTrainedOnly] = useState(false);
+  const [shiftFilter, setShiftFilter] = useState('');
+  const [assetFilter, setAssetFilter] = useState('');
   const [availableTodayOnly, setAvailableTodayOnly] = useState(false);
   const [urgentOnly, setUrgentOnly] = useState(false);
   const [verifiedOnly, setVerifiedOnly] = useState(false);
@@ -122,6 +134,8 @@ const WorkerList: React.FC = () => {
   const [sortBy, setSortBy] = useState<string>('default');
   const [savedOnly, setSavedOnly] = useState(false);
   const [showComparePanel, setShowComparePanel] = useState(false);
+  const [compareProfiles, setCompareProfiles] = useState<Profile[]>([]);
+  const [compareModalOpen, setCompareModalOpen] = useState(false);
   const [detectingLoc, setDetectingLoc] = useState(false);
   const [detectedLabel, setDetectedLabel] = useState('');
   const [locError, setLocError] = useState('');
@@ -140,6 +154,7 @@ const WorkerList: React.FC = () => {
 
   useEffect(() => {
     const urlCategory = searchParams.get('category') || '';
+    const urlSubCategory = searchParams.get('subCategory') || '';
     const urlSearch = searchParams.get('search') || '';
     const urlDivision = searchParams.get('division') || '';
     const urlDistrict = searchParams.get('district') || '';
@@ -148,10 +163,16 @@ const WorkerList: React.FC = () => {
     const urlAvailable = searchParams.get('availableToday') === 'true';
     const urlUrgent = searchParams.get('urgent') === '1';
     const urlVerified = searchParams.get('verifiedOnly') === 'true';
+    const urlEntryLevel = searchParams.get('entryLevel') === 'true';
+    const urlApprentice = searchParams.get('apprenticeOnly') === 'true';
+    const urlTrained = searchParams.get('trainedOnly') === 'true';
+    const urlShift = searchParams.get('shift') || '';
+    const urlAsset = searchParams.get('asset') || '';
     const urlMinRating = searchParams.get('minRating') || '';
     const urlSaved = searchParams.get('saved') === 'true';
 
     if (urlCategory) setCategoryFilter(urlCategory);
+    if (urlSubCategory) setSubCategoryFilter(urlSubCategory);
     if (urlSearch) setSearchKeyword(urlSearch);
     if (urlRole) setRoleFilter(urlRole);
     if (urlSort) setSortBy(urlSort);
@@ -162,6 +183,11 @@ const WorkerList: React.FC = () => {
       setAvailableTodayOnly(true);
     }
     if (urlVerified) setVerifiedOnly(true);
+    if (urlEntryLevel) setEntryLevelOnly(true);
+    if (urlApprentice) setApprenticeOnly(true);
+    if (urlTrained) setTrainedOnly(true);
+    if (urlShift) setShiftFilter(urlShift);
+    if (urlAsset) setAssetFilter(urlAsset);
     if (urlMinRating) setMinRating(urlMinRating);
     if (urlSaved) setSavedOnly(true);
 
@@ -246,9 +272,15 @@ const WorkerList: React.FC = () => {
       const q = new URLSearchParams();
       if (roleFilter) q.set('role', roleFilter);
       if (categoryFilter) q.set('category', categoryFilter);
+      if (subCategoryFilter) q.set('subCategory', subCategoryFilter);
       if (divisionFilter) q.set('division', divisionFilter);
       if (districtFilter) q.set('district', districtFilter);
       if (searchKeyword) q.set('search', searchKeyword);
+      if (entryLevelOnly) q.set('entryLevel', 'true');
+      if (apprenticeOnly) q.set('apprenticeOnly', 'true');
+      if (trainedOnly) q.set('trainedOnly', 'true');
+      if (shiftFilter) q.set('shift', shiftFilter);
+      if (assetFilter) q.set('asset', assetFilter);
       if (availableTodayOnly) q.set('availableToday', 'true');
       if (verifiedOnly) q.set('verifiedOnly', 'true');
       if (minRating) q.set('minRating', minRating);
@@ -279,9 +311,15 @@ const WorkerList: React.FC = () => {
     activeProfileSlug,
     roleFilter,
     categoryFilter,
+    subCategoryFilter,
     divisionFilter,
     districtFilter,
     searchKeyword,
+    entryLevelOnly,
+    apprenticeOnly,
+    trainedOnly,
+    shiftFilter,
+    assetFilter,
     availableTodayOnly,
     verifiedOnly,
     minRating,
@@ -351,9 +389,15 @@ const WorkerList: React.FC = () => {
   const resetFilters = () => {
     setRoleFilter('');
     setCategoryFilter('');
+    setSubCategoryFilter('');
     setDivisionFilter('');
     setDistrictFilter('');
     setSearchKeyword('');
+    setEntryLevelOnly(false);
+    setApprenticeOnly(false);
+    setTrainedOnly(false);
+    setShiftFilter('');
+    setAssetFilter('');
     setAvailableTodayOnly(false);
     setUrgentOnly(false);
     setVerifiedOnly(false);
@@ -487,9 +531,15 @@ const WorkerList: React.FC = () => {
   const activeFilterCount = [
     roleFilter,
     categoryFilter,
+    subCategoryFilter,
     divisionFilter,
     districtFilter,
     searchKeyword,
+    entryLevelOnly,
+    apprenticeOnly,
+    trainedOnly,
+    shiftFilter,
+    assetFilter,
     availableTodayOnly,
     urgentOnly,
     verifiedOnly,
@@ -547,6 +597,78 @@ const WorkerList: React.FC = () => {
           <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 font-medium max-w-2xl mx-auto font-bangla">
             {t('workerList.subtitle')}
           </p>
+        </div>
+
+        {/* Workforce Mode Quick Tabs (All / Part-Time Youth / Apprentice Helper / Trained) */}
+        <div className="flex flex-wrap items-center justify-center gap-2 mb-5">
+          {[
+            {
+              key: 'all',
+              active: !entryLevelOnly && !apprenticeOnly && !trainedOnly,
+              labelBN: 'সব কর্মী',
+              labelEN: 'All Workers',
+              onClick: () => {
+                setEntryLevelOnly(false);
+                setApprenticeOnly(false);
+                setTrainedOnly(false);
+              },
+            },
+            {
+              key: 'entryLevel',
+              active: entryLevelOnly,
+              labelBN: 'পার্ট-টাইম ও নতুন কর্মী (শিক্ষার্থী)',
+              labelEN: 'Part-Time & Youth Workers',
+              onClick: () => {
+                const next = !entryLevelOnly;
+                setEntryLevelOnly(next);
+                if (next) {
+                  setApprenticeOnly(false);
+                  setTrainedOnly(false);
+                }
+              },
+            },
+            {
+              key: 'apprentice',
+              active: apprenticeOnly,
+              labelBN: 'হেল্পার / শিক্ষানবিশ (Apprentice)',
+              labelEN: 'Apprentice Helpers',
+              onClick: () => {
+                const next = !apprenticeOnly;
+                setApprenticeOnly(next);
+                if (next) {
+                  setEntryLevelOnly(false);
+                  setTrainedOnly(false);
+                }
+              },
+            },
+            {
+              key: 'trained',
+              active: trainedOnly,
+              labelBN: 'প্রশিক্ষণপ্রাপ্ত (Trained)',
+              labelEN: 'Trained Certified',
+              onClick: () => {
+                const next = !trainedOnly;
+                setTrainedOnly(next);
+                if (next) {
+                  setEntryLevelOnly(false);
+                  setApprenticeOnly(false);
+                }
+              },
+            },
+          ].map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={tab.onClick}
+              className={`px-3.5 py-2 rounded-xl border text-xs font-bold font-bangla cursor-pointer transition-colors ${
+                tab.active
+                  ? 'bg-teal-700 border-teal-700 text-white shadow-xs'
+                  : 'bg-white dark:bg-gray-850 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 hover:border-teal-600'
+              }`}
+            >
+              {isBN ? tab.labelBN : tab.labelEN}
+            </button>
+          ))}
         </div>
 
         {/* Mobile Compact Filter & Near-Me Bar (keeps workers visible above the fold on mobile) */}
@@ -719,7 +841,10 @@ const WorkerList: React.FC = () => {
 
             <select
               value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
+              onChange={(e) => {
+                setCategoryFilter(e.target.value);
+                setSubCategoryFilter('');
+              }}
               className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600 font-bangla"
             >
               <option value="">{t('workerList.allCats')}</option>
@@ -766,8 +891,43 @@ const WorkerList: React.FC = () => {
             </select>
           </div>
 
-          {/* Quick Filters & Sort Row */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+          {/* Dynamic Sub-Category Filter Chips when a category is selected */}
+          {(() => {
+            const activeCatObj = categoryFilter
+              ? normalizedCats.find((c) => c.key === categoryFilter)
+              : null;
+            const subs = activeCatObj
+              ? (isBN ? activeCatObj.subCategoriesBN : activeCatObj.subCategoriesEN) || []
+              : [];
+            if (subs.length === 0) return null;
+            return (
+              <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 font-bangla mr-1">
+                  {isBN ? 'সাব-ক্যাটাগরি:' : 'Sub-category:'}
+                </span>
+                {subs.map((sub) => {
+                  const active = subCategoryFilter === sub;
+                  return (
+                    <button
+                      key={sub}
+                      type="button"
+                      onClick={() => setSubCategoryFilter(active ? '' : sub)}
+                      className={`px-2.5 py-1 rounded-lg border text-xs font-bold font-bangla cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-teal-700 border-teal-700 text-white'
+                          : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-teal-600'
+                      }`}
+                    >
+                      {sub}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })()}
+
+          {/* Shift, Asset & Quick Filters + Sort Row */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -795,11 +955,11 @@ const WorkerList: React.FC = () => {
                 }}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold font-bangla cursor-pointer transition-colors border ${
                   availableTodayOnly
-                    ? 'bg-emerald-700 text-white border-emerald-700'
-                    : 'bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-emerald-600'
+                    ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs'
+                    : 'bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 hover:bg-emerald-100'
                 }`}
               >
-                {isBN ? 'আজই ফ্রি' : 'Available Today'}
+                {isBN ? 'আজই খালি আছেন' : 'Available Today'}
               </button>
 
               <button
@@ -844,7 +1004,35 @@ const WorkerList: React.FC = () => {
               </button>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <select
+                aria-label={isBN ? 'কাজের শিফট' : 'Filter by shift'}
+                value={shiftFilter}
+                onChange={(e) => setShiftFilter(e.target.value)}
+                className="px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600 font-bangla"
+              >
+                <option value="">{isBN ? 'সব শিফট / সময়' : 'All Shifts'}</option>
+                {WORK_SHIFT_OPTIONS.map((s) => (
+                  <option key={s.key} value={s.key}>
+                    {isBN ? s.bn : s.en}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label={isBN ? 'নিজস্ব সুবিধা' : 'Filter by own asset'}
+                value={assetFilter}
+                onChange={(e) => setAssetFilter(e.target.value)}
+                className="px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600 font-bangla"
+              >
+                <option value="">{isBN ? 'যেকোনো সুবিধা (Asset)' : 'Any Asset'}</option>
+                {OWN_ASSET_OPTIONS.map((a) => (
+                  <option key={a.key} value={a.key}>
+                    {isBN ? a.bn : a.en}
+                  </option>
+                ))}
+              </select>
+
               <label
                 htmlFor="worker-sort-select"
                 className="text-xs font-bold text-slate-800 dark:text-slate-200 font-bangla whitespace-nowrap"
@@ -1322,7 +1510,8 @@ const WorkerList: React.FC = () => {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="profiles-grid">
             {displayedProfiles.map((p, idx) => {
-              const locationLabel = (() => {
+              const displayWorkerName = normalizeWorkerName(p.fullName, isBN);
+              const rawLoc = (() => {
                 const parts: string[] = [];
                 if (p.serviceArea) parts.push(p.serviceArea);
                 else if (p.thana) parts.push(p.thana);
@@ -1336,24 +1525,39 @@ const WorkerList: React.FC = () => {
                   ? 'বাংলাদেশ'
                   : 'Bangladesh';
               })();
+              const locationLabel = normalizeAreaText(rawLoc, isBN);
 
               const categoryLabel = getCatLabel(p.primaryCategory || 'electrician');
               const reviewCount = p.reviews?.length || 0;
-              const workThumbs =
-                p.workPhotos && p.workPhotos.length > 0
-                  ? p.workPhotos.slice(0, 3)
-                  : [
-                      FALLBACK_IMAGES[idx % FALLBACK_IMAGES.length],
-                      FALLBACK_IMAGES[(idx + 1) % FALLBACK_IMAGES.length],
-                      FALLBACK_IMAGES[(idx + 2) % FALLBACK_IMAGES.length],
-                    ];
-              const extraPhotos =
-                p.workPhotos && p.workPhotos.length > 3 ? p.workPhotos.length - 3 : 0;
+              const realWorkPhotos = Array.isArray(p.workPhotos)
+                ? p.workPhotos.filter((src) => typeof src === 'string' && src.trim().length > 0)
+                : [];
+              const workThumbs = realWorkPhotos.slice(0, 3);
+              const extraPhotos = realWorkPhotos.length > 3 ? realWorkPhotos.length - 3 : 0;
 
-              const skillLabels = [
-                categoryLabel,
-                ...(p.specialties || []).slice(0, 2).map((s) => getCatLabel(s)),
-              ].filter(Boolean);
+              const skillLabels = Array.from(
+                new Set([
+                  categoryLabel,
+                  ...(p.subCategories || []).slice(0, 2),
+                  ...(p.specialties || []).slice(0, 2).map((s) => getCatLabel(s)),
+                ])
+              ).filter(Boolean);
+
+              const shiftText = Array.isArray(p.availableShifts) && p.availableShifts.length > 0
+                ? p.availableShifts
+                    .slice(0, 2)
+                    .map((s) => resolveOptionLabel(WORK_SHIFT_OPTIONS, s, isBN))
+                    .join(', ')
+                : '';
+              const assetText = Array.isArray(p.ownAssets) && p.ownAssets.length > 0
+                ? p.ownAssets
+                    .slice(0, 2)
+                    .map((a) => resolveOptionLabel(OWN_ASSET_OPTIONS, a, isBN))
+                    .join(', ')
+                : '';
+              const statusLabel = p.employmentStatus
+                ? resolveOptionLabel(EMPLOYMENT_STATUS_OPTIONS, p.employmentStatus, isBN)
+                : '';
 
               const bookmarked = isSaved(p.id) || isSaved(p.slug);
               const latestComment = reviewCount > 0 ? p.reviews?.[0]?.comment : '';
@@ -1365,29 +1569,123 @@ const WorkerList: React.FC = () => {
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-3">
-                      {(p.verification?.nidVerified || p.verification?.approved) ? (
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-teal-800 dark:text-teal-400 font-bangla">
-                          <ShieldCheck className="w-4 h-4 shrink-0" />
-                          <span>{isBN ? 'পরিচয় যাচাইকৃত' : 'Identity Verified'}</span>
+                      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                        <span
+                          className={`inline-flex items-center gap-1 text-[11px] font-extrabold font-bangla ${
+                            p.availableToday
+                              ? 'text-emerald-800 dark:text-emerald-400'
+                              : 'text-slate-600 dark:text-slate-400'
+                          }`}
+                        >
+                          <span
+                            className={`w-2 h-2 rounded-full shrink-0 ${
+                              p.availableToday ? 'bg-emerald-500' : 'bg-slate-400'
+                            }`}
+                          />
+                          <span>
+                            {p.availableToday
+                              ? isBN
+                                ? 'এখন ফ্রি'
+                                : 'Available Now'
+                              : isBN
+                              ? 'সিডিউল / ব্যস্ত'
+                              : 'Scheduled'}
+                          </span>
                         </span>
-                      ) : (
-                        <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 font-bangla">
-                          {t('roles', p.role)}
-                        </span>
-                      )}
+                        {(p.verification?.nidVerified || p.verification?.approved) && (
+                          <>
+                            <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-800 dark:text-teal-400 font-bangla">
+                              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                              <span>
+                                {p.verification?.referenceVerified
+                                  ? isBN
+                                    ? 'পরিচয় ও রেফারেন্স যাচাইকৃত'
+                                    : 'ID + Ref Verified'
+                                  : isBN
+                                  ? 'যাচাইকৃত'
+                                  : 'Verified'}
+                              </span>
+                            </span>
+                          </>
+                        )}
+                        {p.verification?.trainedBadge && (
+                          <>
+                            <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 font-bangla">
+                              <GraduationCap className="w-3.5 h-3.5 shrink-0" />
+                              <span>{isBN ? 'প্রশিক্ষণপ্রাপ্ত' : 'Trained'}</span>
+                            </span>
+                          </>
+                        )}
+                      </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5 shrink-0">
                         {settings.showCardPricing !== false && (
                           <span className="text-xs font-bold text-slate-900 dark:text-white tabular-nums font-bangla">
                             {p.startingPrice
                               ? isBN
-                                ? `শুরু ৳${toBengaliDigits(p.startingPrice)}`
+                                ? `৳${toBengaliDigits(p.startingPrice)}+`
                                 : `From ৳${p.startingPrice}`
                               : isBN
-                              ? 'ভিজিট ৳২০০+'
-                              : 'Visit ৳200+'}
+                              ? '৳২০০+'
+                              : '৳200+'}
                           </span>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const profileUrl = `${window.location.origin}/workers/${p.slug}`;
+                            const msg = isBN
+                              ? `${p.fullName} (${locationLabel}) — যাচাইকৃত কর্মী প্রোফাইল দেখুন: ${profileUrl}`
+                              : `${p.fullName} (${locationLabel}) — Verified Worker Profile: ${profileUrl}`;
+                            fetch(`/api/profiles/${p.slug}/share`, {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ platform: 'whatsapp' }),
+                            }).catch(() => {});
+                            const a = document.createElement('a');
+                            a.href = `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
+                            a.target = '_blank';
+                            a.rel = 'noopener noreferrer';
+                            a.click();
+                          }}
+                          aria-label={isBN ? 'WhatsApp-এ শেয়ার করুন' : 'Share on WhatsApp'}
+                          title={isBN ? 'WhatsApp-এ শেয়ার করুন' : 'Share on WhatsApp'}
+                          className="p-1.5 rounded-lg border bg-slate-50 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-slate-200 dark:border-slate-700 hover:border-emerald-600 transition-colors cursor-pointer"
+                        >
+                          <Share2 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCompareProfiles((prev) =>
+                              prev.some((item) => item.id === p.id)
+                                ? prev.filter((item) => item.id !== p.id)
+                                : prev.length >= 3
+                                ? [...prev.slice(1), p]
+                                : [...prev, p]
+                            )
+                          }
+                          aria-label={isBN ? 'তুলনা তালিকায় যোগ করুন' : 'Compare worker'}
+                          title={isBN ? 'পাশাপাশি তুলনা করুন (সর্বোচ্চ ৩ জন)' : 'Compare side-by-side (max 3)'}
+                          className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-bold font-bangla transition-colors cursor-pointer ${
+                            compareProfiles.some((item) => item.id === p.id)
+                              ? 'bg-teal-700 text-white border-teal-700'
+                              : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-teal-600'
+                          }`}
+                        >
+                          <GitCompareArrows className="w-3 h-3 shrink-0" />
+                          <span>
+                            {compareProfiles.some((item) => item.id === p.id)
+                              ? isBN
+                                ? 'যুক্ত'
+                                : 'Added'
+                              : isBN
+                              ? 'তুলনা'
+                              : 'Compare'}
+                          </span>
+                        </button>
                         <button
                           type="button"
                           onClick={() => toggleSaved(p)}
@@ -1405,22 +1703,24 @@ const WorkerList: React.FC = () => {
                     </div>
 
                     <div className="flex items-start gap-3.5 mb-3">
-                      <img
-                        src={p.profilePhoto || FALLBACK_IMAGES[idx % FALLBACK_IMAGES.length]}
-                        alt={p.fullName}
-                        referrerPolicy="no-referrer"
-                        onError={(e) => {
-                          (e.currentTarget as HTMLImageElement).src =
-                            FALLBACK_IMAGES[idx % FALLBACK_IMAGES.length];
-                        }}
-                        className="w-16 h-16 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
-                      />
+                      <Link to={`/workers/${p.slug}`} className="shrink-0">
+                        <img
+                          src={p.profilePhoto || FALLBACK_IMAGES[idx % FALLBACK_IMAGES.length]}
+                          alt={displayWorkerName}
+                          referrerPolicy="no-referrer"
+                          onError={(e) => {
+                            (e.currentTarget as HTMLImageElement).src =
+                              FALLBACK_IMAGES[idx % FALLBACK_IMAGES.length];
+                          }}
+                          className="w-16 h-16 rounded-xl object-cover border border-slate-200 dark:border-slate-700 hover:ring-2 hover:ring-teal-600 transition-all"
+                        />
+                      </Link>
                       <div className="min-w-0 flex-1">
                         <Link
                           to={`/workers/${p.slug}`}
-                          className="block text-base sm:text-lg font-bold text-slate-950 dark:text-white hover:text-teal-700 dark:hover:text-teal-400 font-bangla leading-snug truncate"
+                          className="block text-base sm:text-lg font-bold text-slate-950 dark:text-white hover:text-teal-700 dark:hover:text-teal-400 hover:underline font-bangla leading-snug truncate"
                         >
-                          {p.fullName}
+                          {displayWorkerName}
                         </Link>
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-800 dark:text-slate-200 font-bangla mt-1 tabular-nums">
                           {reviewCount > 0 ? (
@@ -1438,8 +1738,8 @@ const WorkerList: React.FC = () => {
                                   ? `${toBengaliDigits(p.jobsCompleted)}টি কাজ সম্পন্ন`
                                   : `${p.jobsCompleted} jobs`
                                 : isBN
-                                ? 'নতুন যুক্ত · যাচাইকৃত'
-                                : 'Newly Joined · Verified'}
+                                ? 'নতুন যুক্ত · কাজ শেষে পেমেন্ট'
+                                : 'Newly Joined · Pay After Work'}
                             </span>
                           )}
                           <span aria-hidden="true">·</span>
@@ -1459,13 +1759,30 @@ const WorkerList: React.FC = () => {
                     {p.responseTimeText && (
                       <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-400 font-bangla mb-2">
                         <Clock className="w-3.5 h-3.5 shrink-0" />
-                        <span>{p.responseTimeText}</span>
+                        <span>{isBN ? toBengaliDigits(p.responseTimeText) : p.responseTimeText}</span>
                       </div>
                     )}
 
-                    <div className="text-xs font-medium text-slate-700 dark:text-slate-300 font-bangla mb-3 truncate">
+                    <div className="text-xs font-medium text-slate-700 dark:text-slate-300 font-bangla mb-2.5 truncate">
                       {skillLabels.join(' · ')}
                     </div>
+
+                    {(p.apprenticeMode || shiftText || assetText || statusLabel) && (
+                      <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 font-bangla mb-3 space-y-0.5">
+                        {p.apprenticeMode && (
+                          <div className="text-teal-800 dark:text-teal-300 font-bold truncate">
+                            {isBN
+                              ? `হেল্পার মোড · ${p.apprenticeDailyWage || 'দৈনিক ৳৪০০–৳৬০০'}`
+                              : `Helper Mode · ${p.apprenticeDailyWage || '৳400–600/day'}`}
+                          </div>
+                        )}
+                        {(statusLabel || shiftText || assetText) && (
+                          <div className="truncate text-slate-600 dark:text-slate-400">
+                            {[statusLabel, shiftText, assetText].filter(Boolean).join(' · ')}
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     {latestComment && (
                       <p className="text-xs text-slate-800 dark:text-slate-200 font-bangla italic bg-slate-50 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800 rounded-lg px-2.5 py-1.5 mb-3 line-clamp-2">
@@ -1473,49 +1790,62 @@ const WorkerList: React.FC = () => {
                       </p>
                     )}
 
-                    <div className="grid grid-cols-3 gap-2 mb-4">
-                      {workThumbs.map((imgSrc, i) => (
-                        <div
-                          key={i}
-                          className="relative aspect-4/3 rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70"
-                        >
-                          <img
-                            src={imgSrc}
-                            alt={`${p.fullName} work ${i + 1}`}
-                            referrerPolicy="no-referrer"
-                            onError={(e) => {
-                              (e.currentTarget as HTMLImageElement).src =
-                                FALLBACK_IMAGES[i % FALLBACK_IMAGES.length];
-                            }}
-                            className="w-full h-full object-cover"
-                            loading="lazy"
-                          />
-                          {i === 2 && extraPhotos > 0 && (
-                            <div className="absolute inset-0 bg-slate-950/55 flex items-center justify-center text-white text-xs font-bold tabular-nums">
-                              +{isBN ? toBengaliDigits(extraPhotos) : extraPhotos}
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
+                    {workThumbs.length > 0 && (
+                      <Link to={`/workers/${p.slug}`} className="grid grid-cols-3 gap-2 mb-4">
+                        {workThumbs.map((imgSrc, i) => (
+                          <div
+                            key={i}
+                            className="relative aspect-4/3 rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70"
+                          >
+                            <img
+                              src={imgSrc}
+                              alt={`${displayWorkerName} ${i + 1}`}
+                              referrerPolicy="no-referrer"
+                              onError={(e) => {
+                                (e.currentTarget as HTMLImageElement).parentElement!.style.display = 'none';
+                              }}
+                              className="w-full h-full object-cover"
+                              loading="lazy"
+                            />
+                            {i === 2 && extraPhotos > 0 && (
+                              <div className="absolute inset-0 bg-slate-950/55 flex items-center justify-center text-white text-xs font-bold tabular-nums">
+                                +{isBN ? toBengaliDigits(extraPhotos) : extraPhotos}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </Link>
+                    )}
                   </div>
 
-                  <div className="flex items-center gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                  <div className={`pt-3 border-t border-slate-100 dark:border-slate-800 ${p.apprenticeMode ? 'grid grid-cols-2 gap-2' : ''}`}>
+                    {p.apprenticeMode && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuickJobDefaults({
+                            title: isBN
+                              ? `${p.fullName}-কে সহকারী/হেল্পার হিসেবে প্রয়োজন`
+                              : `Hire ${p.fullName} as Apprentice Helper`,
+                            category: p.primaryCategory || 'apprentice_helper',
+                            district: p.district || 'Kushtia',
+                            jobType: 'apprentice_pair',
+                          });
+                          setQuickJobOpen(true);
+                        }}
+                        className="py-2.5 px-3 rounded-xl border border-teal-700 text-teal-800 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/40 text-xs font-bold inline-flex items-center justify-center whitespace-nowrap cursor-pointer font-bangla transition-colors"
+                      >
+                        {isBN ? 'সহকারী হিসেবে নিন' : 'Hire as Helper'}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setChatTarget(p)}
-                      className="flex-1 py-2.5 px-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer font-bangla transition-colors"
+                      className="w-full py-2.5 px-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer font-bangla transition-colors shadow-xs"
                     >
-                      <MessageSquare className="w-3.5 h-3.5 shrink-0" />
-                      <span>{isBN ? 'চ্যাট ও রেট' : 'Chat & Rate'}</span>
+                      <MessageSquare className="w-4 h-4 shrink-0" />
+                      <span>{isBN ? 'চ্যাট ও দর জানুন' : 'Chat & Quote'}</span>
                     </button>
-                    <Link
-                      to={`/workers/${p.slug}`}
-                      className="py-2.5 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap font-bangla"
-                    >
-                      <span>{isBN ? 'প্রোফাইল' : 'Profile'}</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
                   </div>
                 </article>
               );
@@ -1530,6 +1860,7 @@ const WorkerList: React.FC = () => {
         defaultTitle={quickJobDefaults.title}
         defaultCategory={quickJobDefaults.category}
         defaultDistrict={quickJobDefaults.district}
+        initialJobType={quickJobDefaults.jobType}
       />
 
       {chatTarget && (
@@ -1542,6 +1873,233 @@ const WorkerList: React.FC = () => {
           targetSlug={chatTarget.slug}
           targetPhone={chatTarget.phone}
         />
+      )}
+
+      {/* Sticky Bottom Compare Bar */}
+      {compareProfiles.length > 0 && (
+        <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] max-w-3xl bg-slate-900 dark:bg-slate-800 text-white rounded-2xl border border-slate-700 shadow-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <GitCompareArrows className="w-4 h-4 text-teal-400 shrink-0" />
+            <div className="min-w-0">
+              <p className="text-xs font-extrabold font-bangla truncate">
+                {isBN
+                  ? `তুলনার জন্য ${toBengaliDigits(compareProfiles.length)} জন নির্বাচিত (সর্বোচ্চ ৩ জন)`
+                  : `${compareProfiles.length} selected for comparison (max 3)`}
+              </p>
+              <p className="text-[11px] text-slate-300 font-bangla truncate">
+                {compareProfiles.map((cp) => cp.fullName).join(' · ')}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setCompareModalOpen(true)}
+              className="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-extrabold cursor-pointer font-bangla whitespace-nowrap"
+            >
+              {isBN ? 'পাশাপাশি তুলনা দেখুন' : 'Compare Side-by-Side'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setCompareProfiles([]);
+                setCompareModalOpen(false);
+              }}
+              className="px-2.5 py-2 rounded-xl border border-slate-600 hover:border-slate-400 text-slate-200 text-xs font-bold cursor-pointer font-bangla"
+            >
+              {isBN ? 'মুছুন' : 'Clear'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Side-by-Side Worker Comparison Modal */}
+      {compareModalOpen && compareProfiles.length > 0 && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-4xl bg-white dark:bg-gray-850 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 bg-slate-50 dark:bg-slate-900/60">
+              <div className="flex items-center gap-2">
+                <GitCompareArrows className="w-5 h-5 text-teal-700 dark:text-teal-400" />
+                <h3 className="text-base font-extrabold text-slate-950 dark:text-white font-bangla">
+                  {isBN ? 'পাশাপাশি কর্মী তুলনা' : 'Side-by-Side Worker Comparison'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCompareModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="overflow-auto p-4 sm:p-6">
+              <table className="w-full text-xs text-left border-collapse min-w-[540px]">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-slate-800">
+                    <th className="py-3 pr-3 font-bold text-slate-600 dark:text-slate-400 font-bangla w-32">
+                      {isBN ? 'তুলনার বিষয়' : 'Criteria'}
+                    </th>
+                    {compareProfiles.map((cp, idx) => (
+                      <th key={cp.id} className="py-3 px-3 align-top">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <img
+                              src={cp.profilePhoto || FALLBACK_IMAGES[idx % FALLBACK_IMAGES.length]}
+                              alt={cp.fullName}
+                              className="w-9 h-9 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <div className="font-extrabold text-sm text-slate-950 dark:text-white font-bangla truncate">
+                                {cp.fullName}
+                              </div>
+                              <div className="text-[11px] font-semibold text-teal-700 dark:text-teal-400 font-bangla truncate">
+                                {getCatLabel(cp.primaryCategory || 'electrician')}
+                              </div>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCompareProfiles((prev) => prev.filter((item) => item.id !== cp.id))
+                            }
+                            aria-label="Remove from compare"
+                            className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer shrink-0"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-bangla">
+                  <tr>
+                    <td className="py-3 pr-3 font-bold text-slate-700 dark:text-slate-300">
+                      {isBN ? 'ভিজিট / শুরুর দাম' : 'Rate / Visit'}
+                    </td>
+                    {compareProfiles.map((cp) => (
+                      <td key={cp.id} className="py-3 px-3 font-extrabold text-slate-950 dark:text-white tabular-nums">
+                        {cp.startingPrice
+                          ? isBN
+                            ? `৳${toBengaliDigits(cp.startingPrice)} থেকে`
+                            : `From ৳${cp.startingPrice}`
+                          : cp.visitFee
+                          ? isBN
+                            ? `ভিজিট ৳${toBengaliDigits(cp.visitFee)}`
+                            : `Visit ৳${cp.visitFee}`
+                          : isBN
+                          ? 'ভিজিট ৳২০০+'
+                          : 'Visit ৳200+'}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="py-3 pr-3 font-bold text-slate-700 dark:text-slate-300">
+                      {isBN ? 'রেটিং ও কাজ' : 'Rating & Jobs'}
+                    </td>
+                    {compareProfiles.map((cp) => {
+                      const rc = cp.reviews?.length || 0;
+                      return (
+                        <td key={cp.id} className="py-3 px-3 font-bold text-slate-800 dark:text-slate-200 tabular-nums">
+                          {rc > 0
+                            ? `${isBN ? toBengaliDigits((cp.rating || 5).toFixed(1)) : (cp.rating || 5).toFixed(1)}★ (${isBN ? toBengaliDigits(rc) : rc})`
+                            : isBN
+                            ? 'নতুন যুক্ত'
+                            : 'New'}
+                          {' · '}
+                          {isBN
+                            ? `${toBengaliDigits(cp.jobsCompleted || 0)}টি কাজ`
+                            : `${cp.jobsCompleted || 0} jobs`}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                  <tr>
+                    <td className="py-3 pr-3 font-bold text-slate-700 dark:text-slate-300">
+                      {isBN ? 'অভিজ্ঞতা' : 'Experience'}
+                    </td>
+                    {compareProfiles.map((cp) => (
+                      <td key={cp.id} className="py-3 px-3 text-slate-800 dark:text-slate-200 tabular-nums">
+                        {isBN
+                          ? `${toBengaliDigits(cp.experienceYears || 0)} বছর`
+                          : `${cp.experienceYears || 0} yrs`}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="py-3 pr-3 font-bold text-slate-700 dark:text-slate-300">
+                      {isBN ? 'পরিচয় যাচাই ও প্রাপ্যতা' : 'NID & Today'}
+                    </td>
+                    {compareProfiles.map((cp) => (
+                      <td key={cp.id} className="py-3 px-3 space-y-1">
+                        <div className="font-bold text-teal-700 dark:text-teal-400">
+                          {cp.verification?.nidVerified || cp.verification?.approved
+                            ? isBN
+                              ? '✓ NID যাচাইকৃত'
+                              : '✓ NID Verified'
+                            : isBN
+                            ? 'সাধারণ প্রোফাইল'
+                            : 'Standard'}
+                        </div>
+                        <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                          {cp.availableToday
+                            ? isBN
+                              ? '✓ আজই খালি আছেন'
+                              : '✓ Available Today'
+                            : isBN
+                            ? 'পূর্ব-বুকিং'
+                            : 'By Schedule'}
+                        </div>
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="py-3 pr-3 font-bold text-slate-700 dark:text-slate-300">
+                      {isBN ? 'এলাকা' : 'Area'}
+                    </td>
+                    {compareProfiles.map((cp) => (
+                      <td key={cp.id} className="py-3 px-3 text-slate-800 dark:text-slate-200">
+                        {[cp.serviceArea || cp.thana, cp.district].filter(Boolean).join(', ') || 'Bangladesh'}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="py-3 pr-3 font-bold text-slate-700 dark:text-slate-300">
+                      {isBN ? 'পদক্ষেপ' : 'Action'}
+                    </td>
+                    {compareProfiles.map((cp) => (
+                      <td key={cp.id} className="py-3 px-3 space-y-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCompareModalOpen(false);
+                            setChatTarget(cp);
+                          }}
+                          className="w-full py-2 px-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold cursor-pointer font-bangla text-center"
+                        >
+                          {isBN ? 'চ্যাট ও দর জানুন' : 'Chat & Quote'}
+                        </button>
+                        <Link
+                          to={`/workers/${cp.slug}`}
+                          onClick={() => setCompareModalOpen(false)}
+                          className="block w-full py-1.5 px-3 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-bold text-center hover:border-teal-600"
+                        >
+                          {isBN ? 'বিস্তারিত দেখুন' : 'View Profile'}
+                        </Link>
+                      </td>
+                    ))}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

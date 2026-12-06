@@ -23,6 +23,7 @@ import {
   CmsAreaItem,
   B2BManpowerRequest,
   JobProposal,
+  CallbackRequest,
 } from '../types';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
@@ -62,6 +63,7 @@ interface Schema {
   chatMessages?: Record<string, ChatMessage[]>; // conversationId -> messages
   orders?: Record<string, ServiceOrder>;
   b2bRequests?: Record<string, B2BManpowerRequest>;
+  callbackRequests?: Record<string, CallbackRequest>;
   analytics: {
     dailyVisitors: Record<string, number>; // date YYYY-MM-DD -> count
     registrations: Record<string, number>; // date YYYY-MM-DD -> count
@@ -84,6 +86,7 @@ export const DEFAULT_NAV_LINKS: CmsNavLink[] = [
 ];
 
 import { CANONICAL_CATEGORIES, normalizeCategoriesList } from '../data/categoryCatalog';
+import { ENTRY_LEVEL_CATEGORY_KEYS } from '../data/youthCatalog';
 
 export const DEFAULT_DYNAMIC_CATEGORIES: CmsCategoryItem[] = CANONICAL_CATEGORIES;
 
@@ -105,22 +108,22 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   brandNameEN: 'Manpower Hub',
   platformBadgeBN: 'স্মার্ট ভেরিফায়েড জনবল ও ঠিকাদারি নেটওয়ার্ক ২০২৬',
   platformBadgeEN: 'Smart Verified Manpower & Contracting Hub 2026',
-  heroTitleBN: 'বাসাবাড়ি ও প্রতিষ্ঠানের জন্য যাচাইকৃত কর্মী খুঁজুন — ০% গ্রাহক ফি',
-  heroTitleEN: 'Hire NID-Verified Workers for Home & Business — 0% Customer Fee',
-  heroSubtitleBN: 'বাসাবাড়ির মেরামত থেকে কারখানা-অফিসের ঠিকাদারি—কুষ্টিয়া, ঢাকা, খুলনাসহ বাংলাদেশের NID-যাচাইকৃত কর্মীদের সাথে সরাসরি চ্যাট ও ন্যায্য রেটে কাজ করান।',
-  heroSubtitleEN: 'From daily home repairs to corporate contracting teams — chat directly with NID-verified workers across Bangladesh at fair transparent rates.',
-  heroSubDescBN: '✓ NID যাচাইকৃত · ✓ ০% গ্রাহক ফি · ✓ কাজ শেষে ক্যাশ বা নিরাপদ পেমেন্ট',
-  heroSubDescEN: '✓ NID Verified · ✓ 0% Customer Fee · ✓ Pay Cash or Safely After Work',
+  heroTitleBN: 'আপনার এলাকার যাচাইকৃত এসি, ইলেকট্রিক ও প্লাম্বিং কর্মী — কাজ শেষে পেমেন্ট, ০% ফি',
+  heroTitleEN: 'Verified Local AC, Electrical & Plumbing Pros — Pay After Work, 0% Fee',
+  heroSubtitleBN: 'বাসাবাড়ির মেরামত থেকে কারখানা-অফিসের ঠিকাদারি—কুষ্টিয়া, খুলনা ও ঢাকাসহ সারা দেশে ক্রমবর্ধমান NID-যাচাইকৃত কর্মী নেটওয়ার্ক। নিজে খুঁজতে ঝামেলা লাগছে? ১ মিনিটে সমস্যার কথা জানান — আমরাই সেরা কর্মী মিলিয়ে দেব।',
+  heroSubtitleEN: 'From home repairs to corporate contracting — growing NID-verified worker network across Kushtia, Khulna & Dhaka. Want us to match the best pro? Share your issue in 1 minute.',
+  heroSubDescBN: '✓ সকাল–রাত ৩০ মিনিটে সাড়া · ✓ ৭–৩০ দিনের সার্ভিস ওয়ারেন্টি · ✓ NID যাচাইকৃত কর্মী',
+  heroSubDescEN: '✓ 30-Min Avg Response · ✓ 7–30 Day Service Warranty · ✓ NID Verified Pros',
   missionKickerBN: 'আমাদের লক্ষ্য ও কর্পোরেট ঠিকাদারি',
   missionKickerEN: 'Community Trust & B2B Contracting',
   missionTitleBN: 'মানুষের সেবায় যাচাইকৃত দক্ষ কর্মী এবং কর্পোরেট ঠিকাদারি নেটওয়ার্কের নির্ভরযোগ্য সেতুবন্ধন।',
   missionTitleEN: 'Connecting Verified Local Workers Today & Supplying Enterprise Contracting Teams.',
   missionBodyBN: 'ম্যানপাওয়ার হাব সাধারণ গ্রাহকদের জন্য ০% প্ল্যাটফর্ম ফি-তে কুষ্টিয়াসহ সারা দেশের যাচাইকৃত কর্মীদের সাথে নিরাপদ ডিজিটাল সংযোগ তৈরি করে এবং কাজ শেষে নিরাপদ পেমেন্ট নিশ্চিত করে। পাশাপাশি কারখানা ও কোম্পানির চাহিদা অনুযায়ী বাল্ক ম্যানপাওয়ার ও ঠিকাদারি টিম সরবরাহ করে থাকে।',
   missionBodyEN: 'Manpower Hub connects everyday citizens with NID-verified local workers at 0% customer platform fee and safe payment after work, while delivering custom bulk skilled manpower teams nationwide.',
-  featuredTitleBN: 'আপনার এলাকার যাচাইকৃত দক্ষ কর্মী এখন ডিজিটাল প্ল্যাটফর্মে',
-  featuredTitleEN: 'Verified Skilled Workers in Your Area',
-  featuredSubtitleBN: 'সারা দেশের শীর্ষ দক্ষ ও ভেরিফায়েড কর্মীদের প্রোফাইল দেখুন। ইন-অ্যাপ চ্যাট ও কল রিকোয়েস্টের মাধ্যমে নিরাপদভাবে যোগাযোগ করুন।',
-  featuredSubtitleEN: 'Browse verified worker profiles across Bangladesh. Connect safely via in-app chat and admin-verified call requests.',
+  featuredTitleBN: 'এখনই কাজের জন্য প্রস্তুত সেরা কর্মীরা',
+  featuredTitleEN: 'Top Verified Workers Ready Right Now',
+  featuredSubtitleBN: 'রেটিং, কাজের ছবি ও আসল গ্রাহকের রিভিউ দেখে পছন্দমতো কর্মীর সাথে কথা বলুন',
+  featuredSubtitleEN: 'Compare real ratings, work photos, and customer reviews, then chat directly at 0% fee.',
   featuredProfileSlugs: [
     'ac-fridge-servicing-center',
     'rahim-electrician-khulna',
@@ -135,10 +138,10 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   supportEmail: 'support@manpowerhub.com',
   hqAddressBN: 'প্রধান কার্যালয়: রথপাড়া, ভেড়ামারা উপজেলা, কুষ্টিয়া জেলা।',
   hqAddressEN: 'HQ Office: Rathpara Ward-4, Bheramara, Kushtia, Bangladesh.',
-  footerTaglineBN: 'বাংলাদেশের ৬৪ জেলার বিভাগ, জেলা, থানা ও ইউনিয়নের যাচাইকৃত পেশাদার কর্মী, বিশেষজ্ঞ ও ঠিকাদারি প্রতিষ্ঠানের সাথে সংযুক্ত হওয়ার নির্ভরযোগ্য ডিজিটাল প্ল্যাটফর্ম।',
-  footerTaglineEN: 'Smart Verified Manpower Platform 2026 connecting verified workers, specialists, merchants, and B2B contractors across Bangladesh.',
+  footerTaglineBN: 'কুষ্টিয়া, খুলনা ও ঢাকাসহ সারা দেশে ক্রমবর্ধমান নেটওয়ার্কের যাচাইকৃত পেশাদার কর্মী, বিশেষজ্ঞ ও ঠিকাদারি প্রতিষ্ঠানের সাথে সংযুক্ত হওয়ার নির্ভরযোগ্য ডিজিটাল প্ল্যাটফর্ম।',
+  footerTaglineEN: 'Smart Verified Manpower Platform 2026 connecting verified workers, specialists, merchants, and B2B contractors across growing hubs in Bangladesh.',
   footerDisclaimerBN: 'গ্রাহকদের জন্য ০% প্ল্যাটফর্ম ফি · কাজ শেষে নিরাপদ পেমেন্ট এবং কর্পোরেট প্রতিষ্ঠানের জন্য চাহিদামাফিক বাল্ক কর্মী সরবরাহ সেবা।',
-  footerDisclaimerEN: '0% platform fee for citizens with safe payment after work, plus structured B2B bulk manpower contracting nationwide.',
+  footerDisclaimerEN: '0% platform fee for citizens with safe payment after work, plus structured B2B bulk manpower contracting.',
   b2bTitleBN: 'ভেরিফাইড কর্মী ও কর্পোরেট ঠিকাদারি সলিউশন — আজই অর্ডার করুন',
   b2bTitleEN: 'Verified Workers & Corporate Contracting Solutions — Order Today',
   b2bDescBN: 'ঠিকাদারি প্রতিষ্ঠান, ফ্যাক্টরি, কনস্ট্রাকশন ফার্ম বা মার্চেন্ট হিসেবে আমাদের সাথে যুক্ত হোন। আপনার প্রজেক্টের প্রয়োজন অনুযায়ী নির্দিষ্ট দক্ষতার বাল্ক কর্মী সাপ্লাই অথবা সাব-কন্ট্রাক্ট টিম পান।',
@@ -153,8 +156,8 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     b2bRatePercent: 8,
     escrowRatePercent: 5,
     minContractWorkers: 10,
-    contractingNoteBN: 'সাধারণ গ্রাহকদের জন্য ০% প্ল্যাটফর্ম ফি · কাজ শেষে নিরাপদ পেমেন্ট। বাণিজ্যিক B2B ঠিকাদারি ও এসক্রো প্রজেক্টের ক্ষেত্রে কমিশন কাঠামো প্রযোজ্য।',
-    contractingNoteEN: '0% platform fee for everyday customers with safe payment after work; structured commission tiers apply to B2B contracting and escrow projects.',
+    contractingNoteBN: 'সাধারণ গ্রাহকদের জন্য ০% প্ল্যাটফর্ম ফি · কাজ শেষে নিরাপদ পেমেন্ট। বাণিজ্যিক B2B ঠিকাদারি ও অ্যাডমিন-সুরক্ষিত প্রজেক্টের ক্ষেত্রে কমিশন কাঠামো প্রযোজ্য।',
+    contractingNoteEN: '0% platform fee for everyday customers with safe payment after work; structured commission tiers apply to B2B contracting and admin-protected projects.',
   },
   pluginsConfig: {
     enableInAppChat: true,
@@ -189,9 +192,9 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
       quoteEN: '“Great service quality — arrived on time, inspected the full AC unit, and fixed everything cleanly.”',
       customer: 'সিফাত হোসেন',
       customerEN: 'Sifat Hossan',
-      category: 'এসি সার্ভিসিং',
-      categoryBN: 'এসি সার্ভিসিং',
-      categoryEN: 'AC Servicing',
+      category: 'এসি সার্ভিসিং · ভেড়ামারা · খরচ ৳১,২০০',
+      categoryBN: 'এসি সার্ভিসিং · ভেড়ামারা · খরচ ৳১,২০০',
+      categoryEN: 'AC Servicing · Bheramara · Cost ৳1,200',
       artisan: 'এসি ফ্রিজ সার্ভিসিং সেন্টার',
       artisanEN: 'AC Fridge Servicing Center',
       query: 'category=ac_technician',
@@ -206,10 +209,10 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
       quoteEN: '“Arrived quickly and fixed the washing machine issue neatly. Polite and professional behavior.”',
       customer: 'নাদিয়া চৌধুরী',
       customerEN: 'Nadia Chowdhury',
-      category: 'ওয়াশিং মেশিন ও এসি',
-      categoryBN: 'ওয়াশিং মেশিন ও এসি',
-      categoryEN: 'Appliance Repair',
-      artisan: 'MD Al Amin Sarker',
+      category: 'ওয়াশিং মেশিন · কুষ্টিয়া সদর · খরচ ৳৯৫০',
+      categoryBN: 'ওয়াশিং মেশিন · কুষ্টিয়া সদর · খরচ ৳৯৫০',
+      categoryEN: 'Appliance Repair · Kushtia Sadar · Cost ৳950',
+      artisan: 'মোঃ আল আমিন সরকার',
       artisanEN: 'MD Al Amin Sarker',
       query: 'category=ac_technician',
       rating: 5,
@@ -223,10 +226,10 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
       quoteEN: '“Works with great care at an affordable rate — finished the job ahead of schedule.”',
       customer: 'মাহমুদুল হাসান',
       customerEN: 'Mahmudul Hasan',
-      category: 'ইলেকট্রিক ও এসি',
-      categoryBN: 'ইলেকট্রিক ও এসি',
-      categoryEN: 'Electrical & AC',
-      artisan: 'Mohammad Shamim',
+      category: 'ইলেকট্রিক ও এসি · মিরপুর · খরচ ৳১,৫০০',
+      categoryBN: 'ইলেকট্রিক ও এসি · মিরপুর · খরচ ৳১,৫০০',
+      categoryEN: 'Electrical & AC · Mirpur · Cost ৳1,500',
+      artisan: 'মোহাম্মদ শামীম',
       artisanEN: 'Mohammad Shamim',
       query: 'category=ac_technician',
       rating: 5,
@@ -240,10 +243,10 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
       quoteEN: '“Arrived right on time and serviced the AC thoroughly — very skilled with commercial units.”',
       customer: 'তারিকুল ইসলাম',
       customerEN: 'Tariqul Islam',
-      category: 'এসি সার্ভিসিং',
-      categoryBN: 'এসি সার্ভিসিং',
-      categoryEN: 'AC Servicing',
-      artisan: 'Ac repairing centre',
+      category: 'এসি সার্ভিসিং · ঢাকা উত্তরা · খরচ ৳২,২০০',
+      categoryBN: 'এসি সার্ভিসিং · ঢাকা উত্তরা · খরচ ৳২,২০০',
+      categoryEN: 'AC Servicing · Dhaka Uttara · Cost ৳2,200',
+      artisan: 'এসি রিপেয়ারিং সেন্টার',
       artisanEN: 'Ac repairing centre',
       query: 'category=ac_technician',
       rating: 5,
@@ -255,11 +258,11 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
       quote: '“হাউজ ওয়্যারিং ও আইপিএস সংযোগের কাজ পরিচ্ছন্নভাবে এবং ন্যায্য দামে সম্পন্ন করে দিয়েছেন।”',
       quoteBN: '“হাউজ ওয়্যারিং ও আইপিএস সংযোগের কাজ পরিচ্ছন্নভাবে এবং ন্যায্য দামে সম্পন্ন করে দিয়েছেন।”',
       quoteEN: '“Completed full house wiring and IPS setup neatly at a fair, transparent price.”',
-      customer: 'কামরুল ইসলাম (খুলনা)',
-      customerEN: 'Kamrul Islam (Khulna)',
-      category: 'ইলেকট্রিক',
-      categoryBN: 'ইলেকট্রিক',
-      categoryEN: 'Electrical',
+      customer: 'কামরুল ইসলাম',
+      customerEN: 'Kamrul Islam',
+      category: 'ইলেকট্রিক · খুলনা সদর · খরচ ৳১,৮০০',
+      categoryBN: 'ইলেকট্রিক · খুলনা সদর · খরচ ৳১,৮০০',
+      categoryEN: 'Electrical · Khulna Sadar · Cost ৳1,800',
       artisan: 'আব্দুর রহিম',
       artisanEN: 'Abdur Rahim',
       query: 'category=electrician',
@@ -272,11 +275,11 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
       quote: '“বিল্ডিং ড্রয়িং থেকে সাইট সুপারভিশন—প্রতিটি ধাপে নির্ভুল ও দায়িত্বশীল পরামর্শ পেয়েছি।”',
       quoteBN: '“বিল্ডিং ড্রয়িং থেকে সাইট সুপারভিশন—প্রতিটি ধাপে নির্ভুল ও দায়িত্বশীল পরামর্শ পেয়েছি।”',
       quoteEN: '“From structural drawing to site supervision, every stage was handled accurately and responsibly.”',
-      customer: 'শহীদুল হক (কুষ্টিয়া)',
-      customerEN: 'Shahidul Haque (Kushtia)',
-      category: 'নির্মাণ ও ইঞ্জিনিয়ারিং',
-      categoryBN: 'নির্মাণ ও ইঞ্জিনিয়ারিং',
-      categoryEN: 'Civil & Construction',
+      customer: 'শহীদুল হক',
+      customerEN: 'Shahidul Haque',
+      category: 'নির্মাণ ও ইঞ্জিনিয়ারিং · কুষ্টিয়া · ভিজিট ৳২,৫০০',
+      categoryBN: 'নির্মাণ ও ইঞ্জিনিয়ারিং · কুষ্টিয়া · ভিজিট ৳২,৫০০',
+      categoryEN: 'Civil & Construction · Kushtia · Visit ৳2,500',
       artisan: 'অমিত কুমার বিশ্বাস',
       artisanEN: 'Amit Kumar Biswas',
       query: 'category=civil_engineer',
@@ -284,7 +287,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
       verifiedHire: true,
     },
   ],
-  updatedAt: '2026-12-03T00:00:00.000Z',
+  updatedAt: '2026-12-06T00:00:00.000Z',
 };
 
 // Pre-hashed passwords for seed users
@@ -319,7 +322,9 @@ const SEED_USERS = [
   { id: 'usr_8', email: 'tayub.tech@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, isActive: true, createdAt: '2026-09-01T11:20:00.000Z' },
   { id: 'usr_9', email: 'acrepairing.badda@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, isActive: true, createdAt: '2026-06-15T10:00:00.000Z' },
   { id: 'usr_10', email: 'shamim.ac@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, isActive: true, createdAt: '2026-06-28T14:00:00.000Z' },
-  { id: 'usr_11', email: 'alamin.mirpur@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, isActive: true, createdAt: '2026-07-22T15:30:00.000Z' }
+  { id: 'usr_11', email: 'alamin.mirpur@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, isActive: true, createdAt: '2026-07-22T15:30:00.000Z' },
+  { id: 'usr_12', email: 'rafi.youth@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, isActive: true, createdAt: '2026-10-12T09:00:00.000Z' },
+  { id: 'usr_13', email: 'tanvir.parttime@manpowerhub.com', role: 'worker' as UserRole, passwordHash: SEED_PASSHASH, isActive: true, createdAt: '2026-10-18T11:30:00.000Z' }
 ];
 
 const SEED_PROFILES: Profile[] = [
@@ -1076,6 +1081,135 @@ const SEED_PROFILES: Profile[] = [
     serviceDetails: [
       { categoryKey: 'pharmacy_medicine', title: 'ফার্মেসি ও জরুরি সেবা', items: ['প্রেসক্রিপশন মেডিসিন', 'অক্সিজেন ও ইনজেকশন সাপ্লাই'] }
     ]
+  },
+  {
+    id: 'prof_12',
+    user: 'usr_12',
+    fullName: 'রাফি আহমেদ (শিক্ষার্থী ও শিক্ষানবিশ)',
+    phone: '01717968098',
+    age: 21,
+    gender: 'male',
+    locationIndex: 0,
+    division: 'Khulna',
+    district: 'Kushtia',
+    thana: 'কুষ্টিয়া সদর',
+    serviceArea: 'কুষ্টিয়া সদর ও ভেড়ামারা',
+    serviceAreasList: ['কুষ্টিয়া সদর', 'মজমপুর', 'ভেড়ামারা'],
+    fullAddress: 'মজমপুর গেট, কুষ্টিয়া',
+    role: 'worker',
+    primaryCategory: 'apprentice_helper',
+    subCategories: ['ইলেকট্রিক্যাল হেল্পার', 'এসি টেকনিশিয়ান হেল্পার', 'পার্সেল ডেলিভারি'],
+    specialties: ['delivery', 'electrician'],
+    experienceYears: 1,
+    rating: 4.9,
+    jobsCompleted: 14,
+    bio: 'কুষ্টিয়া পলিটেকনিকের শিক্ষার্থী। দুপুর ২টার পর থেকে রাত ৯টা পর্যন্ত এবং শুক্র-শনিবার সিনিয়র এসি বা ইলেকট্রিক মিস্ত্রির সাথে হেল্পার/জোগালি হিসেবে কাজ করতে ও শিখতে আগ্রহী। পাশাপাশি নিজস্ব বাইসাইকেলে লোকাল পার্সেল ডেলিভারি করি।',
+    profilePhoto: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?q=80&w=200&auto=format&fit=crop',
+    slug: 'rafi-ahmed-apprentice',
+    verification: {
+      nidVerified: true,
+      skillVerified: true,
+      trustedWorker: false,
+      premiumUser: false,
+      referenceVerified: true,
+      trainedBadge: true,
+      approved: true,
+      phoneVerified: true,
+      approvedAt: '2026-10-14T10:00:00.000Z',
+    },
+    employmentStatus: 'student',
+    availableShifts: ['afternoon_evening', 'weekend_only'],
+    ownAssets: ['bicycle', 'smartphone'],
+    preferredWorkTypes: ['apprentice_learn', 'delivery_field'],
+    apprenticeMode: true,
+    apprenticeDailyWage: '৳৪৫০–৳৫৫০ / দিন',
+    referenceName: 'মোঃ কামাল আহমেদ',
+    referencePhone: '01711000000',
+    referenceRelation: 'father_guardian',
+    trainingCenterName: 'যুব উন্নয়ন অধিদপ্তর (ইলেকট্রিক্যাল বেসিক), কুষ্টিয়া',
+    trainingCert: 'যুব উন্নয়ন অধিদপ্তর প্রাথমিক প্রশিক্ষণ',
+    profileViews: 145,
+    shareCount: { facebook: 8, whatsapp: 11, messenger: 4, native: 2, total: 25 },
+    isPublic: true,
+    isActive: true,
+    isPremium: false,
+    createdAt: '2026-10-12T09:00:00.000Z',
+    lastActiveAt: '2026-11-28T14:00:00.000Z',
+    workMode: 'home',
+    startingPrice: 450,
+    coverageRadiusKm: 12,
+    workingHours: 'বিকাল ২টা – রাত ৯টা ও শুক্র-শনি',
+    availableToday: true,
+    responseTimeText: 'দ্রুত উত্তর দেন',
+    paymentMethods: ['ক্যাশ', 'বিকাশ', 'নগদ'],
+    priceList: [
+      { service: 'মিস্ত্রি সহায়তা / শিক্ষানবিশ (১ দিন)', priceFrom: 500 },
+      { service: 'স্থানীয় পার্সেল / বাজার ডেলিভারি', priceFrom: 100 }
+    ]
+  },
+  {
+    id: 'prof_13',
+    user: 'usr_13',
+    fullName: 'তানভীর হাসান (পার্ট-টাইম ও ইভেন্ট টিম)',
+    phone: '01644549105',
+    age: 22,
+    gender: 'male',
+    locationIndex: 1,
+    division: 'Dhaka',
+    district: 'Dhaka',
+    thana: 'Mirpur',
+    serviceArea: 'মিরপুর, উত্তরা ও ধানমন্ডি',
+    serviceAreasList: ['মিরপুর-১০', 'উত্তরা', 'ধানমন্ডি'],
+    fullAddress: 'মিরপুর ১০, ঢাকা',
+    role: 'worker',
+    primaryCategory: 'event_catering',
+    subCategories: ['বিয়ে/অনুষ্ঠানের ভলান্টিয়ার', 'গেস্ট রিসিপশন', 'সেলস অ্যাসিস্ট্যান্ট', 'ফেসবুক পেজ মডারেটর'],
+    specialties: ['shop_office_support', 'digital_micro_work'],
+    experienceYears: 1,
+    rating: 4.8,
+    jobsCompleted: 19,
+    bio: 'স্নাতক পর্যায়ের শিক্ষার্থী। বিয়ে ও কর্পোরেট ইভেন্টে ভলান্টিয়ার/গেস্ট রিসিপশন, শোরুমে সেলস/স্টক সহায়তা এবং বাসা থেকে স্মার্টফোন/ল্যাপটপে ফেসবুক পেজ মডারেটরের পার্ট-টাইম কাজ করি।',
+    profilePhoto: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?q=80&w=200&auto=format&fit=crop',
+    slug: 'tanvir-hasan-parttime',
+    verification: {
+      nidVerified: true,
+      skillVerified: false,
+      trustedWorker: false,
+      premiumUser: false,
+      referenceVerified: true,
+      trainedBadge: true,
+      approved: true,
+      phoneVerified: true,
+      approvedAt: '2026-10-20T12:00:00.000Z',
+    },
+    employmentStatus: 'student',
+    availableShifts: ['afternoon_evening', 'weekend_only'],
+    ownAssets: ['smartphone', 'laptop'],
+    preferredWorkTypes: ['event_support', 'office_showroom'],
+    apprenticeMode: false,
+    referenceName: 'জাহিদুল ইসলাম',
+    referencePhone: '01722000000',
+    referenceRelation: 'elder_sibling',
+    trainingCenterName: 'টিটিসি ডিজিটাল ও অফিস সাপোর্ট ওয়ার্কশপ',
+    trainingCert: 'কম্পিউটার ও কাস্টমার সার্ভিস বেসিক',
+    profileViews: 190,
+    shareCount: { facebook: 10, whatsapp: 14, messenger: 3, native: 5, total: 32 },
+    isPublic: true,
+    isActive: true,
+    isPremium: false,
+    createdAt: '2026-10-18T11:30:00.000Z',
+    lastActiveAt: '2026-11-29T16:00:00.000Z',
+    workMode: 'both',
+    startingPrice: 500,
+    coverageRadiusKm: 18,
+    workingHours: 'বিকাল ও শুক্র-শনি ফুল ডে',
+    availableToday: true,
+    responseTimeText: '১০ মিনিটে উত্তর দেন',
+    paymentMethods: ['ক্যাশ', 'বিকাশ', 'নগদ', 'রকেট'],
+    priceList: [
+      { service: 'ইভেন্ট ভলান্টিয়ার / রিসিপশন (১ দিন)', priceFrom: 600 },
+      { service: 'শোরুম/স্টক পার্ট-টাইম সাপোর্ট', priceFrom: 500 }
+    ]
   }
 ];
 
@@ -1086,6 +1220,7 @@ const SEED_JOBS: Record<string, Job> = {
     title: 'জরুরি বাড়ির ওয়্যারিং এবং ফ্যান ইনস্টলেশন',
     description: 'আমার নতুন তৈরি দোতলা বাড়ির জন্য সম্পূর্ণ হাউজ ওয়্যারিং করতে হবে। রাজমিস্ত্রির পাইপ ড্রয়িং করা শেষ। ৮টি ফ্যান ও ৪২টি লাইট পয়েন্ট বসাতে হবে। খুলনার দক্ষ ইলেকট্রিশিয়ান প্রয়োজন।',
     category: 'electrician',
+    jobType: 'standard',
     division: 'Khulna',
     district: 'Khulna',
     serviceArea: 'খুলনা সদর',
@@ -1102,6 +1237,7 @@ const SEED_JOBS: Record<string, Job> = {
     title: '৫০ সেট কাস্টম কারখানার ইউনিফর্ম সেলাই',
     description: 'আমাদের ভেড়ামারা ডেকোরেশন কারখানার জন্য ৫০ সেট নতুন কটন ইউনিফর্ম সেলাই করা আবশ্যক। ডিজাইন ও কাপড় আমরা সরবরাহ করব। গুণগত সেলাই সম্পন্ন কর্মী আবশ্যক।',
     category: 'tailoring',
+    jobType: 'standard',
     division: 'Khulna',
     district: 'Kushtia',
     serviceArea: 'ভেড়ামারা',
@@ -1110,6 +1246,46 @@ const SEED_JOBS: Record<string, Job> = {
     contactEmail: 'jesmin.tailor@manpowerhub.com',
     postedByName: 'এপেক্স ফ্যাশন ভেড়ামারা',
     createdAt: new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString(),
+    status: 'open'
+  },
+  job_3: {
+    id: 'job_3',
+    userId: 'usr_5',
+    title: 'শুক্রবারের অনুষ্ঠানে ৫ জন ভলান্টিয়ার ও সার্ভিং কর্মী প্রয়োজন',
+    description: 'কুষ্টিয়া সদর কমিউনিটি সেন্টারে বিয়ের অনুষ্ঠানে অতিথি রিসিপশন ও খাবার পরিবেশনে সহযোগিতার জন্য ৫ জন চটপটে শিক্ষার্থী বা পার্ট-টাইম কর্মী প্রয়োজন। দুপুর ও রাতের খাবার সাথে দেওয়া হবে।',
+    category: 'event_catering',
+    jobType: 'daily_gig',
+    shiftSlot: 'afternoon_evening',
+    workersNeeded: 5,
+    durationText: '১ দিন (বিকাল ২টা – রাত ১০টা)',
+    division: 'Khulna',
+    district: 'Kushtia',
+    serviceArea: 'মজমপুর, কুষ্টিয়া সদর',
+    budget: 'দৈনিক ৬০০ টাকা + খাবার',
+    contactPhone: '01733777473',
+    contactEmail: 'care.pharmacy@manpowerhub.com',
+    postedByName: 'রহমান কমিউনিটি ইভেন্টস',
+    createdAt: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(),
+    status: 'open'
+  },
+  job_4: {
+    id: 'job_4',
+    userId: 'usr_6',
+    title: 'এসি সার্ভিসিং ও ইলেকট্রিক কাজে ১ জন শিক্ষানবিশ (হেল্পার) প্রয়োজন',
+    description: 'আমাদের সিনিয়র এসি টেকনিশিয়ানের সাথে কাজ শেখা ও টুলস সহায়তার জন্য একজন তরুণ হেল্পার প্রয়োজন। আগের অভিজ্ঞতা না থাকলেও চলবে, কাজ শেখার আগ্রহ থাকতে হবে।',
+    category: 'apprentice_helper',
+    jobType: 'apprentice_pair',
+    shiftSlot: 'anytime_fulltime',
+    workersNeeded: 1,
+    durationText: 'দৈনিক / সাপ্তাহিক (কাজ শেখার সুযোগ)',
+    division: 'Khulna',
+    district: 'Kushtia',
+    serviceArea: 'ভেড়ামারা ও কুষ্টিয়া সদর',
+    budget: 'দৈনিক ৫০০ টাকা',
+    contactPhone: '01717968098',
+    contactEmail: 'acfridge@manpowerhub.com',
+    postedByName: 'এসি ফ্রিজ সার্ভিসিং সেন্টার',
+    createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
     status: 'open'
   }
 };
@@ -1223,6 +1399,7 @@ class DBStore {
       chatMessages: {},
       orders: {},
       b2bRequests: {},
+      callbackRequests: {},
       analytics: {
         dailyVisitors: {},
         registrations: {}
@@ -1247,6 +1424,7 @@ class DBStore {
         // Normalize any legacy "কারিগর" phrasing in persisted jobs/profiles/settings to "কর্মী"
         const replaceWorkerTerm = (val: string) =>
           val
+            .replace(/mিরপুর/gi, 'মিরপুর')
             .replace(/কারিগরদের/g, 'কর্মীদের')
             .replace(/কারিগররাই/g, 'কর্মীরাই')
             .replace(/কারিগররা/g, 'কর্মীরা')
@@ -1257,9 +1435,12 @@ class DBStore {
         Object.values(this.schema.jobs).forEach((j) => {
           if (j?.description) j.description = replaceWorkerTerm(j.description);
           if (j?.title) j.title = replaceWorkerTerm(j.title);
+          if (j?.serviceArea) j.serviceArea = replaceWorkerTerm(j.serviceArea);
         });
         Object.values(this.schema.profiles || {}).forEach((p) => {
           if (p?.bio) p.bio = replaceWorkerTerm(p.bio);
+          if (p?.serviceArea) p.serviceArea = replaceWorkerTerm(p.serviceArea);
+          if (p?.thana) p.thana = replaceWorkerTerm(p.thana);
         });
         if (!this.schema.conversations) {
           this.schema.conversations = {};
@@ -1272,6 +1453,9 @@ class DBStore {
         }
         if (!this.schema.b2bRequests) {
           this.schema.b2bRequests = {};
+        }
+        if (!this.schema.callbackRequests) {
+          this.schema.callbackRequests = {};
         }
         if (!this.schema.outreachLeads) {
           this.schema.outreachLeads = {};
@@ -1297,20 +1481,35 @@ class DBStore {
           if (cleanSettings.missionKickerBN && !/[\u0980-\u09FF]/.test(cleanSettings.missionKickerBN)) {
             cleanSettings.missionKickerBN = DEFAULT_SITE_SETTINGS.missionKickerBN;
           }
-          // Merge missing canonical categories if persisted list is missing newer grouped categories (e.g. specialists/merchants)
+          // Merge missing canonical categories & upgrade entry-level category groups/subCategories cleanly
           const existingCats: CmsCategoryItem[] = Array.isArray(cleanSettings.dynamicCategories)
             ? cleanSettings.dynamicCategories
             : [];
+          const canonicalByKey = new Map(DEFAULT_DYNAMIC_CATEGORIES.map((c) => [c.key, c]));
           const mergedCats = normalizeCategoriesList([
-            ...existingCats.map((c) => ({
-              ...c,
-              subCategoriesBN: (c.subCategoriesBN || []).map((sub) =>
-                sub.replace(/১০০\s*[–-]\s*২০০/g, 'বাল্ক')
-              ),
-              subCategoriesEN: (c.subCategoriesEN || []).map((sub) =>
-                sub.replace(/100\s*[–-]\s*200/g, 'Bulk')
-              ),
-            })),
+            ...existingCats.map((c) => {
+              const canonical = canonicalByKey.get(c.key);
+              const isYouthKey = ENTRY_LEVEL_CATEGORY_KEYS.has(c.key);
+              return {
+                ...c,
+                ...(isYouthKey && canonical
+                  ? {
+                      group: canonical.group,
+                      isEntryLevel: true,
+                      labelBN: canonical.labelBN,
+                      labelEN: canonical.labelEN,
+                      subCategoriesBN: Array.from(new Set([...(canonical.subCategoriesBN || []), ...(c.subCategoriesBN || [])])).slice(0, 8),
+                      subCategoriesEN: Array.from(new Set([...(canonical.subCategoriesEN || []), ...(c.subCategoriesEN || [])])).slice(0, 8),
+                    }
+                  : {}),
+                subCategoriesBN: (isYouthKey && canonical ? canonical.subCategoriesBN : c.subCategoriesBN || []).map((sub) =>
+                  sub.replace(/১০০\s*[–-]\s*২০০/g, 'বাল্ক')
+                ),
+                subCategoriesEN: (isYouthKey && canonical ? canonical.subCategoriesEN : c.subCategoriesEN || []).map((sub) =>
+                  sub.replace(/100\s*[–-]\s*200/g, 'Bulk')
+                ),
+              };
+            }),
             ...DEFAULT_DYNAMIC_CATEGORIES,
           ]);
           this.schema.siteSettings = {
@@ -1320,12 +1519,14 @@ class DBStore {
               !cleanSettings.heroTitleBN ||
               cleanSettings.heroTitleBN.includes('এখন আপনার এলাকাতেই') ||
               cleanSettings.heroTitleBN.includes('সারা বাংলাদেশ (৬৪ জেলা)') ||
-              cleanSettings.heroTitleBN.includes('মাত্র ৫ মিনিটে')
+              cleanSettings.heroTitleBN.includes('মাত্র ৫ মিনিটে') ||
+              cleanSettings.heroTitleBN.includes('বাসাবাড়ি ও প্রতিষ্ঠানের জন্য যাচাইকৃত কর্মী খুঁজুন')
                 ? DEFAULT_SITE_SETTINGS.heroTitleBN
                 : cleanSettings.heroTitleBN,
             heroTitleEN:
               !cleanSettings.heroTitleEN ||
-              cleanSettings.heroTitleEN.includes('in 5 Minutes')
+              cleanSettings.heroTitleEN.includes('in 5 Minutes') ||
+              cleanSettings.heroTitleEN.includes('Hire NID-Verified Workers for Home & Business')
                 ? DEFAULT_SITE_SETTINGS.heroTitleEN
                 : cleanSettings.heroTitleEN,
             heroSubDescBN:
@@ -1334,15 +1535,36 @@ class DBStore {
               cleanSettings.heroSubDescBN.includes('কাজ দেখে সাশ্রয়ী রেট') ||
               cleanSettings.heroSubDescBN.includes('~৫ মি. রেসপন্স') ||
               cleanSettings.heroSubDescBN.includes('এসক্রো পেমেন্ট') ||
-              !cleanSettings.heroSubDescBN.includes('০%')
+              cleanSettings.heroSubDescBN.includes('০% গ্রাহক ফি')
                 ? DEFAULT_SITE_SETTINGS.heroSubDescBN
                 : cleanSettings.heroSubDescBN,
             heroSubDescEN:
               !cleanSettings.heroSubDescEN ||
               cleanSettings.heroSubDescEN.includes('~5 Min Response') ||
-              cleanSettings.heroSubDescEN.includes('or Escrow')
+              cleanSettings.heroSubDescEN.includes('or Escrow') ||
+              cleanSettings.heroSubDescEN.includes('0% Customer Fee')
                 ? DEFAULT_SITE_SETTINGS.heroSubDescEN
                 : cleanSettings.heroSubDescEN,
+            featuredTitleBN:
+              !cleanSettings.featuredTitleBN ||
+              cleanSettings.featuredTitleBN.includes('এখন ডিজিটাল প্ল্যাটফর্মে')
+                ? DEFAULT_SITE_SETTINGS.featuredTitleBN
+                : cleanSettings.featuredTitleBN,
+            featuredTitleEN:
+              !cleanSettings.featuredTitleEN ||
+              cleanSettings.featuredTitleEN === 'Verified Skilled Workers in Your Area'
+                ? DEFAULT_SITE_SETTINGS.featuredTitleEN
+                : cleanSettings.featuredTitleEN,
+            featuredSubtitleBN:
+              !cleanSettings.featuredSubtitleBN ||
+              cleanSettings.featuredSubtitleBN.includes('ইন-অ্যাপ চ্যাট ও কল রিকোয়েস্টের মাধ্যমে')
+                ? DEFAULT_SITE_SETTINGS.featuredSubtitleBN
+                : cleanSettings.featuredSubtitleBN,
+            featuredSubtitleEN:
+              !cleanSettings.featuredSubtitleEN ||
+              cleanSettings.featuredSubtitleEN.includes('Browse verified worker profiles across growing hubs')
+                ? DEFAULT_SITE_SETTINGS.featuredSubtitleEN
+                : cleanSettings.featuredSubtitleEN,
             showCardPricing:
               cleanSettings.updatedAt && cleanSettings.updatedAt >= '2026-12-03T00:00:00.000Z'
                 ? cleanSettings.showCardPricing
@@ -1358,15 +1580,26 @@ class DBStore {
                 : cleanSettings.featuredProfileSlugs,
             heroSubtitleBN:
               !cleanSettings.heroSubtitleBN ||
+              cleanSettings.heroSubtitleBN.includes('বাংলাদেশের সর্বত্র সকল বিভাগ') ||
               cleanSettings.heroSubtitleBN.includes('রাজশাহীসহ সারা দেশের ৬৪ জেলার থানা ও ইউনিয়নের') ||
-              cleanSettings.heroSubtitleBN.includes('৬৪ জেলার NID-যাচাইকৃত কর্মী ও ঠিকাদারি টিমের')
+              cleanSettings.heroSubtitleBN.includes('৬৪ জেলার NID-যাচাইকৃত কর্মী ও ঠিকাদারি টিমের') ||
+              cleanSettings.heroSubtitleBN.includes('কুষ্টিয়া, ঢাকা, খুলনাসহ বাংলাদেশের NID-যাচাইকৃত') ||
+              cleanSettings.heroSubtitleBN.includes('এলাকায় কর্মী না পেলে ১ ক্লিকে আমরাই ব্যবস্থা করে দেই')
                 ? DEFAULT_SITE_SETTINGS.heroSubtitleBN
                 : cleanSettings.heroSubtitleBN,
             heroSubtitleEN:
               !cleanSettings.heroSubtitleEN ||
-              cleanSettings.heroSubtitleEN.includes('across all 64 districts of Bangladesh')
+              cleanSettings.heroSubtitleEN.includes('across all 64 districts of Bangladesh') ||
+              cleanSettings.heroSubtitleEN.includes('at fair transparent rates.') ||
+              cleanSettings.heroSubtitleEN.includes('Need a pro locally?')
                 ? DEFAULT_SITE_SETTINGS.heroSubtitleEN
                 : cleanSettings.heroSubtitleEN,
+            footerTaglineBN:
+              !cleanSettings.footerTaglineBN ||
+              cleanSettings.footerTaglineBN.includes('বাংলাদেশের সর্বত্র সকল বিভাগ') ||
+              cleanSettings.footerTaglineBN.includes('বাংলাদেশের ৬৪ জেলার বিভাগ')
+                ? DEFAULT_SITE_SETTINGS.footerTaglineBN
+                : cleanSettings.footerTaglineBN,
             missionBodyBN:
               cleanSettings.missionBodyBN?.includes('অলাভজনক') ||
               cleanSettings.missionBodyBN?.includes('উদ্ভাবনী ডিজিটাল প্ল্যাটফর্ম')
@@ -1381,12 +1614,14 @@ class DBStore {
               ...DEFAULT_SITE_SETTINGS.commissionConfig!,
               ...(cleanSettings.commissionConfig || {}),
               contractingNoteBN:
-                cleanSettings.commissionConfig?.contractingNoteBN?.includes('অলাভজনক')
+                cleanSettings.commissionConfig?.contractingNoteBN?.includes('অলাভজনক') ||
+                cleanSettings.commissionConfig?.contractingNoteBN?.includes('এসক্রো প্রজেক্টের')
                   ? DEFAULT_SITE_SETTINGS.commissionConfig!.contractingNoteBN
                   : cleanSettings.commissionConfig?.contractingNoteBN ||
                     DEFAULT_SITE_SETTINGS.commissionConfig!.contractingNoteBN,
               contractingNoteEN:
-                cleanSettings.commissionConfig?.contractingNoteEN?.includes('non-profit')
+                cleanSettings.commissionConfig?.contractingNoteEN?.includes('non-profit') ||
+                cleanSettings.commissionConfig?.contractingNoteEN?.includes('escrow projects')
                   ? DEFAULT_SITE_SETTINGS.commissionConfig!.contractingNoteEN
                   : cleanSettings.commissionConfig?.contractingNoteEN ||
                     DEFAULT_SITE_SETTINGS.commissionConfig!.contractingNoteEN,
@@ -1445,9 +1680,19 @@ class DBStore {
               }
               return savedList.map((tm) => {
                 const defMatch = DEFAULT_SITE_SETTINGS.testimonials.find((d) => d.id === tm.id);
+                const useRichContext = defMatch && !(tm.categoryBN || '').includes('৳');
                 return {
                   ...defMatch,
                   ...tm,
+                  ...(useRichContext
+                    ? {
+                        customer: defMatch.customer,
+                        customerEN: defMatch.customerEN,
+                        category: defMatch.category,
+                        categoryBN: defMatch.categoryBN,
+                        categoryEN: defMatch.categoryEN,
+                      }
+                    : {}),
                   quote: replaceWorkerTerm(tm.quote || defMatch?.quote || ''),
                   quoteBN: replaceWorkerTerm(tm.quoteBN || tm.quote || defMatch?.quoteBN || ''),
                   quoteEN: tm.quoteEN || defMatch?.quoteEN || tm.quote,
@@ -1502,6 +1747,15 @@ class DBStore {
             this.schema.profiles[sp.id] = sp;
           }
         });
+
+        // Seed showcase Daily Gig & Apprentice Pairing sample jobs once if none exist yet
+        const hasAnyGig = Object.values(this.schema.jobs || {}).some(
+          (j) => j?.jobType === 'daily_gig' || j?.jobType === 'apprentice_pair'
+        );
+        if (!hasAnyGig) {
+          if (!this.schema.jobs.job_3) this.schema.jobs.job_3 = SEED_JOBS.job_3;
+          if (!this.schema.jobs.job_4) this.schema.jobs.job_4 = SEED_JOBS.job_4;
+        }
 
         // Backfill missing rich fields without overwriting user/admin edits
         Object.keys(this.schema.profiles).forEach(id => {
@@ -2168,6 +2422,17 @@ class DBStore {
       nidPhotoFront: profileData.nidPhotoFront || '',
       nidPhotoBack: profileData.nidPhotoBack || '',
       primaryCategory: profileData.primaryCategory || 'electrician',
+      subCategories: Array.isArray(profileData.subCategories) ? profileData.subCategories : [],
+      employmentStatus: profileData.employmentStatus || undefined,
+      availableShifts: Array.isArray(profileData.availableShifts) ? profileData.availableShifts : [],
+      ownAssets: Array.isArray(profileData.ownAssets) ? profileData.ownAssets : [],
+      preferredWorkTypes: Array.isArray(profileData.preferredWorkTypes) ? profileData.preferredWorkTypes : [],
+      apprenticeMode: Boolean(profileData.apprenticeMode),
+      apprenticeDailyWage: profileData.apprenticeDailyWage || '',
+      referenceName: profileData.referenceName || '',
+      referencePhone: profileData.referencePhone || '',
+      referenceRelation: profileData.referenceRelation || '',
+      trainingCenterName: profileData.trainingCenterName || '',
       experienceYears: Number(profileData.experienceYears) || 0,
       rating: Number(profileData.rating) || 5.0,
       jobsCompleted: Number(profileData.jobsCompleted) || 0,
@@ -2181,6 +2446,8 @@ class DBStore {
         skillVerified: profileData.skillVerified ?? true,
         trustedWorker: profileData.trustedWorker ?? true,
         premiumUser: profileData.isPremium ?? false,
+        referenceVerified: profileData.referenceVerified ?? false,
+        trainedBadge: profileData.trainedBadge ?? false,
         approved: profileData.approved ?? true,
         phoneVerified: true
       },
@@ -2204,6 +2471,9 @@ class DBStore {
       supportedBrands: profileData.supportedBrands || [],
       trainingCert: profileData.trainingCert || '',
       workPhotos: profileData.workPhotos || [],
+      beforeAfterSamples: profileData.beforeAfterSamples || [],
+      voiceIntroAudio: profileData.voiceIntroAudio || '',
+      voiceIntroNote: profileData.voiceIntroNote || '',
       priceList: profileData.priceList || [],
       serviceDetails: profileData.serviceDetails || []
     };
@@ -2885,7 +3155,9 @@ class DBStore {
     senderName: string;
     senderRole: string;
     text: string;
-    messageType?: 'text' | 'call_request' | 'booking_notice';
+    imageUrl?: string;
+    audioUrl?: string;
+    messageType?: 'text' | 'call_request' | 'booking_notice' | 'media';
   }): ChatMessage | null {
     const conv = this.schema.conversations?.[params.conversationId];
     if (!conv) return null;
@@ -2895,20 +3167,29 @@ class DBStore {
     }
 
     const now = new Date().toISOString();
+    const cleanedText = (params.text || '').trim();
     const msg: ChatMessage = {
       id: `msg_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
       conversationId: params.conversationId,
       senderId: params.senderId,
       senderName: params.senderName,
       senderRole: params.senderRole,
-      text: params.text.trim(),
-      messageType: params.messageType || 'text',
+      text: cleanedText,
+      ...(params.imageUrl ? { imageUrl: params.imageUrl } : {}),
+      ...(params.audioUrl ? { audioUrl: params.audioUrl } : {}),
+      messageType: params.messageType || (params.imageUrl || params.audioUrl ? 'media' : 'text'),
       createdAt: now,
       readBy: [params.senderId],
     };
 
     this.schema.chatMessages[params.conversationId].push(msg);
-    conv.lastMessage = msg.text;
+    conv.lastMessage =
+      cleanedText ||
+      (params.imageUrl && params.audioUrl
+        ? '📷 সমস্যার ছবি ও ভয়েস নোট'
+        : params.imageUrl
+        ? '📷 সমস্যার ছবি পাঠানো হয়েছে'
+        : '🎤 ভয়েস মেসেজ পাঠানো হয়েছে');
     conv.lastMessageAt = now;
     if (params.messageType === 'call_request') {
       conv.callRequested = true;
@@ -3093,6 +3374,59 @@ class DBStore {
   public deleteB2BRequest(id: string): boolean {
     if (this.schema.b2bRequests?.[id]) {
       delete this.schema.b2bRequests[id];
+      this.save();
+      return true;
+    }
+    return false;
+  }
+
+  // --- 30-Second Emergency Callback Requests ---
+
+  public createCallbackRequest(input: {
+    phone: string;
+    area: string;
+    category?: string;
+  }): CallbackRequest {
+    if (!this.schema.callbackRequests) this.schema.callbackRequests = {};
+    const id = `cb_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+    const record: CallbackRequest = {
+      id,
+      phone: input.phone.trim(),
+      area: input.area.trim(),
+      category: input.category ? input.category.trim() : undefined,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+    this.schema.callbackRequests[id] = record;
+    this.addActivityLog(
+      'ইমার্জেন্সি কলব্যাক',
+      `${record.area} এলাকা থেকে ৩০ সেকেন্ডের কলব্যাক অনুরোধ (${record.phone.slice(0, 3)}****${record.phone.slice(-3)})`,
+      `requested 30-second emergency callback from ${record.area}`
+    );
+    this.save();
+    return record;
+  }
+
+  public getAllCallbackRequests(): CallbackRequest[] {
+    return Object.values(this.schema.callbackRequests || {}).sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+  }
+
+  public updateCallbackRequestStatus(
+    id: string,
+    status: CallbackRequest['status']
+  ): CallbackRequest | null {
+    const item = this.schema.callbackRequests?.[id];
+    if (!item) return null;
+    item.status = status;
+    this.save();
+    return item;
+  }
+
+  public deleteCallbackRequest(id: string): boolean {
+    if (this.schema.callbackRequests?.[id]) {
+      delete this.schema.callbackRequests[id];
       this.save();
       return true;
     }

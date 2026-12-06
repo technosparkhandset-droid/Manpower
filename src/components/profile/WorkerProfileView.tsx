@@ -12,7 +12,6 @@ import {
   MessageSquare,
   Send,
   PhoneCall,
-  CheckCircle2,
   Award,
   CreditCard,
   AlertTriangle,
@@ -33,13 +32,25 @@ import {
   QrCode,
   Copy,
   PackageCheck,
+  Mic,
+  Volume2,
+  Square,
+  GraduationCap,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useSiteSettings } from '../../context/SiteSettingsContext';
 import { LOCATIONS_BN, LOCATIONS_EN } from '../../data/translations';
+import {
+  WORK_SHIFT_OPTIONS,
+  OWN_ASSET_OPTIONS,
+  EMPLOYMENT_STATUS_OPTIONS,
+  PREFERRED_WORK_TYPE_OPTIONS,
+  resolveOptionLabel,
+} from '../../data/youthCatalog';
 import { Profile } from '../../types';
 import { useSavedWorkers } from '../../utils/savedWorkers';
+import { normalizeAreaText, normalizeWorkerName, toBengaliDigits } from '../../utils/bnNormalize';
 import ShareButtons from './ShareButtons';
 import ProfileReviewsSection, { StarRatingDisplay } from './ProfileReviewsSection';
 import BeforeAfterSlider from './BeforeAfterSlider';
@@ -53,11 +64,6 @@ interface WorkerProfileViewProps {
   onClose?: () => void;
   isModal?: boolean;
 }
-
-const toBengaliDigits = (val: string | number): string => {
-  const str = String(val);
-  return str.replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[Number(d)]);
-};
 
 const formatCurrency = (amount: number, isBN: boolean): string => {
   const formatted = amount.toLocaleString('en-IN');
@@ -156,10 +162,19 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
 
   // Active expanded service detail
   const [expandedServiceIdx, setExpandedServiceIdx] = useState<number | null>(0);
+  const [ttsSpeaking, setTtsSpeaking] = useState(false);
 
   useEffect(() => {
     setProfile(initialProfile);
   }, [initialProfile]);
+
+  useEffect(() => {
+    return () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const token = localStorage.getItem('authToken');
@@ -243,6 +258,29 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
     }
   };
 
+  const handleToggleTts = () => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (ttsSpeaking) {
+      window.speechSynthesis.cancel();
+      setTtsSpeaking(false);
+      return;
+    }
+    const textToSpeak =
+      profile.voiceIntroNote?.trim() ||
+      profile.bio?.trim() ||
+      (isBN
+        ? `আমি ${profile.fullName}, ${areaLabel} এলাকায় ${primaryCategoryLabel} হিসেবে কাজ করছি।`
+        : `Hi, I am ${profile.fullName}, a verified ${primaryCategoryLabel} serving ${areaLabel}.`);
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(textToSpeak);
+    utter.lang = isBN ? 'bn-BD' : 'en-US';
+    utter.rate = 0.96;
+    utter.onend = () => setTtsSpeaking(false);
+    utter.onerror = () => setTtsSpeaking(false);
+    setTtsSpeaking(true);
+    window.speechSynthesis.speak(utter);
+  };
+
   const resolveCategoryLabel = (key?: string) => {
     const catKey = key || 'electrician';
     const found = (settings.dynamicCategories || []).find((c) => c.key === catKey);
@@ -272,7 +310,8 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
       ? 'দক্ষ কর্মী / টেকনিশিয়ান'
       : 'Skilled Worker / Technician';
 
-  const areaLabel = profile.serviceArea || profile.thana || profile.district || (isBN ? 'বাংলাদেশ' : 'Bangladesh');
+  const rawAreaLabel = profile.serviceArea || profile.thana || profile.district || (isBN ? 'বাংলাদেশ' : 'Bangladesh');
+  const areaLabel = normalizeAreaText(rawAreaLabel, isBN);
   const locationDisplay = (() => {
     const parts: string[] = [];
     if (profile.serviceArea && profile.serviceArea !== profile.district) {
@@ -281,7 +320,7 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
       parts.push(profile.thana);
     }
     if (profile.district) parts.push(profile.district);
-    if (parts.length > 0) return parts.join(', ');
+    if (parts.length > 0) return normalizeAreaText(parts.join(', '), isBN);
     if (profile.locationIndex !== null && profile.locationIndex !== undefined) {
       return isBN ? LOCATIONS_BN[profile.locationIndex] : LOCATIONS_EN[profile.locationIndex];
     }
@@ -350,6 +389,7 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
   const serviceTags = Array.from(
     new Set([
       primaryCategoryLabel,
+      ...(profile.subCategories || []),
       ...(profile.specialties || []).map((s) => resolveCategoryLabel(s)),
     ])
   ).filter(Boolean);
@@ -368,6 +408,8 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
   const { pct: completeness, missing: missingCompletenessItems } = getCompletenessDetails(profile, isBN);
 
   const isIdentityVerified = Boolean(profile.verification?.nidVerified || profile.verification?.approved);
+  const isReferenceVerified = Boolean(profile.verification?.referenceVerified);
+  const isTrainedBadge = Boolean(profile.verification?.trainedBadge);
   const isSkillVerified = Boolean(profile.verification?.skillVerified);
   const isTrustedWorker = Boolean(profile.verification?.trustedWorker);
   const isPremiumUser = Boolean(profile.verification?.premiumUser || profile.isPremium);
@@ -530,17 +572,55 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
                   <span className="text-slate-800 dark:text-slate-200">{roleDisplayLabel}</span>
                 </div>
 
-                {/* Worker Name */}
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-950 dark:text-white font-bangla tracking-tight leading-tight">
-                  {profile.fullName}
-                </h1>
+                {/* Worker Name + Live Availability */}
+                <div className="flex flex-wrap items-center gap-3">
+                  <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-950 dark:text-white font-bangla tracking-tight leading-tight">
+                    {normalizeWorkerName(profile.fullName, isBN)}
+                  </h1>
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-extrabold font-bangla border ${
+                      profile.availableToday
+                        ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                    }`}
+                  >
+                    <span
+                      className={`w-2 h-2 rounded-full shrink-0 ${
+                        profile.availableToday ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
+                      }`}
+                    />
+                    <span>
+                      {profile.availableToday
+                        ? isBN
+                          ? 'এখন ফ্রি'
+                          : 'Available Now'
+                        : isBN
+                        ? 'কাজে ব্যস্ত / সিডিউল'
+                        : 'Scheduled'}
+                    </span>
+                  </span>
+                </div>
 
-                {/* All 5 Trust & Verification Markers */}
+                {/* All Trust & Verification Markers */}
                 <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-xs font-bold font-bangla pt-0.5">
                   {isIdentityVerified && (
                     <span className="inline-flex items-center gap-1 text-teal-900 dark:text-teal-300">
                       <ShieldCheck className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" />
-                      <span>{isBN ? 'পরিচয় যাচাইকৃত' : 'Identity Verified'}</span>
+                      <span>
+                        {isReferenceVerified
+                          ? isBN
+                            ? 'পরিচয় ও রেফারেন্স যাচাইকৃত'
+                            : 'Identity & Reference Verified'
+                          : isBN
+                          ? 'পরিচয় যাচাইকৃত'
+                          : 'Identity Verified'}
+                      </span>
+                    </span>
+                  )}
+                  {isTrainedBadge && (
+                    <span className="inline-flex items-center gap-1 text-indigo-800 dark:text-indigo-300">
+                      <GraduationCap className="w-4 h-4 text-indigo-700 dark:text-indigo-400 shrink-0" />
+                      <span>{isBN ? 'প্রাথমিক প্রশিক্ষণপ্রাপ্ত (Trained)' : 'Trained Certified'}</span>
                     </span>
                   )}
                   {isSkillVerified && (
@@ -559,12 +639,6 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
                     <span className="inline-flex items-center gap-1 text-amber-950 dark:text-amber-300">
                       <Crown className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                       <span>{isBN ? 'প্রিমিয়াম ইউজার' : 'Premium User'}</span>
-                    </span>
-                  )}
-                  {profile.availableToday && (
-                    <span className="inline-flex items-center gap-1 text-emerald-900 dark:text-emerald-300">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
-                      <span>{isBN ? 'আজই কাজ করেন' : 'Available Today'}</span>
                     </span>
                   )}
                 </div>
@@ -663,8 +737,11 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
                   className="w-full px-5 py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-bold transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer font-bangla shadow-sm"
                 >
                   <MessageSquare className="w-4 h-4 shrink-0" />
-                  <span>{isBN ? 'সরাসরি চ্যাট ও রেট জানুন' : 'Direct Chat & Rate'}</span>
+                  <span>{isBN ? 'সরাসরি চ্যাট ও দর জানুন' : 'Direct Chat & Quote'}</span>
                 </button>
+                <p className="text-[11px] font-semibold text-center text-teal-900 dark:text-teal-300 font-bangla">
+                  {isBN ? 'লগইন বা কোনো ফি ছাড়াই এখনই মেসেজ করুন' : 'Message free now — no login required'}
+                </p>
 
                 <button
                   type="button"
@@ -675,10 +752,10 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
                     });
                     setBookingModalOpen(true);
                   }}
-                  className="w-full px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white text-sm font-bold transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer font-bangla"
+                  className="w-full px-5 py-2.5 rounded-xl border-2 border-teal-700 bg-white hover:bg-teal-50 dark:border-teal-500 dark:bg-gray-850 dark:hover:bg-teal-950/40 text-teal-800 dark:text-teal-300 text-sm font-bold transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer font-bangla"
                 >
                   <CreditCard className="w-4 h-4 shrink-0" />
-                  <span>{isBN ? 'বুকিং ও ক্যাশ/এসক্রো অর্ডার' : 'Book Service (Cash / Escrow)'}</span>
+                  <span>{isBN ? 'বুকিং ও নিরাপদ পেমেন্ট' : 'Book Service (Cash / Online)'}</span>
                 </button>
 
                 {/* Tier 2: Compact Secondary Actions */}
@@ -714,7 +791,7 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
 
               <div className="flex flex-col lg:items-end gap-1">
                 <p className="text-[11px] font-bold text-emerald-900 dark:text-emerald-300 font-bangla lg:text-right">
-                  {isBN ? 'অ্যাডমিন এসক্রো সুরক্ষিত বুকিং ও নিরাপদ ইন-অ্যাপ চ্যাট' : 'Escrow-protected booking & direct in-app chat'}
+                  {isBN ? 'কাজ শেষে পেমেন্ট ও সুরক্ষিত ইন-অ্যাপ চ্যাট' : 'Pay after work & protected in-app chat'}
                 </p>
                 <Link
                   to="/profile?tab=orders"
@@ -1002,6 +1079,131 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
                   (isBN ? 'পরিচিতি তথ্য এখনো যুক্ত করা হয়নি।' : 'No biography provided yet.')}
               </p>
 
+              {(profile.apprenticeMode ||
+                profile.employmentStatus ||
+                (profile.availableShifts && profile.availableShifts.length > 0) ||
+                (profile.ownAssets && profile.ownAssets.length > 0) ||
+                (profile.preferredWorkTypes && profile.preferredWorkTypes.length > 0) ||
+                profile.trainingCenterName) && (
+                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-bangla">
+                  {profile.employmentStatus && (
+                    <div>
+                      <span className="block text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                        {isBN ? 'বর্তমান অবস্থা' : 'Current Status'}
+                      </span>
+                      <span className="font-extrabold text-slate-950 dark:text-white">
+                        {resolveOptionLabel(EMPLOYMENT_STATUS_OPTIONS, profile.employmentStatus, isBN)}
+                      </span>
+                    </div>
+                  )}
+                  {profile.apprenticeMode && (
+                    <div>
+                      <span className="block text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                        {isBN ? 'হেল্পার / শিক্ষানবিশ মোড' : 'Apprentice / Helper Availability'}
+                      </span>
+                      <span className="font-extrabold text-teal-800 dark:text-teal-300">
+                        {isBN
+                          ? `সক্রিয় · ${profile.apprenticeDailyWage || 'দৈনিক ৳৪০০–৳৬০০'}`
+                          : `Active · ${profile.apprenticeDailyWage || '৳400–600/day'}`}
+                      </span>
+                    </div>
+                  )}
+                  {profile.availableShifts && profile.availableShifts.length > 0 && (
+                    <div>
+                      <span className="block text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                        {isBN ? 'কাজের উপযুক্ত শিফট' : 'Available Shifts'}
+                      </span>
+                      <span className="font-bold text-slate-900 dark:text-slate-100">
+                        {profile.availableShifts
+                          .map((s) => resolveOptionLabel(WORK_SHIFT_OPTIONS, s, isBN))
+                          .join(' · ')}
+                      </span>
+                    </div>
+                  )}
+                  {profile.ownAssets && profile.ownAssets.length > 0 && (
+                    <div>
+                      <span className="block text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                        {isBN ? 'নিজস্ব সুবিধা ও যন্ত্রপাতি' : 'Own Gear / Transport'}
+                      </span>
+                      <span className="font-bold text-slate-900 dark:text-slate-100">
+                        {profile.ownAssets
+                          .map((a) => resolveOptionLabel(OWN_ASSET_OPTIONS, a, isBN))
+                          .join(' · ')}
+                      </span>
+                    </div>
+                  )}
+                  {profile.preferredWorkTypes && profile.preferredWorkTypes.length > 0 && (
+                    <div className="sm:col-span-2">
+                      <span className="block text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                        {isBN ? 'পছন্দের কাজের ধরণ' : 'Preferred Work Types'}
+                      </span>
+                      <span className="font-bold text-slate-900 dark:text-slate-100">
+                        {profile.preferredWorkTypes
+                          .map((w) => resolveOptionLabel(PREFERRED_WORK_TYPE_OPTIONS, w, isBN))
+                          .join(' · ')}
+                      </span>
+                    </div>
+                  )}
+                  {profile.trainingCenterName && (
+                    <div className="sm:col-span-2">
+                      <span className="block text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                        {isBN ? 'প্রশিক্ষণ কেন্দ্র / ওস্তাদ' : 'Training Center / Mentor'}
+                      </span>
+                      <span className="font-bold text-slate-900 dark:text-slate-100">
+                        {profile.trainingCenterName}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* 30-Second Worker Voice Intro */}
+              <div className="p-4 rounded-xl bg-teal-50/70 dark:bg-teal-950/25 border border-teal-200 dark:border-teal-800/70 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs sm:text-sm font-extrabold text-teal-950 dark:text-teal-200 font-bangla">
+                    <Mic className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" />
+                    <span>{isBN ? '৩০ সেকেন্ডের ভয়েস পরিচিতি (কাজের ধরন শুনুন)' : '30-Second Voice Introduction'}</span>
+                  </div>
+                  {typeof window !== 'undefined' && 'speechSynthesis' in window && (
+                    <button
+                      type="button"
+                      onClick={handleToggleTts}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer font-bangla whitespace-nowrap ${
+                        ttsSpeaking
+                          ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                          : 'bg-teal-700 hover:bg-teal-800 text-white'
+                      }`}
+                    >
+                      {ttsSpeaking ? <Square className="w-3 h-3 fill-current" /> : <Volume2 className="w-3.5 h-3.5" />}
+                      <span>
+                        {ttsSpeaking
+                          ? isBN
+                            ? 'থামান'
+                            : 'Stop Audio'
+                          : isBN
+                          ? 'ভয়েস পরিচিতি শুনুন'
+                          : 'Listen Voice Summary'}
+                      </span>
+                    </button>
+                  )}
+                </div>
+
+                {profile.voiceIntroAudio && (
+                  <audio
+                    controls
+                    preload="metadata"
+                    src={profile.voiceIntroAudio}
+                    className="w-full h-9 rounded-lg"
+                  />
+                )}
+
+                {profile.voiceIntroNote && (
+                  <p className="text-xs font-medium text-slate-800 dark:text-slate-200 font-bangla italic">
+                    “{profile.voiceIntroNote}”
+                  </p>
+                )}
+              </div>
+
               {/* Meta Information (Join Date, Last Active, Profile Views) */}
               <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs font-bold text-slate-800 dark:text-slate-200 font-bangla tabular-nums">
                 <span>
@@ -1103,8 +1305,8 @@ const WorkerProfileView: React.FC<WorkerProfileViewProps> = ({
                   </li>
                   <li>
                     {isBN
-                      ? 'নিরাপত্তার স্বার্থে চ্যাটে ব্যক্তিগত মোবাইল নম্বর শেয়ার করবেন না—প্রয়োজনে "কল রিকোয়েস্ট" বা "বুক ও পেমেন্ট" ব্যবহার করুন।'
-                      : 'Do not share personal mobile numbers inside chat—use "Call Request" or Admin Escrow booking instead.'}
+                      ? 'প্রথমে ইন-অ্যাপ চ্যাটে কথা বলুন — সম্মত হলেই কল নম্বর শেয়ার পাবেন (স্প্যাম সুরক্ষার জন্য)। প্রয়োজনে নিরাপদ বুকিং ব্যবহার করুন।'
+                      : 'Chat inside the app first — unlock phone numbers once mutually agreed (anti-spam protection), or use protected booking.'}
                   </li>
                 </ul>
               </div>

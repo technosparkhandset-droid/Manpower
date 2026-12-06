@@ -11,6 +11,10 @@ import {
   AlertTriangle,
   Lock,
   CheckCircle2,
+  Camera,
+  Mic,
+  Square,
+  Trash2,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
@@ -23,6 +27,8 @@ import {
 } from '../../context/RealtimeContext';
 import { ChatConversation, ChatMessage } from '../../types';
 import { containsPhoneNumber } from '../../utils/phonePrivacy';
+import { compressImageFile } from '../../utils/imageCompress';
+import { useBanglaVoiceInput } from '../../utils/useBanglaVoiceInput';
 
 interface DirectChatModalProps {
   isOpen: boolean;
@@ -59,6 +65,11 @@ const DirectChatModal: React.FC<DirectChatModalProps> = ({
   const [isPremiumViewer, setIsPremiumViewer] = useState(false);
   const [isAdminViewer, setIsAdminViewer] = useState(false);
   const [text, setText] = useState(initialMessage);
+  const [pendingImage, setPendingImage] = useState<string>('');
+  const [pendingAudio, setPendingAudio] = useState<string>('');
+  const [isRecordingAudio, setIsRecordingAudio] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [photoLightbox, setPhotoLightbox] = useState<string | null>(null);
   const [guestName, setGuestName] = useState(() => ensureGuestIdentity().guestName || '');
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
@@ -69,17 +80,54 @@ const DirectChatModal: React.FC<DirectChatModalProps> = ({
   const [callNotice, setCallNotice] = useState('');
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const recordTimerRef = useRef<number | null>(null);
+  const baseTextBeforeVoiceRef = useRef('');
   const isLoggedIn = Boolean(localStorage.getItem('authToken'));
 
+  const voiceInput = useBanglaVoiceInput({
+    isBN,
+    onTranscript: (spoken) => {
+      const prefix = baseTextBeforeVoiceRef.current.trim();
+      setText(prefix ? `${prefix} ${spoken}` : spoken);
+    },
+  });
+
+  const stopAudioRecording = () => {
+    if (recordTimerRef.current) {
+      window.clearInterval(recordTimerRef.current);
+      recordTimerRef.current = null;
+    }
+    try {
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.stop();
+      }
+    } catch {
+      // ignore stop error
+    }
+    mediaStreamRef.current?.getTracks().forEach((tr) => tr.stop());
+    mediaStreamRef.current = null;
+    setIsRecordingAudio(false);
+    setRecordingSeconds(0);
+  };
+
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      stopAudioRecording();
+      voiceInput.stopListening();
+      return;
+    }
     setInitError('');
     setSendWarning('');
+    setPendingImage('');
+    setPendingAudio('');
     setCallNotice(
       focusCallRequest
         ? isBN
-          ? 'কথা বলতে চাইলে উপরের "কল রিকোয়েস্ট" দিন — কর্মী বা অ্যাডমিন অনুমতি দিলেই নম্বর দেখতে পাবেন।'
-          : 'Click "Call Request" above — phone access unlocks as soon as the worker or Admin approves.'
+          ? 'প্রথমে চ্যাটে দাম ও সময় ঠিক করুন — এরপর উপরের "কল রিকোয়েস্ট" দিয়ে ১ ক্লিকে কল নম্বর আনলক হবে।'
+          : 'Agree on rate & schedule in chat first — then click "Call Request" above to unlock phone numbers.'
         : ''
     );
     if (initialMessage) setText(initialMessage);
@@ -115,6 +163,10 @@ const DirectChatModal: React.FC<DirectChatModalProps> = ({
     };
 
     startOrLoad();
+    return () => {
+      stopAudioRecording();
+      voiceInput.stopListening();
+    };
   }, [isOpen, targetProfileId, targetUserId, targetName, targetSlug, jobId]);
 
   useEffect(() => {
@@ -183,15 +235,105 @@ const DirectChatModal: React.FC<DirectChatModalProps> = ({
     ? otherParticipant?.phone || (targetPhone && !targetPhone.includes('সুরক্ষিত') ? targetPhone : '')
     : '';
 
+  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const compressed = await compressImageFile(file, {
+        maxWidth: 800,
+        maxHeight: 800,
+        quality: 0.72,
+      });
+      setPendingImage(compressed);
+      setSendWarning('');
+    } catch {
+      setSendWarning(isBN ? 'ছবি প্রসেস করা যায়নি।' : 'Could not process image.');
+    }
+  };
+
+  const handleToggleVoiceRecord = async () => {
+    setSendWarning('');
+    if (isRecordingAudio) {
+      stopAudioRecording();
+      return;
+    }
+    if (voiceInput.isListening) {
+      voiceInput.stopListening();
+      return;
+    }
+
+    if (
+      typeof navigator !== 'undefined' &&
+      navigator.mediaDevices?.getUserMedia &&
+      typeof MediaRecorder !== 'undefined'
+    ) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaStreamRef.current = stream;
+        const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+          ? 'audio/webm;codecs=opus'
+          : MediaRecorder.isTypeSupported('audio/webm')
+          ? 'audio/webm'
+          : '';
+        const recorder = mime
+          ? new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 32000 })
+          : new MediaRecorder(stream);
+        const chunks: BlobPart[] = [];
+        recorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+        };
+        recorder.onstop = () => {
+          const blob = new Blob(chunks, { type: mime || 'audio/webm' });
+          if (blob.size > 0 && blob.size <= 460_000) {
+            const reader = new FileReader();
+            reader.onload = () => {
+              if (typeof reader.result === 'string') {
+                setPendingAudio(reader.result);
+              }
+            };
+            reader.readAsDataURL(blob);
+          } else if (blob.size > 460_000) {
+            setSendWarning(
+              isBN ? 'ভয়েস নোট খুব বড় হয়েছে (সর্বোচ্চ ৩০ সেকেন্ড)।' : 'Voice note too large (max 30s).'
+            );
+          }
+        };
+        mediaRecorderRef.current = recorder;
+        recorder.start(250);
+        setIsRecordingAudio(true);
+        setRecordingSeconds(0);
+        recordTimerRef.current = window.setInterval(() => {
+          setRecordingSeconds((sec) => {
+            if (sec >= 29) {
+              stopAudioRecording();
+              return 30;
+            }
+            return sec + 1;
+          });
+        }, 1000);
+        return;
+      } catch {
+        // Fallback smoothly to browser speech-to-text if mic stream fails
+      }
+    }
+
+    baseTextBeforeVoiceRef.current = text;
+    voiceInput.toggleListening();
+  };
+
   const sendMessage = async (customText?: string, messageType: 'text' | 'call_request' = 'text') => {
     const content = (customText ?? text).trim();
-    if (!content || !conversation?.id) return;
+    const imgToSend = customText ? undefined : pendingImage || undefined;
+    const audioToSend = customText ? undefined : pendingAudio || undefined;
 
-    if (messageType !== 'call_request' && containsPhoneNumber(content)) {
+    if ((!content && !imgToSend && !audioToSend) || !conversation?.id) return;
+
+    if (content && messageType !== 'call_request' && containsPhoneNumber(content)) {
       setSendWarning(
         isBN
-          ? 'নিরাপত্তার স্বার্থে চ্যাটে মোবাইল নম্বর দেওয়া নিষেধ। কথা বলতে চাইলে উপরের "কল রিকোয়েস্ট" বাটনে ক্লিক করুন — অ্যাডমিন অনুমতি দিলে নম্বর দেখতে পাবেন।'
-          : 'Sharing phone numbers in chat is disabled for privacy. Click "Call Request" above to request number access from Admin.'
+          ? 'নিরাপদ লেনদেনের জন্য আগে চ্যাটে দাম ও সময় ঠিক করুন, এরপর ১ ক্লিকে কল নম্বর আনলক হবে।'
+          : 'For safe transactions, agree on price & time in chat first — then unlock the phone number in 1 click.'
       );
       return;
     }
@@ -208,7 +350,14 @@ const DirectChatModal: React.FC<DirectChatModalProps> = ({
         headers: getActorHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           text: content,
-          messageType,
+          imageUrl: imgToSend,
+          audioUrl: audioToSend,
+          messageType:
+            messageType === 'call_request'
+              ? 'call_request'
+              : imgToSend || audioToSend
+              ? 'media'
+              : 'text',
           senderNameOverride: !isLoggedIn && guestName.trim() ? guestName.trim() : undefined,
         }),
       });
@@ -225,7 +374,11 @@ const DirectChatModal: React.FC<DirectChatModalProps> = ({
       if (data.conversation) {
         setConversation(data.conversation);
       }
-      if (!customText) setText('');
+      if (!customText) {
+        setText('');
+        setPendingImage('');
+        setPendingAudio('');
+      }
       refreshChats();
     } catch {
       setSendWarning(isBN ? 'নেটওয়ার্ক সমস্যার কারণে মেসেজ পাঠানো ব্যর্থ।' : 'Failed to send message.');
@@ -255,7 +408,7 @@ const DirectChatModal: React.FC<DirectChatModalProps> = ({
         setCallNotice(
           data.message ||
             (isBN
-              ? 'কল রিকোয়েস্ট পাঠানো হয়েছে! কর্মী বা অ্যাডমিন অনুমতি দিলেই সরাসরি কল নম্বর দেখতে পাবেন।'
+              ? 'কল রিকোয়েস্ট পাঠানো হয়েছে! কর্মী বা অ্যাডমিন অনুমতি দিলেই সরাসরি কল নম্বর শেয়ার পাবেন।'
               : 'Call request sent! Phone number unlocks once the worker or Admin approves.')
         );
         refreshChats();
@@ -315,8 +468,8 @@ const DirectChatModal: React.FC<DirectChatModalProps> = ({
               <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
               <span>
                 {isBN
-                  ? 'সুরক্ষিত টু-ওয়ে ইনবক্স চ্যাট (ফোন নম্বর সুরক্ষিত)'
-                  : 'Protected Two-Way In-App Chat'}
+                  ? 'সুরক্ষিত টু-ওয়ে ইনবক্স চ্যাট (ছবি ও ভয়েস সহ)'
+                  : 'Protected Two-Way Chat (Photo & Voice Ready)'}
               </span>
             </p>
           </div>
@@ -351,7 +504,7 @@ const DirectChatModal: React.FC<DirectChatModalProps> = ({
                   type="button"
                   onClick={handleCallRequest}
                   disabled={requestingCall || !conversation}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50 font-bangla"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-teal-600 dark:border-teal-500 bg-white dark:bg-slate-800 text-teal-800 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/40 text-xs font-bold cursor-pointer disabled:opacity-50 font-bangla transition-colors"
                   title={isBN ? 'সরাসরি কথা বলার জন্য কল রিকোয়েস্ট পাঠান' : 'Send Call Request to unlock phone number'}
                 >
                   {requestingCall ? (
@@ -392,8 +545,8 @@ const DirectChatModal: React.FC<DirectChatModalProps> = ({
               <Lock className="w-3 h-3 text-amber-700 dark:text-amber-400 shrink-0" />
               <span>
                 {isBN
-                  ? `এখনই চ্যাটে কথা বলুন · জরুরি কলে হটলাইন: ${settings.contactPhone || '০১৭৩৩-৭৭৭৪৭৩'}`
-                  : `Chat directly now · Urgent Hotline: ${settings.contactPhone || '01733-777473'}`}
+                  ? `ছবি বা ভয়েসে সমস্যা বুঝিয়ে বলুন · জরুরি হটলাইন: ${settings.contactPhone || '০১৭৩৩-৭৭৭৪৭৩'}`
+                  : `Send photo/voice to get exact quote · Hotline: ${settings.contactPhone || '01733-777473'}`}
               </span>
             </span>
           )}
@@ -441,8 +594,8 @@ const DirectChatModal: React.FC<DirectChatModalProps> = ({
             <div className="text-center py-10 space-y-2">
               <p className="text-xs font-bold text-slate-800 dark:text-slate-200 font-bangla">
                 {isBN
-                  ? `${targetName}-কে সরাসরি মেসেজ পাঠিয়ে কথা শুরু করুন।`
-                  : `Send a direct message to start chatting with ${targetName}.`}
+                  ? `${targetName}-কে সরাসরি মেসেজ বা সমস্যার ছবি পাঠিয়ে কথা শুরু করুন।`
+                  : `Send a message or issue photo to start chatting with ${targetName}.`}
               </p>
               <div className="flex flex-wrap justify-center gap-1.5 pt-2">
                 {[
@@ -469,7 +622,7 @@ const DirectChatModal: React.FC<DirectChatModalProps> = ({
                   className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
                 >
                   <div
-                    className={`max-w-[82%] px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-bangla leading-relaxed shadow-xs ${
+                    className={`max-w-[82%] px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-bangla leading-relaxed shadow-xs space-y-2 ${
                       m.messageType === 'call_request'
                         ? 'bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200'
                         : isMine
@@ -478,11 +631,31 @@ const DirectChatModal: React.FC<DirectChatModalProps> = ({
                     }`}
                   >
                     {!isMine && (
-                      <span className="block text-[10px] font-bold text-teal-600 dark:text-teal-400 mb-0.5">
+                      <span className="block text-[10px] font-bold text-teal-600 dark:text-teal-400">
                         {m.senderName}
                       </span>
                     )}
-                    <p className="whitespace-pre-wrap break-words">{m.text}</p>
+                    {m.imageUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setPhotoLightbox(m.imageUrl || null)}
+                        className="block rounded-xl overflow-hidden border border-black/10 dark:border-white/10 cursor-pointer"
+                      >
+                        <img
+                          src={m.imageUrl}
+                          alt={isBN ? 'চ্যাট ছবি' : 'Chat attachment'}
+                          className="max-h-48 w-auto object-cover"
+                        />
+                      </button>
+                    )}
+                    {m.audioUrl && (
+                      <audio
+                        controls
+                        src={m.audioUrl}
+                        className="w-52 sm:w-60 h-9 rounded-lg"
+                      />
+                    )}
+                    {m.text && <p className="whitespace-pre-wrap break-words">{m.text}</p>}
                   </div>
                   <span className="text-[10px] font-medium text-slate-700 dark:text-slate-300 mt-1 px-1 tabular-nums">
                     {new Date(m.createdAt).toLocaleTimeString(isBN ? 'bn-BD' : 'en-US', {
@@ -498,21 +671,25 @@ const DirectChatModal: React.FC<DirectChatModalProps> = ({
         </div>
 
         {/* Inline Non-Breaking Warnings / Call Notice */}
-        {(hasTypedPhone || sendWarning) && (
+        {(hasTypedPhone || sendWarning || voiceInput.voiceError) && (
           <div className="px-4 py-2.5 bg-amber-50 dark:bg-amber-950/40 border-t border-amber-200 dark:border-amber-900/40 flex items-start justify-between gap-2 text-xs text-amber-800 dark:text-amber-200 font-bangla">
             <div className="flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
               <span>
                 {sendWarning ||
+                  voiceInput.voiceError ||
                   (isBN
-                    ? 'চ্যাটে মোবাইল নম্বর লেখা বা শেয়ার করা অনুমোদিত নয়। অনুগ্রহ করে নম্বর মুছে মেসেজ পাঠান অথবা উপরের "কল রিকোয়েস্ট" বাটন ব্যবহার করুন।'
-                    : 'Phone numbers cannot be shared in chat. Please remove the number or click "Call Request" above.')}
+                    ? 'নিরাপদ লেনদেনের জন্য আগে চ্যাটে দাম ও সময় ঠিক করুন, এরপর ১ ক্লিকে কল নম্বর আনলক হবে।'
+                    : 'For safe transactions, agree on price & time in chat first — then unlock the phone number in 1 click.')}
               </span>
             </div>
-            {sendWarning && (
+            {(sendWarning || voiceInput.voiceError) && (
               <button
                 type="button"
-                onClick={() => setSendWarning('')}
+                onClick={() => {
+                  setSendWarning('');
+                  voiceInput.clearVoiceError();
+                }}
                 className="p-0.5 text-amber-700 hover:text-amber-900 shrink-0 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
@@ -530,14 +707,104 @@ const DirectChatModal: React.FC<DirectChatModalProps> = ({
           </div>
         )}
 
+        {/* Attachment Preview Strip */}
+        {(pendingImage || pendingAudio || isRecordingAudio) && (
+          <div className="px-4 py-2 bg-slate-50 dark:bg-slate-900/70 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-3">
+            {isRecordingAudio && (
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-bold font-bangla">
+                <span className="w-2 h-2 rounded-full bg-rose-600 animate-pulse" />
+                <span>
+                  {isBN ? `ভয়েস রেকর্ড হচ্ছে (${recordingSeconds}s)...` : `Recording (${recordingSeconds}s)...`}
+                </span>
+                <button
+                  type="button"
+                  onClick={stopAudioRecording}
+                  className="px-2 py-0.5 rounded bg-rose-600 text-white text-[11px] cursor-pointer"
+                >
+                  {isBN ? 'থামান' : 'Stop'}
+                </button>
+              </div>
+            )}
+            {pendingImage && (
+              <div className="relative inline-flex items-center gap-2 p-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                <img src={pendingImage} alt="Preview" className="w-12 h-12 rounded-lg object-cover" />
+                <button
+                  type="button"
+                  onClick={() => setPendingImage('')}
+                  aria-label="Remove photo"
+                  className="p-1 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+            {pendingAudio && (
+              <div className="inline-flex items-center gap-2 p-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                <audio controls src={pendingAudio} className="h-8 w-44" />
+                <button
+                  type="button"
+                  onClick={() => setPendingAudio('')}
+                  aria-label="Remove voice"
+                  className="p-1 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Composer */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
             sendMessage();
           }}
-          className="p-3 sm:p-4 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-gray-850 flex items-center gap-2"
+          className="p-3 sm:p-4 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-gray-850 flex items-center gap-1.5 sm:gap-2"
         >
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handlePhotoSelect}
+            className="hidden"
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={!conversation}
+            title={isBN ? 'সমস্যার ছবি যোগ করুন' : 'Attach issue photo'}
+            aria-label={isBN ? 'সমস্যার ছবি যোগ করুন' : 'Attach issue photo'}
+            className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-teal-600 hover:text-teal-700 transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+          >
+            <Camera className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={handleToggleVoiceRecord}
+            disabled={!conversation}
+            title={
+              isRecordingAudio || voiceInput.isListening
+                ? isBN
+                  ? 'ভয়েস থামান'
+                  : 'Stop voice'
+                : isBN
+                ? 'ভয়েস নোট পাঠান'
+                : 'Record voice note'
+            }
+            aria-label={isBN ? 'ভয়েস নোট পাঠান' : 'Record voice note'}
+            className={`p-2.5 rounded-xl border transition-colors cursor-pointer shrink-0 disabled:opacity-50 ${
+              isRecordingAudio || voiceInput.isListening
+                ? 'border-rose-500 bg-rose-600 text-white'
+                : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-teal-600 hover:text-teal-700'
+            }`}
+          >
+            {isRecordingAudio || voiceInput.isListening ? (
+              <Square className="w-4 h-4 fill-current" />
+            ) : (
+              <Mic className="w-4 h-4" />
+            )}
+          </button>
           <input
             type="text"
             value={text}
@@ -545,8 +812,8 @@ const DirectChatModal: React.FC<DirectChatModalProps> = ({
               setText(e.target.value);
               if (sendWarning) setSendWarning('');
             }}
-            placeholder={isBN ? 'আপনার মেসেজ লিখুন (ফোন নম্বর ছাড়া)...' : 'Type your message (without phone numbers)...'}
-            className={`flex-1 px-3.5 py-2.5 rounded-xl border bg-slate-50 dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 font-bangla ${
+            placeholder={isBN ? 'মেসেজ লিখুন বা ছবি/ভয়েস দিন...' : 'Type message or attach photo/voice...'}
+            className={`flex-1 min-w-0 px-3 py-2.5 rounded-xl border bg-slate-50 dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 font-bangla ${
               hasTypedPhone
                 ? 'border-amber-400 focus:ring-amber-500'
                 : 'border-slate-200 dark:border-slate-700 focus:ring-teal-600'
@@ -554,14 +821,42 @@ const DirectChatModal: React.FC<DirectChatModalProps> = ({
           />
           <button
             type="submit"
-            disabled={sending || !text.trim() || !conversation || hasTypedPhone}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs sm:text-sm font-semibold transition-colors disabled:opacity-50 cursor-pointer shrink-0 font-bangla"
+            disabled={
+              sending ||
+              (!text.trim() && !pendingImage && !pendingAudio) ||
+              !conversation ||
+              hasTypedPhone
+            }
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs sm:text-sm font-semibold transition-colors disabled:opacity-50 cursor-pointer shrink-0 font-bangla"
           >
             {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-            <span>{isBN ? 'পাঠান' : 'Send'}</span>
+            <span className="hidden sm:inline">{isBN ? 'পাঠান' : 'Send'}</span>
           </button>
         </form>
       </div>
+
+      {photoLightbox && (
+        <div
+          className="fixed inset-0 z-[60] bg-slate-950/85 flex items-center justify-center p-4"
+          onClick={() => setPhotoLightbox(null)}
+        >
+          <div className="relative max-w-2xl w-full" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setPhotoLightbox(null)}
+              className="absolute -top-10 right-0 p-2 rounded-full bg-white/15 text-white hover:bg-white/25 cursor-pointer"
+              aria-label="Close photo"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <img
+              src={photoLightbox}
+              alt={isBN ? 'বড় ছবি' : 'Full photo'}
+              className="w-full max-h-[80vh] object-contain rounded-2xl border border-white/20 bg-slate-900"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 };

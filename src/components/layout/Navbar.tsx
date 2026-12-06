@@ -161,7 +161,7 @@ const Navbar: React.FC = () => {
                 to="/jobs?post=1"
                 className="hidden md:inline-flex items-center px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold transition-colors whitespace-nowrap shrink-0 font-bangla shadow-xs"
               >
-                {isBN ? 'ফ্রি কাজ পোস্ট' : 'Free Job Post'}
+                {isBN ? 'বিনা খরচে দর জানুন' : 'Get Free Quotes'}
               </Link>
 
               {/* Login-free Guest Job & Order Tracker Trigger (Visibly accessible on mobile & desktop) */}
@@ -169,10 +169,10 @@ const Navbar: React.FC = () => {
                 type="button"
                 onClick={() => setTrackerOpen(true)}
                 className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-800 dark:text-slate-200 bg-slate-100/80 dark:bg-slate-800/80 sm:bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer font-bangla"
-                title={isBN ? 'জব বা বুকিং ট্র্যাক করুন' : 'Track Job / Booking'}
+                title={isBN ? 'কাজের আপডেট ও বুকিং দেখুন' : 'View Job & Booking Updates'}
               >
                 <PackageSearch className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" />
-                <span>{isBN ? 'ট্র্যাক' : 'Track'}</span>
+                <span>{isBN ? 'কাজের আপডেট' : 'Job Updates'}</span>
               </button>
 
               {/* Inbox Chat Shortcut */}
@@ -231,7 +231,7 @@ const Navbar: React.FC = () => {
                   </Link>
                   <Link
                     to="/auth?mode=register"
-                    className="px-4 py-2 rounded-lg text-xs font-semibold bg-teal-700 hover:bg-teal-800 text-white transition-colors whitespace-nowrap shrink-0 font-bangla"
+                    className="px-4 py-2 rounded-lg text-xs font-bold border border-teal-700 text-teal-800 hover:bg-teal-50 dark:border-teal-500 dark:text-teal-300 dark:hover:bg-teal-950/40 transition-colors whitespace-nowrap shrink-0 font-bangla"
                   >
                     {isBN ? 'সাইন আপ' : 'Sign Up'}
                   </Link>
@@ -281,7 +281,7 @@ const Navbar: React.FC = () => {
                 className="px-3.5 py-2.5 rounded-xl text-sm font-semibold font-bangla text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 text-left cursor-pointer"
               >
                 <PackageSearch className="w-4 h-4 text-teal-700 dark:text-teal-400" />
-                <span>{isBN ? 'আমার জব / বুকিং ট্র্যাক করুন' : 'Track Job / Booking'}</span>
+                <span>{isBN ? 'কাজের আপডেট ও বুকিং দেখুন' : 'Job & Booking Updates'}</span>
               </button>
 
               {isLoggedIn && (
@@ -289,7 +289,7 @@ const Navbar: React.FC = () => {
                   to="/profile?tab=orders"
                   className="px-3.5 py-2.5 rounded-xl text-sm font-semibold font-bangla text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                 >
-                  {isBN ? 'আমার অর্ডার ও পেমেন্ট' : 'My Orders & Escrow'}
+                  {isBN ? 'আমার অর্ডার ও পেমেন্ট' : 'My Orders & Payments'}
                 </Link>
               )}
 
@@ -297,7 +297,7 @@ const Navbar: React.FC = () => {
                 to="/jobs?post=1"
                 className="px-3.5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold font-bangla text-center"
               >
-                {isBN ? 'ফ্রি কাজ পোস্ট (১ মিনিটে)' : 'Free Job Post (1 Min)'}
+                {isBN ? 'বিনা খরচে দর জানুন (১ মিনিটে)' : 'Get Free Quotes (1 Min)'}
               </Link>
 
               <Link

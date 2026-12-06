@@ -103,6 +103,22 @@
       "passwordHash": "$2b$10$F2PXoVpC/uky14eIzvFAg.ZFjD0gDbNJMis4DyH2rv/W0RdrKAw8G",
       "isActive": true,
       "createdAt": "2026-07-22T15:30:00.000Z"
+    },
+    "usr_12": {
+      "id": "usr_12",
+      "email": "rafi.youth@manpowerhub.com",
+      "role": "worker",
+      "passwordHash": "$2b$10$dUSwmNAS0NwikmzALJVKXOjJ3nwhzJT1ghk1F4RnhmFm/qc/doCGu",
+      "isActive": true,
+      "createdAt": "2026-10-12T09:00:00.000Z"
+    },
+    "usr_13": {
+      "id": "usr_13",
+      "email": "tanvir.parttime@manpowerhub.com",
+      "role": "worker",
+      "passwordHash": "$2b$10$dUSwmNAS0NwikmzALJVKXOjJ3nwhzJT1ghk1F4RnhmFm/qc/doCGu",
+      "isActive": true,
+      "createdAt": "2026-10-18T11:30:00.000Z"
     }
   },
   "profiles": {
@@ -735,10 +751,10 @@
       "profileViews": 491,
       "shareCount": {
         "facebook": 14,
-        "whatsapp": 28,
+        "whatsapp": 29,
         "messenger": 8,
         "native": 5,
-        "total": 55
+        "total": 56
       },
       "isPublic": true,
       "isActive": true,
@@ -1555,6 +1571,209 @@
           }
         }
       ]
+    },
+    "prof_12": {
+      "id": "prof_12",
+      "user": "usr_12",
+      "fullName": "রাফি আহমেদ (শিক্ষার্থী ও শিক্ষানবিশ)",
+      "phone": "01717968098",
+      "age": 21,
+      "gender": "male",
+      "locationIndex": 0,
+      "division": "Khulna",
+      "district": "Kushtia",
+      "thana": "কুষ্টিয়া সদর",
+      "serviceArea": "কুষ্টিয়া সদর ও ভেড়ামারা",
+      "serviceAreasList": [
+        "কুষ্টিয়া সদর",
+        "মজমপুর",
+        "ভেড়ামারা"
+      ],
+      "fullAddress": "মজমপুর গেট, কুষ্টিয়া",
+      "role": "worker",
+      "primaryCategory": "apprentice_helper",
+      "subCategories": [
+        "ইলেকট্রিক্যাল হেল্পার",
+        "এসি টেকনিশিয়ান হেল্পার",
+        "পার্সেল ডেলিভারি"
+      ],
+      "specialties": [
+        "delivery",
+        "electrician"
+      ],
+      "experienceYears": 1,
+      "rating": 4.9,
+      "jobsCompleted": 14,
+      "bio": "কুষ্টিয়া পলিটেকনিকের শিক্ষার্থী। দুপুর ২টার পর থেকে রাত ৯টা পর্যন্ত এবং শুক্র-শনিবার সিনিয়র এসি বা ইলেকট্রিক মিস্ত্রির সাথে হেল্পার/জোগালি হিসেবে কাজ করতে ও শিখতে আগ্রহী। পাশাপাশি নিজস্ব বাইসাইকেলে লোকাল পার্সেল ডেলিভারি করি।",
+      "profilePhoto": "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?q=80&w=200&auto=format&fit=crop",
+      "slug": "rafi-ahmed-apprentice",
+      "verification": {
+        "nidVerified": true,
+        "skillVerified": true,
+        "trustedWorker": false,
+        "premiumUser": false,
+        "referenceVerified": true,
+        "trainedBadge": true,
+        "approved": true,
+        "phoneVerified": true,
+        "approvedAt": "2026-10-14T10:00:00.000Z"
+      },
+      "employmentStatus": "student",
+      "availableShifts": [
+        "afternoon_evening",
+        "weekend_only"
+      ],
+      "ownAssets": [
+        "bicycle",
+        "smartphone"
+      ],
+      "preferredWorkTypes": [
+        "apprentice_learn",
+        "delivery_field"
+      ],
+      "apprenticeMode": true,
+      "apprenticeDailyWage": "৳৪৫০–৳৫৫০ / দিন",
+      "referenceName": "মোঃ কামাল আহমেদ",
+      "referencePhone": "01711000000",
+      "referenceRelation": "father_guardian",
+      "trainingCenterName": "যুব উন্নয়ন অধিদপ্তর (ইলেকট্রিক্যাল বেসিক), কুষ্টিয়া",
+      "trainingCert": "যুব উন্নয়ন অধিদপ্তর প্রাথমিক প্রশিক্ষণ",
+      "profileViews": 145,
+      "shareCount": {
+        "facebook": 8,
+        "whatsapp": 11,
+        "messenger": 4,
+        "native": 2,
+        "total": 25
+      },
+      "isPublic": true,
+      "isActive": true,
+      "isPremium": false,
+      "createdAt": "2026-10-12T09:00:00.000Z",
+      "lastActiveAt": "2026-11-28T14:00:00.000Z",
+      "workMode": "home",
+      "startingPrice": 450,
+      "coverageRadiusKm": 12,
+      "workingHours": "বিকাল ২টা – রাত ৯টা ও শুক্র-শনি",
+      "availableToday": true,
+      "responseTimeText": "দ্রুত উত্তর দেন",
+      "paymentMethods": [
+        "ক্যাশ",
+        "বিকাশ",
+        "নগদ"
+      ],
+      "priceList": [
+        {
+          "service": "মিস্ত্রি সহায়তা / শিক্ষানবিশ (১ দিন)",
+          "priceFrom": 500
+        },
+        {
+          "service": "স্থানীয় পার্সেল / বাজার ডেলিভারি",
+          "priceFrom": 100
+        }
+      ]
+    },
+    "prof_13": {
+      "id": "prof_13",
+      "user": "usr_13",
+      "fullName": "তানভীর হাসান (পার্ট-টাইম ও ইভেন্ট টিম)",
+      "phone": "01644549105",
+      "age": 22,
+      "gender": "male",
+      "locationIndex": 1,
+      "division": "Dhaka",
+      "district": "Dhaka",
+      "thana": "Mirpur",
+      "serviceArea": "মিরপুর, উত্তরা ও ধানমন্ডি",
+      "serviceAreasList": [
+        "মিরপুর-১০",
+        "উত্তরা",
+        "ধানমন্ডি"
+      ],
+      "fullAddress": "মিরপুর ১০, ঢাকা",
+      "role": "worker",
+      "primaryCategory": "event_catering",
+      "subCategories": [
+        "বিয়ে/অনুষ্ঠানের ভলান্টিয়ার",
+        "গেস্ট রিসিপশন",
+        "সেলস অ্যাসিস্ট্যান্ট",
+        "ফেসবুক পেজ মডারেটর"
+      ],
+      "specialties": [
+        "shop_office_support",
+        "digital_micro_work"
+      ],
+      "experienceYears": 1,
+      "rating": 4.8,
+      "jobsCompleted": 19,
+      "bio": "স্নাতক পর্যায়ের শিক্ষার্থী। বিয়ে ও কর্পোরেট ইভেন্টে ভলান্টিয়ার/গেস্ট রিসিপশন, শোরুমে সেলস/স্টক সহায়তা এবং বাসা থেকে স্মার্টফোন/ল্যাপটপে ফেসবুক পেজ মডারেটরের পার্ট-টাইম কাজ করি।",
+      "profilePhoto": "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?q=80&w=200&auto=format&fit=crop",
+      "slug": "tanvir-hasan-parttime",
+      "verification": {
+        "nidVerified": true,
+        "skillVerified": false,
+        "trustedWorker": false,
+        "premiumUser": false,
+        "referenceVerified": true,
+        "trainedBadge": true,
+        "approved": true,
+        "phoneVerified": true,
+        "approvedAt": "2026-10-20T12:00:00.000Z"
+      },
+      "employmentStatus": "student",
+      "availableShifts": [
+        "afternoon_evening",
+        "weekend_only"
+      ],
+      "ownAssets": [
+        "smartphone",
+        "laptop"
+      ],
+      "preferredWorkTypes": [
+        "event_support",
+        "office_showroom"
+      ],
+      "apprenticeMode": false,
+      "referenceName": "জাহিদুল ইসলাম",
+      "referencePhone": "01722000000",
+      "referenceRelation": "elder_sibling",
+      "trainingCenterName": "টিটিসি ডিজিটাল ও অফিস সাপোর্ট ওয়ার্কশপ",
+      "trainingCert": "কম্পিউটার ও কাস্টমার সার্ভিস বেসিক",
+      "profileViews": 190,
+      "shareCount": {
+        "facebook": 10,
+        "whatsapp": 14,
+        "messenger": 3,
+        "native": 5,
+        "total": 32
+      },
+      "isPublic": true,
+      "isActive": true,
+      "isPremium": false,
+      "createdAt": "2026-10-18T11:30:00.000Z",
+      "lastActiveAt": "2026-11-29T16:00:00.000Z",
+      "workMode": "both",
+      "startingPrice": 500,
+      "coverageRadiusKm": 18,
+      "workingHours": "বিকাল ও শুক্র-শনি ফুল ডে",
+      "availableToday": true,
+      "responseTimeText": "১০ মিনিটে উত্তর দেন",
+      "paymentMethods": [
+        "ক্যাশ",
+        "বিকাশ",
+        "নগদ",
+        "রকেট"
+      ],
+      "priceList": [
+        {
+          "service": "ইভেন্ট ভলান্টিয়ার / রিসিপশন (১ দিন)",
+          "priceFrom": 600
+        },
+        {
+          "service": "শোরুম/স্টক পার্ট-টাইম সাপোর্ট",
+          "priceFrom": 500
+        }
+      ]
     }
   },
   "jobs": {
@@ -1589,6 +1808,46 @@
       "postedByName": "এপেক্স ফ্যাশন ভেড়ামারা",
       "createdAt": "2026-06-02T05:33:10.525Z",
       "status": "open"
+    },
+    "job_3": {
+      "id": "job_3",
+      "userId": "usr_5",
+      "title": "শুক্রবারের অনুষ্ঠানে ৫ জন ভলান্টিয়ার ও সার্ভিং কর্মী প্রয়োজন",
+      "description": "কুষ্টিয়া সদর কমিউনিটি সেন্টারে বিয়ের অনুষ্ঠানে অতিথি রিসিপশন ও খাবার পরিবেশনে সহযোগিতার জন্য ৫ জন চটপটে শিক্ষার্থী বা পার্ট-টাইম কর্মী প্রয়োজন। দুপুর ও রাতের খাবার সাথে দেওয়া হবে।",
+      "category": "event_catering",
+      "jobType": "daily_gig",
+      "shiftSlot": "afternoon_evening",
+      "workersNeeded": 5,
+      "durationText": "১ দিন (বিকাল ২টা – রাত ১০টা)",
+      "division": "Khulna",
+      "district": "Kushtia",
+      "serviceArea": "মজমপুর, কুষ্টিয়া সদর",
+      "budget": "দৈনিক ৬০০ টাকা + খাবার",
+      "contactPhone": "01733777473",
+      "contactEmail": "care.pharmacy@manpowerhub.com",
+      "postedByName": "রহমান কমিউনিটি ইভেন্টস",
+      "createdAt": "2026-12-06T18:33:06.525Z",
+      "status": "open"
+    },
+    "job_4": {
+      "id": "job_4",
+      "userId": "usr_6",
+      "title": "এসি সার্ভিসিং ও ইলেকট্রিক কাজে ১ জন শিক্ষানবিশ (হেল্পার) প্রয়োজন",
+      "description": "আমাদের সিনিয়র এসি টেকনিশিয়ানের সাথে কাজ শেখা ও টুলস সহায়তার জন্য একজন তরুণ হেল্পার প্রয়োজন। আগের অভিজ্ঞতা না থাকলেও চলবে, কাজ শেখার আগ্রহ থাকতে হবে।",
+      "category": "apprentice_helper",
+      "jobType": "apprentice_pair",
+      "shiftSlot": "anytime_fulltime",
+      "workersNeeded": 1,
+      "durationText": "দৈনিক / সাপ্তাহিক (কাজ শেখার সুযোগ)",
+      "division": "Khulna",
+      "district": "Kushtia",
+      "serviceArea": "ভেড়ামারা ও কুষ্টিয়া সদর",
+      "budget": "দৈনিক ৫০০ টাকা",
+      "contactPhone": "01717968098",
+      "contactEmail": "acfridge@manpowerhub.com",
+      "postedByName": "এসি ফ্রিজ সার্ভিসিং সেন্টার",
+      "createdAt": "2026-12-06T20:33:06.525Z",
+      "status": "open"
     }
   },
   "analytics": {
@@ -1620,7 +1879,10 @@
       "2026-11-30": 0,
       "2026-12-01": 1,
       "2026-12-02": 12,
-      "2026-12-03": 2
+      "2026-12-03": 2,
+      "2026-12-04": 0,
+      "2026-12-05": 1,
+      "2026-12-06": 41
     },
     "registrations": {
       "2026-05-27": 4,
@@ -1650,11 +1912,18 @@
       "2026-11-30": 0,
       "2026-12-01": 0,
       "2026-12-02": 0,
-      "2026-12-03": 0
+      "2026-12-03": 0,
+      "2026-12-04": 0,
+      "2026-12-05": 0,
+      "2026-12-06": 0
     },
-    "searchQueries": {},
+    "searchQueries": {
+      "ভেড়ামারা": 1
+    },
     "categorySearches": {
-      "land_services": 1
+      "land_services": 1,
+      "pharmacy_medicine": 3,
+      "event_catering": 1
     },
     "dailyUniqueMap": {
       "2026-11-28": [
@@ -1673,18 +1942,26 @@
       "2026-12-03": [
         "127.0.0.1_node",
         "127.0.0.1_"
+      ],
+      "2026-12-05": [
+        "127.0.0.1_curl/7.88.1"
+      ],
+      "2026-12-06": [
+        "103.138.226.19_Mozilla/5.0 (Windows NT ",
+        "127.0.0.1_curl/7.88.1",
+        "127.0.0.1_node"
       ]
     },
     "deviceBreakdown": {
       "Mobile": 1,
-      "Desktop": 19
+      "Desktop": 61
     },
     "browserBreakdown": {
-      "Chrome": 9,
-      "Other": 11
+      "Chrome": 30,
+      "Other": 32
     },
     "countryBreakdown": {
-      "BD": 20
+      "BD": 62
     }
   },
   "outreachLeads": {},
@@ -1694,11 +1971,11 @@
     "brandNameEN": "Manpower Hub",
     "platformBadgeBN": "স্মার্ট ভেরিফায়েড জনবল প্ল্যাটফর্ম ২০২৬",
     "platformBadgeEN": "Smart Verified Manpower Platform 2026",
-    "heroTitleBN": "বাসাবাড়ি ও প্রতিষ্ঠানের জন্য যাচাইকৃত কর্মী খুঁজুন — ০% গ্রাহক ফি",
+    "heroTitleBN": "আপনার এলাকার যাচাইকৃত এসি, ইলেকট্রিক ও প্লাম্বিং কর্মী — কাজ শেষে পেমেন্ট, ০% ফি",
     "heroTitleEN": "Skilled & Smart Team — Right in Your Area",
-    "heroSubtitleBN": "বাংলাদেশের সর্বত্র সকল বিভাগ, জেলা, থানা ও ইউনিয়নের যাচাইকৃত পেশাদার কর্মী, বিশেষজ্ঞ ও ব্যবসায়ীদের সাথে সংযুক্ত হোন।",
+    "heroSubtitleBN": "বাসাবাড়ির মেরামত থেকে কারখানা-অফিসের ঠিকাদারি—কুষ্টিয়া, খুলনা ও ঢাকাসহ সারা দেশে ক্রমবর্ধমান NID-যাচাইকৃত কর্মী নেটওয়ার্ক। নিজে খুঁজতে ঝামেলা লাগছে? ১ মিনিটে সমস্যার কথা জানান — আমরাই সেরা কর্মী মিলিয়ে দেব।",
     "heroSubtitleEN": "Connect with verified professional artisans, specialists, and merchants across every division, district, upazila, and union of Bangladesh.",
-    "heroSubDescBN": "✓ NID যাচাইকৃত · ✓ ০% গ্রাহক ফি · ✓ কাজ শেষে ক্যাশ বা নিরাপদ পেমেন্ট",
+    "heroSubDescBN": "✓ সকাল–রাত ৩০ মিনিটে সাড়া · ✓ ৭–৩০ দিনের সার্ভিস ওয়ারেন্টি · ✓ NID যাচাইকৃত কর্মী",
     "heroSubDescEN": "A safe digital connection hub for local skilled manpower, contractors, and service providers.",
     "missionKickerBN": "আমাদের লক্ষ্য",
     "missionKickerEN": "Our Mission",
@@ -1706,7 +1983,7 @@
     "missionTitleEN": "Bridging Skilled Manpower With the Right Work.",
     "missionBodyBN": "ম্যানপাওয়ার হাব সাধারণ গ্রাহকদের জন্য ০% প্ল্যাটফর্ম ফি-তে কুষ্টিয়াসহ সারা দেশের যাচাইকৃত কর্মীদের সাথে নিরাপদ ডিজিটাল সংযোগ তৈরি করে এবং কাজ শেষে নিরাপদ পেমেন্ট নিশ্চিত করে। পাশাপাশি কারখানা ও কোম্পানির চাহিদা অনুযায়ী বাল্ক ম্যানপাওয়ার ও ঠিকাদারি টিম সরবরাহ করে থাকে।",
     "missionBodyEN": "Manpower Hub is an innovative digital platform connecting verified skilled artisans and employers. We believe utilizing skilled local manpower across Bangladesh drives economic growth through simple, transparent, and secure hiring.",
-    "featuredTitleBN": "আপনার এলাকার দক্ষ কর্মী এখন ডিজিটাল প্ল্যাটফর্মে",
+    "featuredTitleBN": "এখনই কাজের জন্য প্রস্তুত সেরা কর্মীরা",
     "featuredTitleEN": "Skilled Artisans in Your Area Are Now on Digital Platform",
     "featuredSubtitleBN": "আমাদের প্ল্যাটফর্মে থাকা শীর্ষ দক্ষ এবং ভেরিফায়েড কর্মীদের প্রোফাইল দেখুন। সরাসরি যোগাযোগ করে নিয়োগ দিন।",
     "featuredSubtitleEN": "Explore verified profiles of top skilled artisans on our platform. Contact directly and hire with confidence.",
@@ -1724,7 +2001,7 @@
     "supportEmail": "support@manpowerhub.com",
     "hqAddressBN": "প্রধান কার্যালয়: রথপাড়া, ভেড়ামারা উপজেলা, কুষ্টিয়া জেলা।",
     "hqAddressEN": "HQ Office: Rathpara Ward-4, Bheramara, Kushtia, Bangladesh.",
-    "footerTaglineBN": "বাংলাদেশের সর্বত্র সকল বিভাগ, জেলা, থানা ও ইউনিয়নের যাচাইকৃত পেশাদার কর্মী, বিশেষজ্ঞ ও ব্যবসায়ীদের সাথে সংযুক্ত হওয়ার স্মার্ট ডিজিটাল প্ল্যাটফর্ম।",
+    "footerTaglineBN": "কুষ্টিয়া, খুলনা ও ঢাকাসহ সারা দেশে ক্রমবর্ধমান নেটওয়ার্কের যাচাইকৃত পেশাদার কর্মী, বিশেষজ্ঞ ও ঠিকাদারি প্রতিষ্ঠানের সাথে সংযুক্ত হওয়ার নির্ভরযোগ্য ডিজিটাল প্ল্যাটফর্ম।",
     "footerTaglineEN": "Smart Verified Manpower Platform 2026 connecting verified artisans, specialists, and merchants across all divisions, districts, upazilas, and unions of Bangladesh.",
     "footerDisclaimerBN": "এই প্ল্যাটফর্মটি শুধু আপনাকে স্বাধীন কর্মী ও পেশাদারদের সঙ্গে যুক্ত করে। কাজ শুরুর আগে প্রোফাইল ব্যাজ, রিভিউ দেখুন এবং কাজের শর্ত সরাসরি ঠিক করে নিন।",
     "footerDisclaimerEN": "This platform connects you directly with independent artisans and specialists. Please review verification badges, feedback, and work terms before starting.",
@@ -1742,8 +2019,8 @@
       "b2bRatePercent": 8,
       "escrowRatePercent": 5,
       "minContractWorkers": 10,
-      "contractingNoteBN": "সাধারণ গ্রাহকদের জন্য ০% প্ল্যাটফর্ম ফি · কাজ শেষে নিরাপদ পেমেন্ট। বাণিজ্যিক B2B ঠিকাদারি ও এসক্রো প্রজেক্টের ক্ষেত্রে কমিশন কাঠামো প্রযোজ্য।",
-      "contractingNoteEN": "0% platform fee for everyday customers with safe payment after work; structured commission tiers apply to B2B contracting and escrow projects."
+      "contractingNoteBN": "সাধারণ গ্রাহকদের জন্য ০% প্ল্যাটফর্ম ফি · কাজ শেষে নিরাপদ পেমেন্ট। বাণিজ্যিক B2B ঠিকাদারি ও অ্যাডমিন-সুরক্ষিত প্রজেক্টের ক্ষেত্রে কমিশন কাঠামো প্রযোজ্য।",
+      "contractingNoteEN": "0% platform fee for everyday customers with safe payment after work; structured commission tiers apply to B2B contracting and admin-protected projects."
     },
     "pluginsConfig": {
       "enableInAppChat": true,
@@ -1979,20 +2256,23 @@
       },
       {
         "key": "delivery",
-        "labelBN": "ডেলিভারি ম্যান",
-        "labelEN": "Delivery Staff",
+        "labelBN": "ডেলিভারি ও লজিস্টিকস",
+        "labelEN": "Delivery & Logistics",
         "subCategoriesBN": [
-          "রাইডার",
-          "কুরিয়ার",
-          "পণ্য পরিবহন"
+          "পার্সেল ডেলিভারি",
+          "ফুড ডেলিভারি",
+          "বাজার-সদাই পৌঁছে দেওয়া",
+          "কুরিয়ার হেল্পার"
         ],
         "subCategoriesEN": [
-          "Rider",
-          "Courier",
-          "Logistics"
+          "Parcel Delivery",
+          "Food Delivery",
+          "Grocery Drop-off",
+          "Courier Helper"
         ],
         "featuredOnHero": true,
-        "group": "home_logistics"
+        "group": "entry_parttime",
+        "isEntryLevel": true
       },
       {
         "key": "office_support",
@@ -2197,6 +2477,122 @@
           "Corporate Supply"
         ],
         "featuredOnHero": false
+      },
+      {
+        "key": "event_catering",
+        "group": "entry_parttime",
+        "isEntryLevel": true,
+        "labelBN": "ইভেন্ট ও ক্যাটারিং সাপোর্ট",
+        "labelEN": "Event & Catering Support",
+        "subCategoriesBN": [
+          "বিয়ে/অনুষ্ঠানের ভলান্টিয়ার",
+          "ওয়েটার/সার্ভিং টিম",
+          "স্টেজ ও ডেকোরেশন হেল্পার",
+          "গেস্ট রিসিপশন"
+        ],
+        "subCategoriesEN": [
+          "Event Volunteer",
+          "Waiter / Serving Team",
+          "Stage & Decor Helper",
+          "Guest Reception"
+        ],
+        "featuredOnHero": false
+      },
+      {
+        "key": "shop_office_support",
+        "group": "entry_parttime",
+        "isEntryLevel": true,
+        "labelBN": "দোকান, শোরুম ও অফিস সহায়তা",
+        "labelEN": "Shop, Showroom & Office Support",
+        "subCategoriesBN": [
+          "সেলস অ্যাসিস্ট্যান্ট",
+          "স্টক/ইনভেন্টরি হেল্পার",
+          "ডাটা এন্ট্রি অপারেটর",
+          "অফিস পিয়ন/রিসিভিং"
+        ],
+        "subCategoriesEN": [
+          "Sales Assistant",
+          "Stock / Inventory Helper",
+          "Data Entry Operator",
+          "Office Peon / Receiving"
+        ],
+        "featuredOnHero": false
+      },
+      {
+        "key": "personal_care_help",
+        "group": "entry_parttime",
+        "isEntryLevel": true,
+        "labelBN": "গৃহস্থালী ও ব্যক্তিগত সহায়তা",
+        "labelEN": "Household & Personal Help",
+        "subCategoriesBN": [
+          "বয়স্ক বা রোগীর কেয়ারগিভার (সহচর)",
+          "বাচ্চাদের দেখাশোনা",
+          "বাজার ও বিল পরিশোধ সহায়ক"
+        ],
+        "subCategoriesEN": [
+          "Elderly / Patient Companion",
+          "Childcare Assistant",
+          "Grocery & Bill Errands"
+        ],
+        "featuredOnHero": false
+      },
+      {
+        "key": "education_tutoring",
+        "group": "entry_parttime",
+        "isEntryLevel": true,
+        "labelBN": "শিক্ষা ও স্কিল সাপোর্ট",
+        "labelEN": "Education & Skill Support",
+        "subCategoriesBN": [
+          "হোম টিউটর (প্রাথমিক/মাধ্যমিক)",
+          "হাতের লেখা/ড্রয়িং শেখানো",
+          "কম্পিউটার বেসিক শেখানো"
+        ],
+        "subCategoriesEN": [
+          "Home Tutor (Primary/Secondary)",
+          "Handwriting / Drawing",
+          "Basic Computer Coaching"
+        ],
+        "featuredOnHero": false
+      },
+      {
+        "key": "apprentice_helper",
+        "group": "entry_parttime",
+        "isEntryLevel": true,
+        "labelBN": "অ্যাপ্রেন্টিস / শিক্ষানবিশ (হেল্পার)",
+        "labelEN": "Apprentice / Trainee Helper",
+        "subCategoriesBN": [
+          "ইলেকট্রিক্যাল হেল্পার",
+          "এসি টেকনিশিয়ান হেল্পার",
+          "রাজমিস্ত্রি/রংমিস্ত্রি জোগালি",
+          "গাড়ি/বাইক মেকানিক হেল্পার"
+        ],
+        "subCategoriesEN": [
+          "Electrical Helper",
+          "AC Tech Apprentice",
+          "Mason / Painter Assistant",
+          "Auto / Bike Mechanic Helper"
+        ],
+        "featuredOnHero": false
+      },
+      {
+        "key": "digital_micro_work",
+        "group": "entry_parttime",
+        "isEntryLevel": true,
+        "labelBN": "ডিজিটাল ও অনলাইন মাইক্রো-কাজ",
+        "labelEN": "Digital & Online Micro-Work",
+        "subCategoriesBN": [
+          "ফেসবুক পেজ মডারেটর",
+          "প্রোডাক্ট ফটোগ্রাফি (মোবাইল)",
+          "কাস্টমার কল রিসিভিং",
+          "পোস্টার/ক্যানভা ডিজাইন"
+        ],
+        "subCategoriesEN": [
+          "Facebook Page Moderator",
+          "Mobile Product Photography",
+          "Customer Call Handling",
+          "Poster / Canva Design"
+        ],
+        "featuredOnHero": false
       }
     ],
     "popularAreas": [
@@ -2303,9 +2699,9 @@
         "quoteEN": "“Great service quality — arrived on time, inspected the full AC unit, and fixed everything cleanly.”",
         "customer": "সিফাত হোসেন",
         "customerEN": "Sifat Hossan",
-        "category": "এসি সার্ভিসিং",
-        "categoryBN": "এসি সার্ভিসিং",
-        "categoryEN": "AC Servicing",
+        "category": "এসি সার্ভিসিং · ভেড়ামারা · খরচ ৳১,২০০",
+        "categoryBN": "এসি সার্ভিসিং · ভেড়ামারা · খরচ ৳১,২০০",
+        "categoryEN": "AC Servicing · Bheramara · Cost ৳1,200",
         "artisan": "এসি ফ্রিজ সার্ভিসিং সেন্টার",
         "artisanEN": "AC Fridge Servicing Center",
         "query": "category=ac_technician",
@@ -2320,9 +2716,9 @@
         "quoteEN": "“Arrived quickly and fixed the washing machine issue neatly. Polite and professional behavior.”",
         "customer": "নাদিয়া চৌধুরী",
         "customerEN": "Nadia Chowdhury",
-        "category": "ওয়াশিং মেশিন ও এসি",
-        "categoryBN": "ওয়াশিং মেশিন ও এসি",
-        "categoryEN": "Appliance Repair",
+        "category": "ওয়াশিং মেশিন · কুষ্টিয়া সদর · খরচ ৳৯৫০",
+        "categoryBN": "ওয়াশিং মেশিন · কুষ্টিয়া সদর · খরচ ৳৯৫০",
+        "categoryEN": "Appliance Repair · Kushtia Sadar · Cost ৳950",
         "artisan": "MD Al Amin Sarker",
         "artisanEN": "MD Al Amin Sarker",
         "query": "category=ac_technician",
@@ -2337,9 +2733,9 @@
         "quoteEN": "“Works with great care at an affordable rate — finished the job ahead of schedule.”",
         "customer": "মাহমুদুল হাসান",
         "customerEN": "Mahmudul Hasan",
-        "category": "ইলেকট্রিক ও এসি",
-        "categoryBN": "ইলেকট্রিক ও এসি",
-        "categoryEN": "Electrical & AC",
+        "category": "ইলেকট্রিক ও এসি · মিরপুর · খরচ ৳১,৫০০",
+        "categoryBN": "ইলেকট্রিক ও এসি · মিরপুর · খরচ ৳১,৫০০",
+        "categoryEN": "Electrical & AC · Mirpur · Cost ৳1,500",
         "artisan": "Mohammad Shamim",
         "artisanEN": "Mohammad Shamim",
         "query": "category=ac_technician",
@@ -2354,9 +2750,9 @@
         "quoteEN": "“Arrived right on time and serviced the AC thoroughly — very skilled with commercial units.”",
         "customer": "তারিকুল ইসলাম",
         "customerEN": "Tariqul Islam",
-        "category": "এসি সার্ভিসিং",
-        "categoryBN": "এসি সার্ভিসিং",
-        "categoryEN": "AC Servicing",
+        "category": "এসি সার্ভিসিং · ঢাকা উত্তরা · খরচ ৳২,২০০",
+        "categoryBN": "এসি সার্ভিসিং · ঢাকা উত্তরা · খরচ ৳২,২০০",
+        "categoryEN": "AC Servicing · Dhaka Uttara · Cost ৳2,200",
         "artisan": "Ac repairing centre",
         "artisanEN": "Ac repairing centre",
         "query": "category=ac_technician",
@@ -2369,11 +2765,11 @@
         "quote": "“হাউজ ওয়্যারিং ও আইপিএস সংযোগের কাজ পরিচ্ছন্নভাবে এবং ন্যায্য দামে সম্পন্ন করে দিয়েছেন।”",
         "quoteBN": "“হাউজ ওয়্যারিং ও আইপিএস সংযোগের কাজ পরিচ্ছন্নভাবে এবং ন্যায্য দামে সম্পন্ন করে দিয়েছেন।”",
         "quoteEN": "“Completed full house wiring and IPS setup neatly at a fair, transparent price.”",
-        "customer": "কামরুল ইসলাম (খুলনা)",
-        "customerEN": "Kamrul Islam (Khulna)",
-        "category": "ইলেকট্রিক",
-        "categoryBN": "ইলেকট্রিক",
-        "categoryEN": "Electrical",
+        "customer": "কামরুল ইসলাম",
+        "customerEN": "Kamrul Islam",
+        "category": "ইলেকট্রিক · খুলনা সদর · খরচ ৳১,৮০০",
+        "categoryBN": "ইলেকট্রিক · খুলনা সদর · খরচ ৳১,৮০০",
+        "categoryEN": "Electrical · Khulna Sadar · Cost ৳1,800",
         "artisan": "আব্দুর রহিম",
         "artisanEN": "Abdur Rahim",
         "query": "category=electrician",
@@ -2386,11 +2782,11 @@
         "quote": "“বিল্ডিং ড্রয়িং থেকে সাইট সুপারভিশন—প্রতিটি ধাপে নির্ভুল ও দায়িত্বশীল পরামর্শ পেয়েছি।”",
         "quoteBN": "“বিল্ডিং ড্রয়িং থেকে সাইট সুপারভিশন—প্রতিটি ধাপে নির্ভুল ও দায়িত্বশীল পরামর্শ পেয়েছি।”",
         "quoteEN": "“From structural drawing to site supervision, every stage was handled accurately and responsibly.”",
-        "customer": "শহীদুল হক (কুষ্টিয়া)",
-        "customerEN": "Shahidul Haque (Kushtia)",
-        "category": "নির্মাণ ও ইঞ্জিনিয়ারিং",
-        "categoryBN": "নির্মাণ ও ইঞ্জিনিয়ারিং",
-        "categoryEN": "Civil & Construction",
+        "customer": "শহীদুল হক",
+        "customerEN": "Shahidul Haque",
+        "category": "নির্মাণ ও ইঞ্জিনিয়ারিং · কুষ্টিয়া · ভিজিট ৳২,৫০০",
+        "categoryBN": "নির্মাণ ও ইঞ্জিনিয়ারিং · কুষ্টিয়া · ভিজিট ৳২,৫০০",
+        "categoryEN": "Civil & Construction · Kushtia · Visit ৳2,500",
         "artisan": "অমিত কুমার বিশ্বাস",
         "artisanEN": "Amit Kumar Biswas",
         "query": "category=civil_engineer",
@@ -2583,5 +2979,6 @@
       "status": "pending",
       "createdAt": "2026-11-28T01:51:26.578Z"
     }
-  }
+  },
+  "callbackRequests": {}
 }

@@ -87,7 +87,7 @@ const AdminOrdersEscrowPanel: React.FC<AdminOrdersEscrowPanelProps> = ({ isBN = 
         </div>
         <div className="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-indigo-950 text-white border border-slate-800">
           <span className="text-[10px] font-bold uppercase text-indigo-300 block font-bangla">
-            {isBN ? 'এসক্রো হোল্ড (Held)' : 'Escrow Held'}
+            {isBN ? 'নিরাপদ পেমেন্ট হোল্ড' : 'Protected Payment Held'}
           </span>
           <span className="text-lg sm:text-xl font-black tabular-nums mt-0.5 block">
             ৳{escrowHeldTotal.toLocaleString(isBN ? 'bn-BD' : 'en-US')}
@@ -118,12 +118,12 @@ const AdminOrdersEscrowPanel: React.FC<AdminOrdersEscrowPanelProps> = ({ isBN = 
           <div>
             <h3 className="text-sm sm:text-base font-black text-white font-bangla flex items-center gap-2">
               <PackageCheck className="w-5 h-5 text-teal-400 shrink-0" />
-              <span>{isBN ? 'অর্ডার ট্র্যাকিং ও এসক্রো পেমেন্ট কন্ট্রোল' : 'Orders & Escrow Control'}</span>
+              <span>{isBN ? 'অর্ডার ট্র্যাকিং ও পেমেন্ট সুরক্ষা কন্ট্রোল' : 'Orders & Payment Control'}</span>
             </h3>
             <p className="text-xs text-slate-300 font-bangla mt-0.5">
               {isBN
-                ? 'অর্ডার স্ট্যাটাস (Pending → Ongoing → Completed) এবং বিকাশ/নগদ এসক্রো ফান্ড রিলিজ নিয়ন্ত্রণ করুন।'
-                : 'Manage order lifecycle and escrow fund release.'}
+                ? 'অর্ডার স্ট্যাটাস (Pending → Ongoing → Completed) এবং বিকাশ/নগদ পেমেন্ট হোল্ড রিলিজ নিয়ন্ত্রণ করুন।'
+                : 'Manage order lifecycle and protected payment fund release.'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -234,7 +234,7 @@ const AdminOrdersEscrowPanel: React.FC<AdminOrdersEscrowPanelProps> = ({ isBN = 
 
                   <div>
                     <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
-                      {isBN ? 'এসক্রো / পেমেন্ট স্ট্যাটাস' : 'Escrow Status'}
+                      {isBN ? 'পেমেন্ট সুরক্ষা স্ট্যাটাস' : 'Payment Hold Status'}
                     </label>
                     <select
                       value={ord.escrowStatus}
@@ -245,7 +245,7 @@ const AdminOrdersEscrowPanel: React.FC<AdminOrdersEscrowPanelProps> = ({ isBN = 
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold"
                     >
                       <option value="unpaid">Unpaid / Cash</option>
-                      <option value="escrow_held">Escrow Held (অ্যাডমিনের কাছে জমা)</option>
+                      <option value="escrow_held">Payment Held (অ্যাডমিনের কাছে জমা)</option>
                       <option value="released">Released (কর্মীকে পরিশোধিত)</option>
                       <option value="refunded">Refunded (গ্রাহককে ফেরত)</option>
                     </select>
@@ -260,7 +260,7 @@ const AdminOrdersEscrowPanel: React.FC<AdminOrdersEscrowPanelProps> = ({ isBN = 
                         type="text"
                         value={notesMap[ord.id] ?? ''}
                         onChange={(e) => setNotesMap((p) => ({ ...p, [ord.id]: e.target.value }))}
-                        placeholder={isBN ? 'ভেরিফিকেশন বা এসক্রো নোট...' : 'Verification or escrow note...'}
+                        placeholder={isBN ? 'ভেরিফিকেশন বা পেমেন্ট নোট...' : 'Verification or payment note...'}
                         className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
                       />
                     </div>

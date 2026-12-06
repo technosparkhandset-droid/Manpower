@@ -1,14 +1,16 @@
-import React, { useState } from 'react';
-import { Phone, MessageSquare, ShieldCheck, Building2, CheckCircle2, Send, AlertCircle } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Phone, MessageSquare, ShieldCheck, Building2, CheckCircle2, Send, AlertCircle, X, ArrowRight } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useSiteSettings } from '../../context/SiteSettingsContext';
 import { Link } from 'react-router-dom';
 import { groupCategories } from '../../data/categoryCatalog';
+import { toBengaliDigits } from '../../utils/bnNormalize';
 
 const ContactBusiness: React.FC = () => {
   const { isBN } = useLanguage();
   const { settings } = useSiteSettings();
 
+  const [b2bModalOpen, setB2bModalOpen] = useState(false);
   const [companyName, setCompanyName] = useState('');
   const [contactName, setContactName] = useState('');
   const [contactPhone, setContactPhone] = useState('');
@@ -22,14 +24,50 @@ const ContactBusiness: React.FC = () => {
 
   const groupedCats = groupCategories(settings.dynamicCategories);
 
-  const telDigits = (settings.contactPhone || '01733777473')
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const detail = (e as CustomEvent<{ category?: string }>).detail;
+      if (detail?.category) {
+        setTradeCategory(detail.category);
+      }
+      setB2bModalOpen(true);
+    };
+    window.addEventListener('mh-select-b2b-category', handler);
+    return () => window.removeEventListener('mh-select-b2b-category', handler);
+  }, []);
+
+  useEffect(() => {
+    if (!b2bModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setB2bModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [b2bModalOpen]);
+
+  const rawContactPhone = settings.contactPhone || '01733-777473';
+  const telDigits = rawContactPhone
     .replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)))
     .replace(/\D/g, '');
-  const telHref = `tel:+88${telDigits.startsWith('0') ? telDigits : '0' + telDigits}`;
+  const normalizedTel = telDigits.startsWith('0') ? telDigits : `0${telDigits}`;
+  const telHref = `tel:+88${normalizedTel}`;
+  const hotlineDisplay = isBN
+    ? toBengaliDigits(
+        normalizedTel.length === 11
+          ? `+88 ${normalizedTel.slice(0, 5)}-${normalizedTel.slice(5)}`
+          : rawContactPhone
+      )
+    : normalizedTel.length === 11
+    ? `+88 ${normalizedTel.slice(0, 5)}-${normalizedTel.slice(5)}`
+    : rawContactPhone;
+
   const waDigits = (settings.whatsappNumber || '8801717968098').replace(/\D/g, '');
-  const waDisplay = waDigits.startsWith('880')
-    ? `০${waDigits.slice(3, 7)}-${waDigits.slice(7)}`
-    : settings.whatsappNumber;
+  const rawWaDisplay = waDigits.startsWith('880')
+    ? `+88 0${waDigits.slice(3, 7)}-${waDigits.slice(7)}`
+    : waDigits.startsWith('0')
+    ? `+88 ${waDigits.slice(0, 5)}-${waDigits.slice(5)}`
+    : settings.whatsappNumber || '01717-968098';
+  const waDisplay = isBN ? toBengaliDigits(rawWaDisplay) : rawWaDisplay;
 
   const handleB2BSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -83,108 +121,132 @@ const ContactBusiness: React.FC = () => {
 
   return (
     <section
-      className="py-12 bg-gray-50 dark:bg-gray-950 transition-colors duration-300 border-b border-gray-100 dark:border-gray-800"
+      className="py-8 sm:py-10 bg-gray-50 dark:bg-gray-950 transition-colors duration-300 border-b border-gray-100 dark:border-gray-800"
       id="contact-business-section"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-          {/* Left Column: Quick Support + Core Trust Pillars */}
-          <div className="lg:col-span-5 space-y-5">
-            <p className="text-xs font-bold text-teal-800 dark:text-teal-400 font-bangla">
-              {isBN ? 'সহায়তা ও ঠিকাদারি ডেস্ক' : 'Support & Contracting Desk'}
-            </p>
-            <h2 className="text-3xl sm:text-4xl font-black text-slate-950 dark:text-white tracking-tight leading-tight font-bangla">
-              {isBN ? 'আমাদের সাথে যোগাযোগ ও পার্টনারশিপ' : 'Contact & B2B Contracting'}
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 font-semibold leading-relaxed font-bangla">
-              {isBN
-                ? 'গ্রাহকদের জন্য ০% প্ল্যাটফর্ম ফি ও কাজ শেষে নিরাপদ পেমেন্ট, এবং কর্পোরেট প্রতিষ্ঠানের জন্য বাল্ক কর্মী ও ঠিকাদারি সরবরাহ সেবা।'
-                : '0% customer platform fee with safe payment after work, plus bulk skilled manpower contracting for enterprises.'}
-            </p>
-
-            {/* Support cards */}
-            <div className="space-y-3">
-              <a
-                href={telHref}
-                className="flex items-center gap-4 p-4 bg-white dark:bg-gray-850 rounded-2xl border border-gray-200 dark:border-gray-800/80 shadow-xs hover:shadow-md transition-all group"
-              >
-                <div className="p-3 rounded-xl bg-zinc-900 group-hover:bg-teal-700 text-white shrink-0 transition-colors">
-                  <Phone className="w-5 h-5" />
-                </div>
-                <div>
-                  <span className="block text-xs font-bold text-slate-700 dark:text-slate-300 font-bangla">
-                    {isBN ? 'সরাসরি হটলাইন (সকাল ৯টা - রাত ৯টা)' : 'Direct Hotline (9 AM - 9 PM)'}
-                  </span>
-                  <span className="block text-base sm:text-lg font-black text-slate-950 dark:text-white font-mono tracking-wider">
-                    {settings.contactPhone}
-                  </span>
-                </div>
-              </a>
-
-              <a
-                href={`https://wa.me/${waDigits}?text=Hello%20Admin%2C%20I%20am%20contacting%20you%20from%20Manpower%20Hub.`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-4 p-4 bg-white dark:bg-gray-850 rounded-2xl border border-gray-200 dark:border-gray-800/80 shadow-xs hover:shadow-md transition-all group"
-              >
-                <div className="p-3 rounded-xl bg-zinc-900 group-hover:bg-emerald-600 text-white shrink-0 transition-colors">
-                  <MessageSquare className="w-5 h-5" />
-                </div>
-                <div>
-                  <span className="block text-xs font-bold text-slate-700 dark:text-slate-300 font-bangla">
-                    {isBN ? 'হোয়াটসঅ্যাপ সাপোর্ট ডেস্ক' : 'WhatsApp Support Desk'}
-                  </span>
-                  <span className="block text-base sm:text-lg font-black text-slate-950 dark:text-white font-mono tracking-wider">
-                    {waDisplay}
-                  </span>
-                </div>
-              </a>
-            </div>
-
-            {/* Compact Mission & Safety Guarantees */}
-            <div className="p-4 rounded-2xl bg-white dark:bg-gray-850 border border-slate-200 dark:border-gray-800 space-y-2 text-xs text-slate-800 dark:text-slate-200 font-bangla">
-              <div className="flex items-center gap-2 font-bold text-slate-950 dark:text-white">
-                <ShieldCheck className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" />
-                <span>{isBN ? 'নিরাপত্তা ও সেবার নিশ্চয়তা' : 'Trust & Payment Guarantee'}</span>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          {/* Hotline + WhatsApp Compact Cards */}
+          <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <a
+              href={telHref}
+              className="flex items-center gap-4 p-5 bg-white dark:bg-gray-850 rounded-2xl border border-gray-200 dark:border-gray-800/80 shadow-xs hover:shadow-md hover:border-teal-500/60 transition-all group"
+            >
+              <div className="p-3.5 rounded-xl bg-zinc-900 group-hover:bg-teal-700 text-white shrink-0 transition-colors">
+                <Phone className="w-5 h-5" />
               </div>
-              <p className="leading-relaxed">
-                ✓ {isBN ? 'NID যাচাইকৃত কর্মী ও প্রোফাইল ব্যাজ' : 'NID-verified worker profiles'}
-              </p>
-              <p className="leading-relaxed">
-                ✓ {isBN ? 'গ্রাহকের জন্য ০% প্ল্যাটফর্ম ফি · কাজ শেষে নিরাপদ পেমেন্ট' : '0% customer fee · Pay safely after completion'}
-              </p>
-              <p className="leading-relaxed">
-                ✓ {isBN ? 'ফ্যাক্টরি ও প্রজেক্টের জন্য চাহিদামাফিক বাল্ক ঠিকাদারি টিম' : 'Custom bulk contracting teams for factories & builders'}
-              </p>
-            </div>
+              <div className="min-w-0">
+                <span className="block text-xs font-bold text-slate-600 dark:text-slate-300 font-bangla">
+                  {isBN ? 'সরাসরি হটলাইন (সকাল ৯টা – রাত ৯টা)' : 'Direct Hotline (9 AM – 9 PM)'}
+                </span>
+                <span className="block text-base sm:text-lg font-black text-slate-950 dark:text-white tracking-wide font-bangla tabular-nums mt-0.5">
+                  {hotlineDisplay}
+                </span>
+              </div>
+            </a>
+
+            <a
+              href={`https://wa.me/${waDigits}?text=Hello%20Admin%2C%20I%20am%20contacting%20you%20from%20Manpower%20Hub.`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-4 p-5 bg-white dark:bg-gray-850 rounded-2xl border border-gray-200 dark:border-gray-800/80 shadow-xs hover:shadow-md hover:border-emerald-500/60 transition-all group"
+            >
+              <div className="p-3.5 rounded-xl bg-zinc-900 group-hover:bg-emerald-600 text-white shrink-0 transition-colors">
+                <MessageSquare className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <span className="block text-xs font-bold text-slate-600 dark:text-slate-300 font-bangla">
+                  {isBN ? 'হোয়াটসঅ্যাপ সাপোর্ট ডেস্ক' : 'WhatsApp Support Desk'}
+                </span>
+                <span className="block text-base sm:text-lg font-black text-slate-950 dark:text-white tracking-wide font-bangla tabular-nums mt-0.5">
+                  {waDisplay}
+                </span>
+              </div>
+            </a>
           </div>
 
-          {/* Right Column: Interactive Bulk Manpower & Contracting Form */}
-          <div className="lg:col-span-7">
-            <form
-              onSubmit={handleB2BSubmit}
-              className="bg-white dark:bg-gray-850 p-6 sm:p-8 rounded-3xl border border-gray-200 dark:border-gray-800 shadow-lg space-y-4"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 dark:border-gray-800 pb-4">
-                <div>
-                  <div className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase text-teal-700 dark:text-teal-400 font-bangla mb-1">
-                    <Building2 className="w-4 h-4" />
-                    <span>{isBN ? 'ঠিকাদারি ও বাল্ক কর্মী চাহিদা' : 'B2B Contracting & Bulk Supply'}</span>
-                  </div>
-                  <h3 className="text-lg sm:text-xl font-black text-slate-950 dark:text-white font-bangla">
-                    {isBN
-                      ? 'ঠিকাদারি ও বাল্ক কর্মী সাপ্লাই অনুরোধ ফর্ম'
-                      : 'Request Bulk Skilled Workers / Contracting Team'}
-                  </h3>
-                </div>
-                <Link
-                  to="/register?mode=b2b"
-                  className="text-xs font-bold text-teal-700 dark:text-teal-400 hover:underline font-bangla whitespace-nowrap"
-                >
-                  {isBN ? 'টিম সাইজ হিসাব করতে চান? এস্টিমেটর দেখুন →' : 'Need team estimate? Open Estimator →'}
-                </Link>
+          {/* Compact B2B Banner Triggering Pop-up Modal */}
+          <div className="lg:col-span-5 bg-slate-900 dark:bg-gray-850 rounded-2xl border border-slate-800 p-5 text-white flex flex-col justify-between gap-3 shadow-sm">
+            <div>
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-teal-300 font-bangla mb-1">
+                <Building2 className="w-3.5 h-3.5 shrink-0" />
+                <span>{isBN ? 'কর্পোরেট ও ঠিকাদারি ডেস্ক' : 'Corporate & Contracting Desk'}</span>
               </div>
+              <h3 className="text-base sm:text-lg font-bold text-white font-bangla leading-snug">
+                {isBN
+                  ? 'ফ্যাক্টরি বা কনস্ট্রাকশনে একসাথে বেশি কর্মী প্রয়োজন?'
+                  : 'Need Bulk Skilled Workers for a Project?'}
+              </h3>
+              <p className="text-xs text-slate-300 font-bangla mt-1">
+                {isBN
+                  ? '২৪ ঘণ্টার মধ্যে যাচাইকৃত মিস্ত্রি ও লেবার টিমের কোটেশন পান।'
+                  : 'Get a vetted team quotation within 24 hours.'}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setSubmitError('');
+                  setSubmitSuccess('');
+                  setB2bModalOpen(true);
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs sm:text-sm font-bold cursor-pointer font-bangla transition-colors"
+              >
+                <span>
+                  {isBN ? 'বাল্ক কর্মী ও ঠিকাদারি চাহিদা জানান' : 'Request Bulk Team Quote'}
+                </span>
+                <ArrowRight className="w-4 h-4 shrink-0" />
+              </button>
+              <Link
+                to="/register?mode=b2b"
+                className="text-xs font-semibold text-teal-300 hover:underline font-bangla"
+              >
+                {isBN ? 'টিম এস্টিমেটর →' : 'Team Estimator →'}
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
 
+      {/* B2B Bulk Contracting Pop-up Modal */}
+      {b2bModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 backdrop-blur-xs p-4 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="b2b-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setB2bModalOpen(false);
+          }}
+        >
+          <div className="w-full max-w-2xl bg-white dark:bg-gray-850 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden my-auto">
+            <div className="flex items-start justify-between gap-3 px-6 py-4 border-b border-slate-100 dark:border-slate-800">
+              <div>
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase text-teal-700 dark:text-teal-400 font-bangla mb-1">
+                  <Building2 className="w-4 h-4" />
+                  <span>{isBN ? 'ঠিকাদারি ও বাল্ক কর্মী চাহিদা' : 'B2B Contracting & Bulk Supply'}</span>
+                </div>
+                <h3
+                  id="b2b-modal-title"
+                  className="text-lg sm:text-xl font-black text-slate-950 dark:text-white font-bangla"
+                >
+                  {isBN
+                    ? 'ঠিকাদারি ও বাল্ক কর্মী সাপ্লাই অনুরোধ ফর্ম'
+                    : 'Request Bulk Skilled Workers / Contracting Team'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setB2bModalOpen(false)}
+                className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                aria-label={isBN ? 'বন্ধ করুন' : 'Close'}
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleB2BSubmit} className="p-6 space-y-4">
               {submitError && (
                 <div className="flex items-start gap-2 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 font-bangla">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -235,20 +297,20 @@ const ContactBusiness: React.FC = () => {
                     value={contactPhone}
                     onChange={(e) => setContactPhone(e.target.value)}
                     placeholder="017XXXXXXXX"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-600"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-600 tabular-nums"
                   />
                 </div>
 
                 <div>
                   <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1 font-bangla">
-                    {isBN ? 'প্রয়োজনীয় কর্মীর সংখ্যা (কাস্টম টাইপ করুন) *' : 'Required Worker Count (Custom) *'}
+                    {isBN ? 'প্রয়োজনীয় কর্মীর সংখ্যা *' : 'Required Worker Count *'}
                   </label>
                   <input
                     type="number"
                     min={1}
                     value={workerCount}
                     onChange={(e) => setWorkerCount(e.target.value)}
-                    placeholder={isBN ? 'কতজন কর্মী প্রয়োজন লিখুন (যেমন: ১৫ বা ৫০)' : 'Enter exact worker count (e.g. 15 or 80)'}
+                    placeholder={isBN ? 'যেমন: ১৫ বা ৫০' : 'e.g. 15 or 50'}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-600 tabular-nums"
                   />
                 </div>
@@ -330,7 +392,7 @@ const ContactBusiness: React.FC = () => {
             </form>
           </div>
         </div>
-      </div>
+      )}
     </section>
   );
 };

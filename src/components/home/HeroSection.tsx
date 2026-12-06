@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Zap,
@@ -8,8 +8,6 @@ import {
   Laptop,
   Paintbrush,
   Hammer,
-  ChevronDown,
-  ChevronUp,
   PlusCircle,
   ArrowRight,
   HardHat,
@@ -25,25 +23,26 @@ import {
   Building2,
   MapPin,
   LocateFixed,
-  Calculator,
-  Star,
   Home,
+  Wrench,
+  TrendingUp,
+  Mic,
+  Camera,
+  Users,
+  Store,
+  Calendar,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useSiteSettings } from '../../context/SiteSettingsContext';
 import SearchBarWithHistory from '../common/SearchBarWithHistory';
 import { detectNearestDistrict } from '../../utils/geoDistrict';
 import { getServiceEstimate } from '../../data/serviceEstimates';
-import { Profile } from '../../types';
+import { Job } from '../../types';
+import EmergencyCallbackCard from './EmergencyCallbackCard';
 
 interface HeroSectionProps {
   onOpenPostJob: (opts?: { title?: string; category?: string; budget?: string; urgent?: boolean }) => void;
 }
-
-const FALLBACK_AVATARS = [
-  '/src/assets/images/ac_repair_work_1795734826167.jpg',
-  '/src/assets/images/electrical_work_1795734827248.jpg',
-];
 
 const CATEGORY_ICON_MAP: Record<string, { icon: React.ComponentType<{ className?: string }>; accent: string }> = {
   mason: { icon: HardHat, accent: 'text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-950/40' },
@@ -66,47 +65,52 @@ const CATEGORY_ICON_MAP: Record<string, { icon: React.ComponentType<{ className?
   emergency_services: { icon: HeartPulse, accent: 'text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/40' },
   training_development: { icon: GraduationCap, accent: 'text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/40' },
   contractor: { icon: Building2, accent: 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40' },
+  event_catering: { icon: Calendar, accent: 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40' },
+  shop_office_support: { icon: Store, accent: 'text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40' },
+  personal_care_help: { icon: Users, accent: 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40' },
+  education_tutoring: { icon: GraduationCap, accent: 'text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/40' },
+  apprentice_helper: { icon: Wrench, accent: 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40' },
+  digital_micro_work: { icon: Laptop, accent: 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40' },
 };
 
-const QUICK_AREAS = [
-  { bn: 'কুষ্টিয়া সদর', en: 'Kushtia Sadar', query: 'district=Kushtia&search=কুষ্টিয়া' },
-  { bn: 'ঢাকা', en: 'Dhaka', query: 'district=Dhaka' },
-  { bn: 'খুলনা', en: 'Khulna', query: 'district=Khulna' },
+const HERO_DISTRICT_OPTIONS = [
+  { value: '', bn: 'সব এলাকা', en: 'All Areas' },
+  { value: 'Kushtia', bn: 'কুষ্টিয়া', en: 'Kushtia' },
+  { value: 'Dhaka', bn: 'ঢাকা', en: 'Dhaka' },
+  { value: 'Khulna', bn: 'খুলনা', en: 'Khulna' },
+  { value: 'Chattogram', bn: 'চট্টগ্রাম', en: 'Chattogram' },
+  { value: 'Rajshahi', bn: 'রাজশাহী', en: 'Rajshahi' },
+  { value: 'Sylhet', bn: 'সিলেট', en: 'Sylhet' },
+  { value: 'Barishal', bn: 'বরিশাল', en: 'Barishal' },
+  { value: 'Rangpur', bn: 'রংপুর', en: 'Rangpur' },
 ];
 
-const QUICK_RATE_PREVIEWS = [
+const PROBLEM_QUICK_CHIPS = [
   {
-    key: 'ac_technician',
-    labelBN: 'এসি সার্ভিস',
-    labelEN: 'AC Servicing',
-    priceShortBN: '~৳৬০০',
-    priceShortEN: '~৳600',
+    key: 'ac_cooling',
+    category: 'ac_technician',
+    bn: 'এসি ঠান্ডা হচ্ছে না',
+    en: 'AC Not Cooling',
   },
   {
-    key: 'electrician',
-    labelBN: 'ইলেকট্রিক',
-    labelEN: 'Electrical',
-    priceShortBN: '~৳৪০০',
-    priceShortEN: '~৳400',
+    key: 'pipe_leak',
+    category: 'plumber',
+    bn: 'কলের লাইন লিক',
+    en: 'Pipe / Tap Leak',
   },
   {
-    key: 'plumber',
-    labelBN: 'প্লাম্বিং',
-    labelEN: 'Plumbing',
-    priceShortBN: '~৳৪০০',
-    priceShortEN: '~৳400',
+    key: 'short_circuit',
+    category: 'electrician',
+    bn: 'শর্ট সার্কিট/সুইচ',
+    en: 'Short Circuit / Switch',
   },
   {
-    key: 'cleaner',
-    labelBN: 'বাসা ক্লিনিং',
-    labelEN: 'Home Cleaning',
-    priceShortBN: '~৳৫০০',
-    priceShortEN: '~৳500',
+    key: 'fan_motor',
+    category: 'technical_repair',
+    bn: 'ফ্যান/মোটর সমস্যা',
+    en: 'Fan / Motor Repair',
   },
 ];
-
-const toBengaliDigits = (val: string | number): string =>
-  String(val).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[Number(d)]);
 
 const HeroSection: React.FC<HeroSectionProps> = ({ onOpenPostJob }) => {
   const { t, isBN } = useLanguage();
@@ -115,61 +119,48 @@ const HeroSection: React.FC<HeroSectionProps> = ({ onOpenPostJob }) => {
 
   const [roleTab, setRoleTab] = useState<'seeker' | 'worker'>('seeker');
   const [query, setQuery] = useState('');
-  const [showAllCats, setShowAllCats] = useState(false);
-  const [selectedPreviewTrade, setSelectedPreviewTrade] = useState<string>('ac_technician');
+  const [selectedDistrict, setSelectedDistrict] = useState('');
   const [detectingLoc, setDetectingLoc] = useState(false);
   const [locError, setLocError] = useState('');
-  const [previewWorkers, setPreviewWorkers] = useState<Profile[]>([]);
+  const [heroLiveJobs, setHeroLiveJobs] = useState<Job[]>([]);
+  const [callbackHighlighted, setCallbackHighlighted] = useState(false);
+
+  const desktopCallbackPhoneRef = useRef<HTMLInputElement | null>(null);
+  const mobileCallbackPhoneRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    fetch('/api/profiles?limit=25')
+    fetch('/api/jobs?status=open&limit=2')
       .then((r) => r.json())
       .then((data) => {
         if (data?.success && Array.isArray(data.data)) {
-          const all: Profile[] = data.data.filter(
-            (p: Profile) => p.id !== 'prof_admin' && p.slug !== 'system-admin'
-          );
-          const featuredTop3 = new Set((settings.featuredProfileSlugs || []).slice(0, 3));
-          // Exclude FeaturedArtisans' top 3 cards so Hero never duplicates cards right below it
-          const heroPool = all.filter((p) => !featuredTop3.has(p.slug));
-          const source = heroPool.length >= 2 ? heroPool : all;
-
-          const sorted = [...source].sort((a, b) => {
-            const revA = Array.isArray(a.reviews) ? a.reviews.length : 0;
-            const revB = Array.isArray(b.reviews) ? b.reviews.length : 0;
-            if (revA !== revB) return revB - revA;
-            return (b.rating || 0) - (a.rating || 0);
-          });
-
-          // Pick 2 workers from different trade categories when available
-          const picked: Profile[] = [];
-          const usedCats = new Set<string>();
-          for (const w of sorted) {
-            const cat = w.primaryCategory || 'other';
-            if (!usedCats.has(cat)) {
-              picked.push(w);
-              usedCats.add(cat);
-              if (picked.length === 2) break;
-            }
-          }
-          for (const w of sorted) {
-            if (picked.length >= 2) break;
-            if (!picked.some((p) => p.id === w.id)) {
-              picked.push(w);
-            }
-          }
-          setPreviewWorkers(picked);
+          setHeroLiveJobs(data.data.slice(0, 2));
         }
       })
       .catch(() => {});
-  }, [settings.featuredProfileSlugs]);
+  }, []);
 
   const handleRunSearch = (searchText: string) => {
     const trimmed = searchText.trim();
-    if (trimmed) {
-      navigate(`/workers?search=${encodeURIComponent(trimmed)}`);
+    const params = new URLSearchParams();
+    if (selectedDistrict) params.set('district', selectedDistrict);
+    if (trimmed) params.set('search', trimmed);
+    const qs = params.toString();
+    navigate(qs ? `/workers?${qs}` : '/workers');
+  };
+
+  const handleFocusEmergencyCallback = () => {
+    setCallbackHighlighted(true);
+    window.setTimeout(() => setCallbackHighlighted(false), 2400);
+    const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 1024;
+    const targetInput = isDesktop ? desktopCallbackPhoneRef.current : mobileCallbackPhoneRef.current;
+    if (targetInput) {
+      targetInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      window.setTimeout(() => targetInput.focus(), 250);
     } else {
-      navigate('/workers');
+      onOpenPostJob({
+        urgent: true,
+        title: isBN ? 'আজই জরুরি কর্মী প্রয়োজন' : 'Urgent Worker Needed Today',
+      });
     }
   };
 
@@ -199,7 +190,6 @@ const HeroSection: React.FC<HeroSectionProps> = ({ onOpenPostJob }) => {
   };
 
   const allDynamicCategories = settings.dynamicCategories || [];
-  // Show 3 live/top categories + 1 "All Trades" expander = 1 clean compact row (2x2 on mobile)
   const sortedForHero = [...allDynamicCategories].sort((a, b) => {
     const ca = typeof categoryCounts[a.key] === 'number' ? categoryCounts[a.key] : 0;
     const cb = typeof categoryCounts[b.key] === 'number' ? categoryCounts[b.key] : 0;
@@ -207,12 +197,55 @@ const HeroSection: React.FC<HeroSectionProps> = ({ onOpenPostJob }) => {
     return Number(b.featuredOnHero !== false) - Number(a.featuredOnHero !== false);
   });
   const primaryCats = sortedForHero.slice(0, 3);
-  const extraCats = allDynamicCategories.filter((c) => !primaryCats.some((p) => p.key === c.key));
-  const visibleCategories = showAllCats ? allDynamicCategories : primaryCats;
+  const extraCount = Math.max(0, allDynamicCategories.length - primaryCats.length);
+  const visibleCategories = primaryCats;
 
-  const activeRatePreview = getServiceEstimate(selectedPreviewTrade);
-  const activePreviewMeta =
-    QUICK_RATE_PREVIEWS.find((q) => q.key === selectedPreviewTrade) || QUICK_RATE_PREVIEWS[0];
+  const renderQuoteBanner = () => (
+    <div className="bg-amber-50/95 dark:bg-amber-950/30 rounded-2xl border border-amber-200 dark:border-amber-800/70 p-3.5 flex items-center justify-between gap-3">
+      <div className="min-w-0">
+        <p className="text-xs font-extrabold text-slate-950 dark:text-white font-bangla flex items-center gap-1.5 truncate">
+          <Camera className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400 shrink-0" />
+          <Mic className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400 shrink-0" />
+          <span className="truncate">
+            {isBN
+              ? 'সমস্যার ছবি বা ৩০ সেকেন্ডের ভয়েস পাঠান'
+              : 'Send Issue Photo or 30s Voice Note'}
+          </span>
+        </p>
+        <p className="text-[11px] text-slate-700 dark:text-slate-300 font-bangla truncate mt-0.5">
+          {isBN
+            ? '০% গ্রাহক ফি · এলাকার যাচাইকৃত কর্মীরা দর জানাবেন'
+            : '0% customer fee · Local verified pros send quotes'}
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={() => onOpenPostJob()}
+        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold transition-colors whitespace-nowrap shrink-0 cursor-pointer font-bangla shadow-xs"
+      >
+        <PlusCircle className="w-3.5 h-3.5 shrink-0" />
+        <span>{isBN ? 'বিনা খরচে দর জানুন' : 'Snap & Ask'}</span>
+      </button>
+    </div>
+  );
+
+  const areaDropdownPrefix = (
+    <div className="relative flex items-center w-full sm:w-auto">
+      <MapPin className="w-4 h-4 text-teal-700 dark:text-teal-400 absolute left-2.5 pointer-events-none" />
+      <select
+        aria-label={isBN ? 'এলাকা বেছে নিন' : 'Select area'}
+        value={selectedDistrict}
+        onChange={(e) => setSelectedDistrict(e.target.value)}
+        className="w-full sm:w-36 pl-8 pr-6 py-2.5 sm:py-3 bg-slate-50 sm:bg-transparent dark:bg-slate-900 sm:dark:bg-transparent rounded-xl sm:rounded-none text-xs sm:text-sm font-bold text-slate-900 dark:text-white focus:outline-none cursor-pointer font-bangla"
+      >
+        {HERO_DISTRICT_OPTIONS.map((opt) => (
+          <option key={opt.value || 'all'} value={opt.value} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
+            {isBN ? opt.bn : opt.en}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
 
   return (
     <section
@@ -255,13 +288,29 @@ const HeroSection: React.FC<HeroSectionProps> = ({ onOpenPostJob }) => {
             </button>
           </div>
 
-          <div className="hidden sm:flex items-center gap-4 text-xs font-bold font-bangla text-slate-700 dark:text-slate-300">
+          <div className="hidden sm:flex items-center gap-3 text-xs font-bold font-bangla text-slate-700 dark:text-slate-300">
             <Link
               to="/workers?role=worker"
               className="inline-flex items-center gap-1.5 hover:text-teal-700 dark:hover:text-teal-400 transition-colors"
             >
               <Home className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
-              <span>{isBN ? 'বাসাবাড়ির মেরামত (১-২ জন)' : 'Home Repairs (1-2 Pros)'}</span>
+              <span>{isBN ? 'বাসাবাড়ির মেরামত' : 'Home Repairs'}</span>
+            </Link>
+            <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">|</span>
+            <Link
+              to="/workers?entryLevel=true"
+              className="inline-flex items-center gap-1.5 hover:text-teal-700 dark:hover:text-teal-400 transition-colors"
+            >
+              <GraduationCap className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
+              <span>{isBN ? 'পার্ট-টাইম ও শিক্ষার্থী' : 'Part-Time & Youth'}</span>
+            </Link>
+            <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">|</span>
+            <Link
+              to="/jobs?jobType=daily_gig"
+              className="inline-flex items-center gap-1.5 hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors"
+            >
+              <Zap className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>{isBN ? 'দৈনিক কুইক গিগ' : 'Daily Gigs'}</span>
             </Link>
             <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">|</span>
             <Link
@@ -269,19 +318,23 @@ const HeroSection: React.FC<HeroSectionProps> = ({ onOpenPostJob }) => {
               className="inline-flex items-center gap-1.5 hover:text-amber-700 dark:hover:text-amber-400 transition-colors"
             >
               <Building2 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-              <span>{isBN ? 'কারখানা ও প্রজেক্ট ঠিকাদারি (বাল্ক টিম)' : 'Corporate & Bulk Contracting'}</span>
+              <span>{isBN ? 'কারখানা ও ঠিকাদারি' : 'B2B Contracting'}</span>
             </Link>
           </div>
         </div>
 
-        {/* Main Hero Block: 2-Column Proof-First Split for Seeker */}
+        {/* Main Hero Block: Search + 30-Sec Emergency Callback Split */}
         {roleTab === 'seeker' ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-stretch mb-5">
-            {/* Left Column: Value Prop + Search + Location + Quick Rate */}
+            {/* Left Column: Value Prop + Integrated Area+Trade Search + Problem Chips + Quick Controls */}
             <div className="lg:col-span-7 flex flex-col justify-center">
               <p className="text-xs font-bold text-teal-800 dark:text-teal-400 font-bangla mb-1.5 inline-flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 shrink-0" />
-                <span>{isBN ? 'গৃহস্থালী সেবা ও কর্পোরেট ঠিকাদারি · ৬৪ জেলা' : 'Home Services & B2B Contracting · 64 Districts'}</span>
+                <span>
+                  {isBN
+                    ? 'গৃহস্থালী সেবা ও কর্পোরেট ঠিকাদারি · কুষ্টিয়া, খুলনা ও ঢাকাসহ সারা দেশে'
+                    : 'Home Services & B2B Contracting · Growing Across Kushtia, Khulna & Dhaka'}
+                </span>
               </p>
 
               <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-950 dark:text-white tracking-tight leading-snug font-bangla mb-2">
@@ -292,12 +345,13 @@ const HeroSection: React.FC<HeroSectionProps> = ({ onOpenPostJob }) => {
                 {isBN ? settings.heroSubDescBN : settings.heroSubDescEN}
               </p>
 
-              {/* Primary Search Bar */}
+              {/* Primary Search Bar with Integrated Area Selector */}
               <SearchBarWithHistory
                 variant="hero"
                 value={query}
                 onChange={setQuery}
                 onSearch={handleRunSearch}
+                prefixControl={areaDropdownPrefix}
                 placeholder={t('hero.searchPlaceholder')}
                 ariaLabel={isBN ? 'কর্মী বা সেবা অনুসন্ধান করুন' : 'Search workers or services'}
                 className="mb-2.5"
@@ -309,8 +363,26 @@ const HeroSection: React.FC<HeroSectionProps> = ({ onOpenPostJob }) => {
                 }
               />
 
-              {/* Streamlined Location & Urgent Row (Focused, Minimal Decision Fatigue) */}
-              <div className="flex flex-wrap items-center gap-1.5 mb-3.5">
+              {/* Problem-Based Quick Chips ("আমার সমস্যা কী?") */}
+              <div className="flex flex-wrap items-center gap-1.5 mb-3" id="hero-problem-chips">
+                <span className="inline-flex items-center gap-1 text-xs font-extrabold text-slate-800 dark:text-slate-200 font-bangla mr-0.5 whitespace-nowrap">
+                  <Wrench className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400 shrink-0" />
+                  <span>{isBN ? 'আমার সমস্যা কী?' : 'Quick Issue:'}</span>
+                </span>
+                {PROBLEM_QUICK_CHIPS.map((chip) => (
+                  <button
+                    key={chip.key}
+                    type="button"
+                    onClick={() => navigate(`/workers?category=${encodeURIComponent(chip.category)}`)}
+                    className="px-2.5 py-1 rounded-lg bg-teal-50/90 dark:bg-teal-950/40 border border-teal-200/80 dark:border-teal-800 hover:border-teal-600 hover:bg-teal-100 dark:hover:bg-teal-900/50 text-xs font-semibold text-teal-900 dark:text-teal-200 transition-colors cursor-pointer font-bangla whitespace-nowrap"
+                  >
+                    {isBN ? chip.bn : chip.en}
+                  </button>
+                ))}
+              </div>
+
+              {/* Streamlined Near-Me & 1-Tap Urgent Callback Row */}
+              <div className="flex flex-wrap items-center gap-2 mb-3.5 lg:mb-0">
                 <button
                   type="button"
                   onClick={handleAutoLocate}
@@ -324,243 +396,165 @@ const HeroSection: React.FC<HeroSectionProps> = ({ onOpenPostJob }) => {
                         ? 'শনাক্ত হচ্ছে...'
                         : 'Locating...'
                       : isBN
-                      ? 'কাছাকাছি এলাকা'
-                      : 'Near Me'}
+                      ? 'কাছাকাছি এলাকা (Auto)'
+                      : 'Near Me (Auto)'}
                   </span>
                 </button>
 
-                {QUICK_AREAS.map((area) => (
-                  <button
-                    key={area.en}
-                    type="button"
-                    onClick={() => navigate(`/workers?${area.query}`)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-gray-850 border border-slate-200 dark:border-slate-700 hover:border-teal-600 text-xs font-semibold text-slate-800 dark:text-slate-200 transition-colors cursor-pointer font-bangla whitespace-nowrap"
-                  >
-                    <MapPin className="w-3 h-3 text-teal-700 dark:text-teal-400" />
-                    <span>{isBN ? area.bn : area.en}</span>
-                  </button>
-                ))}
+                <button
+                  type="button"
+                  onClick={handleFocusEmergencyCallback}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-400 dark:bg-rose-950/40 dark:hover:bg-rose-950/60 dark:text-rose-300 dark:border-rose-700 text-xs font-extrabold transition-colors cursor-pointer font-bangla whitespace-nowrap"
+                >
+                  <Zap className="w-3.5 h-3.5 fill-current text-rose-600 dark:text-rose-400" />
+                  <span>{isBN ? 'জরুরি (আজই ৩০ সেকেন্ডে কলব্যাক)' : 'Urgent (30s Callback)'}</span>
+                </button>
 
                 <button
                   type="button"
-                  onClick={() => navigate('/workers?availableToday=true&urgent=1')}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-colors cursor-pointer font-bangla shadow-xs whitespace-nowrap"
+                  onClick={() => onOpenPostJob()}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-950/30 dark:text-amber-300 dark:border-amber-800 text-xs font-bold transition-colors cursor-pointer font-bangla whitespace-nowrap lg:hidden"
                 >
-                  <Zap className="w-3.5 h-3.5 fill-current" />
-                  <span>{isBN ? 'আজই জরুরি কর্মী' : 'Available Today'}</span>
+                  <Camera className="w-3.5 h-3.5" />
+                  <span>{isBN ? 'ছবি/ভয়েসে দর জানুন' : 'Photo/Voice Quote'}</span>
                 </button>
               </div>
 
               {locError && (
-                <p className="text-xs font-semibold text-rose-700 dark:text-rose-400 font-bangla mb-2.5">
+                <p className="text-xs font-semibold text-rose-700 dark:text-rose-400 font-bangla mt-2">
                   {locError}
                 </p>
               )}
 
-              {/* Compact Quick Rate Preview Strip (Desktop + Expandable on Mobile) */}
-              <div className="p-3 rounded-xl bg-white dark:bg-gray-850 border border-slate-200/90 dark:border-slate-800 shadow-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white font-bangla">
-                    <Calculator className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
-                    {isBN ? 'ভিজিট ও আনুমানিক রেট:' : 'Quick Rate Guide:'}
-                  </span>
-                  <div className="flex flex-wrap items-center gap-1">
-                    {QUICK_RATE_PREVIEWS.map((item) => {
-                      const active = selectedPreviewTrade === item.key;
-                      return (
-                        <button
-                          key={item.key}
-                          type="button"
-                          onClick={() => setSelectedPreviewTrade(item.key)}
-                          className={`px-2 py-1 rounded-lg text-[11px] font-bold font-bangla cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
-                            active
-                              ? 'bg-teal-700 text-white'
-                              : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 hover:bg-teal-50 dark:hover:bg-teal-950/40'
-                          }`}
-                        >
-                          {isBN ? `${item.labelBN} (${item.priceShortBN})` : `${item.labelEN} (${item.priceShortEN})`}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-                <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs font-bangla">
-                  <span className="text-slate-800 dark:text-slate-200 font-semibold tabular-nums">
-                    {isBN
-                      ? `ভিজিট: ${activeRatePreview.visitFeeBN} · কাজ অনুযায়ী: ${activeRatePreview.typicalRangeBN}`
-                      : `Visit: ${activeRatePreview.visitFeeEN} · Typical: ${activeRatePreview.typicalRangeEN}`}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/workers?category=${encodeURIComponent(selectedPreviewTrade)}`)}
-                    className="font-bold text-teal-800 dark:text-teal-400 hover:underline cursor-pointer whitespace-nowrap self-start sm:self-auto"
-                  >
-                    {isBN ? `${activePreviewMeta.labelBN} কর্মী বাছুন →` : `Pick ${activePreviewMeta.labelEN} →`}
-                  </button>
-                </div>
+              {/* Mobile Above-the-Fold 30-Second Callback Card */}
+              <div className="lg:hidden space-y-2.5 mt-3">
+                <EmergencyCallbackCard
+                  highlighted={callbackHighlighted}
+                  phoneInputRef={mobileCallbackPhoneRef}
+                />
+                {renderQuoteBanner()}
               </div>
             </div>
 
-            {/* Right Column: Live Verified Human Proof Cards + Single Amber Post CTA */}
-            <div className="lg:col-span-5 flex flex-col justify-between gap-3">
-              <div className="bg-white dark:bg-gray-850 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs space-y-2.5 flex-1 flex flex-col justify-between">
-                <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
-                  <span className="text-xs font-extrabold text-slate-900 dark:text-white font-bangla">
-                    {isBN ? 'এই মুহূর্তে সক্রিয় যাচাইকৃত কর্মী' : 'Verified Workers Active Now'}
-                  </span>
-                  <Link
-                    to="/workers"
-                    className="text-xs font-bold text-teal-700 dark:text-teal-400 hover:underline font-bangla whitespace-nowrap"
-                  >
-                    {isBN ? 'সবাই দেখুন →' : 'View All →'}
-                  </Link>
-                </div>
-
-                <div className="space-y-2 flex-1">
-                  {previewWorkers.length === 0 ? (
-                    [0, 1].map((idx) => (
-                      <div
-                        key={idx}
-                        className="h-20 rounded-xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-800"
-                      />
-                    ))
-                  ) : (
-                    previewWorkers.map((w, idx) => {
-                      const tradeLabel = t('jobCategories', w.primaryCategory || 'electrician');
-                      const reviewCount = Array.isArray(w.reviews) ? w.reviews.length : 0;
-                      const latestComment = reviewCount > 0 ? w.reviews?.[0]?.comment : '';
-                      const area = [w.serviceArea, w.district].filter(Boolean).join(', ') || (isBN ? 'বাংলাদেশ' : 'BD');
-
-                      return (
-                        <Link
-                          key={w.id}
-                          to={`/workers/${w.slug}`}
-                          className="block p-3 rounded-xl bg-slate-50/80 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 hover:border-teal-600 transition-colors group"
-                        >
-                          <div className="flex items-start gap-3">
-                            <img
-                              src={w.profilePhoto || FALLBACK_AVATARS[idx % FALLBACK_AVATARS.length]}
-                              alt={w.fullName}
-                              referrerPolicy="no-referrer"
-                              onError={(e) => {
-                                (e.currentTarget as HTMLImageElement).src =
-                                  FALLBACK_AVATARS[idx % FALLBACK_AVATARS.length];
-                              }}
-                              className="w-12 h-12 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
-                            />
-                            <div className="min-w-0 flex-1 space-y-1">
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="text-sm font-bold text-slate-950 dark:text-white group-hover:text-teal-700 dark:group-hover:text-teal-400 font-bangla truncate">
-                                  {w.fullName}
-                                </span>
-                                <span className="text-xs font-extrabold text-teal-800 dark:text-teal-400 tabular-nums whitespace-nowrap font-bangla">
-                                  {w.startingPrice
-                                    ? isBN
-                                      ? `৳${toBengaliDigits(w.startingPrice)} থেকে`
-                                      : `৳${w.startingPrice}+`
-                                    : isBN
-                                    ? 'ন্যায্য রেট'
-                                    : 'Fair Rate'}
-                                </span>
-                              </div>
-
-                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300 font-bangla tabular-nums">
-                                <span className="text-teal-800 dark:text-teal-400">{tradeLabel}</span>
-                                <span aria-hidden="true">·</span>
-                                {reviewCount > 0 ? (
-                                  <span className="inline-flex items-center gap-0.5 text-amber-700 dark:text-amber-400 font-bold">
-                                    <Star className="w-3 h-3 fill-current" />
-                                    {isBN ? toBengaliDigits((w.rating || 5).toFixed(1)) : (w.rating || 5).toFixed(1)}
-                                  </span>
-                                ) : (
-                                  <span className="text-emerald-800 dark:text-emerald-400 font-bold">
-                                    {isBN ? 'NID যাচাইকৃত' : 'NID Verified'}
-                                  </span>
-                                )}
-                                <span aria-hidden="true">·</span>
-                                <span className="truncate">{area}</span>
-                              </div>
-
-                              <p className="text-[11px] text-slate-700 dark:text-slate-300 font-bangla truncate">
-                                {latestComment
-                                  ? `“${latestComment}”`
-                                  : isBN
-                                  ? `${toBengaliDigits(w.experienceYears || 1)} বছরের অভিজ্ঞতা · দ্রুত সাড়া`
-                                  : `${w.experienceYears || 1} yrs exp · Quick reply`}
-                              </p>
-                            </div>
-                          </div>
-                        </Link>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-
-              {/* Single Crisp Amber Free Job Post CTA (Distinct Lead-Gen Color) */}
-              <div className="bg-amber-50/90 dark:bg-amber-950/25 rounded-2xl border border-amber-200 dark:border-amber-800/70 p-3.5 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-xs font-extrabold text-slate-950 dark:text-white font-bangla truncate">
-                    {isBN ? 'নিজে খুঁজতে সময় নেই? কাজ লিখে দিন' : 'Need a quick quote? Post your job free'}
-                  </p>
-                  <p className="text-[11px] text-slate-700 dark:text-slate-300 font-bangla truncate">
-                    {isBN ? '০% গ্রাহক ফি · এলাকার কর্মীরাই চ্যাটে জানাবেন' : '0% customer fee · Local workers reply'}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onOpenPostJob()}
-                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold transition-colors whitespace-nowrap shrink-0 cursor-pointer font-bangla shadow-xs"
-                >
-                  <PlusCircle className="w-3.5 h-3.5 shrink-0" />
-                  <span>{isBN ? 'ফ্রি কাজ পোস্ট' : 'Post Free Job'}</span>
-                </button>
-              </div>
+            {/* Desktop Right Column: 30-Sec Emergency Callback + Snap & Ask Banner (Zero Duplicate Worker Grids!) */}
+            <div className="hidden lg:flex lg:col-span-5 flex-col justify-between gap-3">
+              <EmergencyCallbackCard
+                highlighted={callbackHighlighted}
+                phoneInputRef={desktopCallbackPhoneRef}
+              />
+              {renderQuoteBanner()}
             </div>
           </div>
         ) : (
-          <div className="max-w-2xl mx-auto text-center bg-white dark:bg-gray-850 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 mb-5 shadow-xs">
-            <h1 className="text-2xl sm:text-4xl font-bold text-slate-950 dark:text-white tracking-tight font-bangla text-balance mb-3">
-              {isBN
-                ? 'দক্ষ কর্মী বা ঠিকাদারি টিম? কোনো মধ্যস্থতা ফি ছাড়াই কাজ পান'
-                : 'Skilled Worker or Contracting Team? Get Direct Jobs With Zero Fee'}
-            </h1>
-            <p className="text-sm text-slate-800 dark:text-slate-200 font-bangla mb-5">
-              {isBN
-                ? 'বিনা খরচে প্রোফাইল তৈরি করুন, NID যাচাই ব্যাজ নিন এবং সরাসরি গ্রাহক ও কর্পোরেট ঠিকাদারি টিমের কাজের প্রস্তাব পান।'
-                : 'Create your free profile, earn an NID verification badge, and receive direct citizen jobs and corporate contracting offers.'}
-            </p>
-            <div className="flex flex-col items-center gap-3">
-              <button
-                type="button"
-                onClick={() => navigate('/auth?mode=register')}
-                className="inline-flex items-center gap-2 px-7 py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-extrabold transition-colors whitespace-nowrap shrink-0 cursor-pointer font-bangla shadow-sm"
-              >
-                <span>{isBN ? 'বিনা খরচে কর্মী প্রোফাইল খুলুন' : 'Create Free Worker Profile'}</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-              <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs font-bold text-slate-700 dark:text-slate-300 font-bangla">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch mb-5">
+            <div className="lg:col-span-7 bg-white dark:bg-gray-850 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-7 shadow-xs flex flex-col justify-between">
+              <div>
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300 text-xs font-extrabold font-bangla mb-3">
+                  <TrendingUp className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {isBN
+                      ? 'উদাহরণ: সপ্তাহে ৫টি এসি বা ইলেকট্রিক কাজে গড় আয় ৳৬,০০০+'
+                      : 'Example: Earn ৳6,000+/week completing 5 local AC or electrical jobs'}
+                  </span>
+                </div>
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-950 dark:text-white tracking-tight font-bangla text-balance mb-2.5">
+                  {isBN
+                    ? 'দক্ষ কর্মী বা ঠিকাদারি টিম? কোনো মধ্যস্থতা ফি ছাড়াই কাজ পান'
+                    : 'Skilled Worker or Contracting Team? Get Direct Jobs With Zero Fee'}
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 font-bangla mb-5 leading-relaxed">
+                  {isBN
+                    ? 'বিনা খরচে প্রোফাইল তৈরি করুন, NID যাচাই ব্যাজ নিন এবং সরাসরি গ্রাহক ও কর্পোরেট ঠিকাদারি টিমের কাজের প্রস্তাব পান।'
+                    : 'Create your free profile, earn an NID verification badge, and receive direct citizen jobs and corporate contracting offers.'}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
-                  onClick={() => navigate('/jobs')}
-                  className="text-teal-800 dark:text-teal-400 hover:underline cursor-pointer"
+                  onClick={() => navigate('/auth?mode=register')}
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-extrabold transition-colors whitespace-nowrap shrink-0 cursor-pointer font-bangla shadow-sm"
                 >
-                  {isBN ? 'চলমান কাজ দেখুন →' : 'Browse Open Jobs →'}
+                  <span>{isBN ? 'বিনা খরচে কর্মী প্রোফাইল খুলুন' : 'Create Free Worker Profile'}</span>
+                  <ArrowRight className="w-4 h-4" />
                 </button>
-                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={() => navigate('/jobs?jobType=daily_gig')}
+                  className="px-4 py-3 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50/70 dark:bg-emerald-950/30 text-xs sm:text-sm font-bold text-emerald-900 dark:text-emerald-300 hover:border-emerald-600 cursor-pointer font-bangla whitespace-nowrap"
+                >
+                  {isBN ? 'দৈনিক গিগ ও হেল্পার কাজ →' : 'Daily Gigs & Helper Work →'}
+                </button>
                 <button
                   type="button"
                   onClick={() => navigate('/register?mode=b2b')}
-                  className="text-slate-800 dark:text-slate-200 hover:underline cursor-pointer"
+                  className="px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200 hover:border-teal-600 cursor-pointer font-bangla whitespace-nowrap"
                 >
                   {isBN ? 'ঠিকাদারি ও মার্চেন্ট পার্টনার →' : 'B2B Contractor / Merchant →'}
                 </button>
               </div>
             </div>
+
+            {/* 2 Live Open Jobs Preview for Workers */}
+            <div className="lg:col-span-5 bg-white dark:bg-gray-850 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-3">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+                <span className="text-xs font-extrabold text-slate-900 dark:text-white font-bangla">
+                  {isBN ? 'এই মুহূর্তের ২টি চলমান কাজ (প্রস্তাব দিন)' : '2 Live Open Jobs Right Now'}
+                </span>
+                <Link
+                  to="/jobs"
+                  className="text-xs font-bold text-teal-700 dark:text-teal-400 hover:underline font-bangla whitespace-nowrap"
+                >
+                  {isBN ? 'সব কাজ →' : 'All Jobs →'}
+                </Link>
+              </div>
+
+              <div className="space-y-2.5 flex-1">
+                {heroLiveJobs.length === 0 ? (
+                  <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 font-bangla">
+                    {isBN
+                      ? 'জব বোর্ডে নতুন কাজের অনুরোধ আসছে — সরাসরি প্রস্তাব দিতে জব বোর্ড দেখুন।'
+                      : 'Fresh customer jobs arrive here — open the Job Board to submit quotes.'}
+                  </div>
+                ) : (
+                  heroLiveJobs.map((job) => (
+                    <Link
+                      key={job.id}
+                      to="/jobs"
+                      className="block p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 hover:border-teal-600 transition-colors"
+                    >
+                      <div className="flex items-start justify-between gap-2 mb-1">
+                        <span className="text-xs sm:text-sm font-bold text-slate-950 dark:text-white font-bangla line-clamp-1">
+                          {job.title}
+                        </span>
+                        {job.isUrgent && (
+                          <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold shrink-0 font-bangla">
+                            {isBN ? 'জরুরি' : 'Urgent'}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300 font-bangla tabular-nums">
+                        <span className="text-teal-800 dark:text-teal-400 font-bold">{job.budget}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{[job.serviceArea, job.district].filter(Boolean).join(', ')}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{t('jobCategories', job.category)}</span>
+                      </div>
+                    </Link>
+                  ))
+                )}
+              </div>
+
+              <Link
+                to="/jobs"
+                className="w-full py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 font-bangla"
+              >
+                <span>{isBN ? 'জব বোর্ডে কাজের প্রস্তাব পাঠান →' : 'Send Quotes on Job Board →'}</span>
+              </Link>
+            </div>
           </div>
         )}
 
-        {/* Compact Top Service Categories Strip (1 clean row of 4) */}
+        {/* Compact Top Service Categories Strip with Integrated Visit Rates */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           {visibleCategories.map((cat) => {
             const iconMeta = CATEGORY_ICON_MAP[cat.key] || {
@@ -572,6 +566,7 @@ const HeroSection: React.FC<HeroSectionProps> = ({ onOpenPostJob }) => {
               typeof categoryCounts[cat.key] === 'number'
                 ? categoryCounts[cat.key]
                 : cat.badgeCount || 0;
+            const estimate = getServiceEstimate(cat.key);
             const subs = isBN ? cat.subCategoriesBN : cat.subCategoriesEN;
             return (
               <button
@@ -590,49 +585,42 @@ const HeroSection: React.FC<HeroSectionProps> = ({ onOpenPostJob }) => {
                   <span className="block text-xs sm:text-sm font-bold text-slate-950 dark:text-white font-bangla leading-snug truncate">
                     {isBN ? cat.labelBN : cat.labelEN}
                   </span>
-                  <span className="block text-[11px] text-teal-800 dark:text-teal-400 font-bold tabular-nums font-bangla">
+                  <span className="block text-[11px] text-teal-800 dark:text-teal-400 font-bold tabular-nums font-bangla truncate">
                     {displayCount > 0
                       ? isBN
-                        ? `${displayCount.toLocaleString('bn-BD')} জন`
-                        : `${displayCount} pros`
+                        ? `${displayCount.toLocaleString('bn-BD')} জন · ভিজিট ${estimate.visitFeeBN}`
+                        : `${displayCount} pros · Visit ${estimate.visitFeeEN}`
                       : isBN
-                      ? 'উপলব্ধ'
-                      : 'Available'}
+                      ? `ভিজিট ${estimate.visitFeeBN}`
+                      : `Visit ${estimate.visitFeeEN}`}
                   </span>
                 </div>
               </button>
             );
           })}
 
-          {extraCats.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setShowAllCats((prev) => !prev)}
-              className="flex items-center gap-3 p-2.5 sm:p-3 rounded-xl bg-slate-100/80 dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 hover:border-teal-600 text-slate-800 dark:text-slate-200 transition-colors text-left cursor-pointer"
-            >
-              <div className="w-9 h-9 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0">
-                {showAllCats ? (
-                  <ChevronUp className="w-4 h-4 text-teal-700 dark:text-teal-400" />
-                ) : (
-                  <ChevronDown className="w-4 h-4 text-teal-700 dark:text-teal-400" />
-                )}
-              </div>
-              <div className="min-w-0">
-                <span className="block text-xs sm:text-sm font-bold font-bangla truncate">
-                  {showAllCats
-                    ? isBN
-                      ? 'কম দেখুন'
-                      : 'Show Less'
-                    : isBN
-                    ? `আরও ${extraCats.length.toLocaleString('bn-BD')}টি`
-                    : `${extraCats.length} More`}
-                </span>
-                <span className="block text-[11px] text-slate-700 dark:text-slate-300 font-bangla truncate">
-                  {isBN ? 'সকল পেশা ও সেবা' : 'All trades'}
-                </span>
-              </div>
-            </button>
-          )}
+          <Link
+            to="/workers"
+            className="group flex items-center gap-3 p-2.5 sm:p-3 rounded-xl bg-teal-50/80 dark:bg-teal-950/30 border border-dashed border-teal-400/80 dark:border-teal-700 hover:border-teal-600 text-teal-900 dark:text-teal-200 transition-colors text-left"
+          >
+            <div className="w-9 h-9 rounded-xl bg-white dark:bg-slate-800 border border-teal-200 dark:border-teal-800 flex items-center justify-center shrink-0">
+              <ArrowRight className="w-4 h-4 text-teal-700 dark:text-teal-400 group-hover:translate-x-0.5 transition-transform" />
+            </div>
+            <div className="min-w-0">
+              <span className="block text-xs sm:text-sm font-bold font-bangla truncate">
+                {isBN ? 'সব ক্যাটাগরি দেখুন →' : 'All Categories →'}
+              </span>
+              <span className="block text-[11px] text-teal-800 dark:text-teal-300 font-bangla truncate">
+                {extraCount > 0
+                  ? isBN
+                    ? `আরও ${extraCount.toLocaleString('bn-BD')}টি পেশা ও রেট`
+                    : `${extraCount} more trades & rates`
+                  : isBN
+                  ? 'সকল পেশা ও রেট'
+                  : 'All trades & rates'}
+              </span>
+            </div>
+          </Link>
         </div>
       </div>
     </section>

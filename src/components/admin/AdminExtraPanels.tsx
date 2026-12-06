@@ -669,7 +669,7 @@ export const AdminCommissionPanel: React.FC<AdminCommissionPanelProps> = ({
         </div>
         <div className="p-4 rounded-2xl bg-white dark:bg-gray-850 border border-gray-200 dark:border-gray-800">
           <span className="text-[10px] font-bold uppercase text-slate-700 dark:text-slate-300 font-bangla block">
-            {isBN ? `বর্তমান এসক্রো কমিশন (${cfg.escrowRatePercent}%)` : `Escrow Commission (${cfg.escrowRatePercent}%)`}
+            {isBN ? `পেমেন্ট সুরক্ষা কমিশন (${cfg.escrowRatePercent}%)` : `Protected Booking Commission (${cfg.escrowRatePercent}%)`}
           </span>
           <span className="text-xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums mt-0.5 block">
             ৳{estimatedEscrowCommission.toLocaleString('en-US')}
@@ -741,7 +741,7 @@ export const AdminCommissionPanel: React.FC<AdminCommissionPanelProps> = ({
           </div>
           <div>
             <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1 font-bangla">
-              অর্ডার/এসক্রো প্ল্যাটফর্ম ফি (%) — সাধারণ গ্রাহকদের জন্য ০%
+              অর্ডার / পেমেন্ট সুরক্ষা ফি (%) — সাধারণ গ্রাহকদের জন্য ০%
             </label>
             <input
               type="number"

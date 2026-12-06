@@ -21,11 +21,11 @@ export const translations: Record<string, any> = {
   hero: {
     title:    { BN: 'দক্ষ কর্মী ও স্মার্ট টিম — এখন আপনার এলাকাতেই', EN: 'Skilled Workers & Smart Teams — Right in Your Area' },
     subtitle: {
-      BN: 'কুষ্টিয়াসহ বাংলাদেশের ৬৪ জেলার বিভাগ, জেলা, থানা ও ইউনিয়নের যাচাইকৃত কর্মী, বিশেষজ্ঞ, মার্চেন্ট ও ঠিকাদারদের সাথে সংযুক্ত হোন।',
-      EN: 'Connect with verified skilled workers, specialists, merchants, and contractors across Kushtia and all 64 districts of Bangladesh.',
+      BN: 'কুষ্টিয়া, খুলনা ও ঢাকাসহ সারা দেশে ক্রমবর্ধমান নেটওয়ার্কের যাচাইকৃত কর্মী, বিশেষজ্ঞ, মার্চেন্ট ও ঠিকাদারদের সাথে সংযুক্ত হোন। এলাকায় কর্মী না পেলে ১ ক্লিকে আমরাই ব্যবস্থা করে দেই।',
+      EN: 'Connect with verified skilled workers, specialists, merchants, and contractors across Kushtia, Khulna, Dhaka & growing hubs nationwide.',
     },
-    searchPlaceholder: { BN: 'ইলেকট্রিশিয়ান, ওয়েল্ডিং, এসি টেকনিশিয়ান, ডাক্তার, ঠিকাদার...', EN: 'Search electrician, welding, AC tech, doctor, contractor...' },
-    searchBtn:          { BN: 'খুঁজুন',                      EN: 'Search' },
+    searchPlaceholder: { BN: 'এসি টেকনিশিয়ান, ইলেকট্রিশিয়ান, প্লাম্বার, রাজমিস্ত্রি বা ঠিকাদার...', EN: 'AC Technician, Electrician, Plumber, Mason or Contractor...' },
+    searchBtn:          { BN: 'কর্মী খুঁজুন',                 EN: 'Find Workers' },
     statsWorkers:       { BN: 'যাচাইকৃত কর্মী',              EN: 'Verified Workers' },
     statsEmployers:     { BN: 'নিয়োগকারী ও ঠিকাদার',       EN: 'Employers & Contractors' },
     statsJobs:          { BN: 'সম্পন্ন কাজ',                 EN: 'Jobs Completed' },
@@ -137,7 +137,6 @@ export const translations: Record<string, any> = {
     painter:              { BN: 'পেন্টিং ও ডেকোরেশন (রং মিস্ত্রি)', EN: 'Painting & Decor' },
     security_guard:       { BN: 'নিরাপত্তা কর্মী (গার্ড, কনস্টেবল)', EN: 'Security Staff (Guard & Patrol)' },
     gardener:             { BN: 'কৃষি ও বাগান (মালী, কৃষি শ্রমিক)', EN: 'Agro & Gardening' },
-    delivery:             { BN: 'ডেলিভারি ম্যান (রাইডার, কুরিয়ার)', EN: 'Delivery Staff (Rider & Courier)' },
     office_support:       { BN: 'অফিস সাপোর্ট (আইটি, সিকিউরিটি)',   EN: 'Office Support (IT & Security)' },
     emergency_services:   { BN: 'জরুরী সেবা (রক্ত, অক্সিজেন)',       EN: 'Emergency Services (Blood, Oxygen)' },
     training_development: { BN: 'প্রশিক্ষণ ও উন্নয়ন (ট্রেনিং সেন্টার)', EN: 'Training & Development Center' },
@@ -157,8 +156,14 @@ export const translations: Record<string, any> = {
     photography:          { BN: 'ফটোগ্রাফি ও ইভেন্ট কভারেজ',       EN: 'Photography & Media' },
     computer_it:          { BN: 'কম্পিউটার, অ্যাপ ও ডিজিটাল সেবা', EN: 'Computer, App & IT Support' },
     healthcare:           { BN: 'নার্সিং ও মেডিকেল কেয়ার',         EN: 'Healthcare & Nursing' },
-    education_tutoring:   { BN: 'গৃহ শিক্ষক ও কোচিং টিউটর',       EN: 'Home Academic Tutor' },
+    education_tutoring:   { BN: 'শিক্ষা ও স্কিল সাপোর্ট',       EN: 'Education & Skill Support' },
+    delivery:             { BN: 'ডেলিভারি ও লজিস্টিকস',          EN: 'Delivery & Logistics' },
     delivery_logistics:   { BN: 'ডেলিভারি ও কুরিয়ার সার্ভিস',      EN: 'Delivery & Courier Logistics' },
+    event_catering:       { BN: 'ইভেন্ট ও ক্যাটারিং সাপোর্ট',     EN: 'Event & Catering Support' },
+    shop_office_support:  { BN: 'দোকান, শোরুম ও অফিস সহায়তা',     EN: 'Shop, Showroom & Office Support' },
+    personal_care_help:   { BN: 'গৃহস্থালী ও ব্যক্তিগত সহায়তা',   EN: 'Household & Personal Help' },
+    apprentice_helper:    { BN: 'অ্যাপ্রেন্টিস / শিক্ষানবিশ (হেল্পার)', EN: 'Apprentice / Trainee Helper' },
+    digital_micro_work:   { BN: 'ডিজিটাল ও অনলাইন মাইক্রো-কাজ',  EN: 'Digital & Online Micro-Work' },
     grocery_retail:       { BN: 'মুদি ও নিত্যপণ্য',                EN: 'Grocery Retail & Goods' },
     pharmacy_medicine:    { BN: 'ফার্মেসী ও মেডিসিন',              EN: 'Pharmacy & Drug Store' },
     hardware_service_center: { BN: 'বাণিজ্যিক হাব ও সার্ভিস সেন্টার', EN: 'Commercial Hub & Service Center' },
@@ -177,8 +182,8 @@ export const translations: Record<string, any> = {
   // ── Footer ────────────────────────────────────────────────────────────────────
   footer: {
     tagline: {
-      BN: 'কুষ্টিয়াসহ বাংলাদেশের ৬৪ জেলার বিভাগ, জেলা, থানা ও ইউনিয়নের যাচাইকৃত পেশাদার কর্মী, বিশেষজ্ঞ ও ব্যবসায়িক ঠিকাদারি প্রতিষ্ঠানের সাথে সংযুক্ত হওয়ার স্মার্ট ডিজিটাল প্ল্যাটফর্ম।',
-      EN: 'Smart Verified Manpower Platform 2026 connecting verified workers, specialists, merchants, and B2B contractors across Bangladesh.',
+      BN: 'কুষ্টিয়া, খুলনা ও ঢাকাসহ সারা দেশে ক্রমবর্ধমান নেটওয়ার্কের যাচাইকৃত পেশাদার কর্মী, বিশেষজ্ঞ ও ব্যবসায়িক ঠিকাদারি প্রতিষ্ঠানের সাথে সংযুক্ত হওয়ার স্মার্ট ডিজিটাল প্ল্যাটফর্ম।',
+      EN: 'Smart Verified Manpower Platform 2026 connecting verified workers, specialists, merchants, and B2B contractors across growing hubs in Bangladesh.',
     },
     office: {
       BN: 'প্রধান কার্যালয়: রথপাড়া, ভেড়ামারা উপজেলা, কুষ্টিয়া জেলা।',
@@ -195,7 +200,7 @@ export const translations: Record<string, any> = {
   // ── Worker List Page ──────────────────────────────────────────────────────────
   workerList: {
     title:       { BN: 'আপনার এলাকার যাচাইকৃত কর্মীদের তালিকা', EN: 'Verified Workers & Specialists Directory' },
-    subtitle:    { BN: 'কুষ্টিয়া ও বাংলাদেশের ৬৪ জেলার বিভাগ, জেলা, থানা ও ইউনিয়নের যাচাইকৃত পেশাদার কর্মী, বিশেষজ্ঞ ও ঠিকাদারদের সাথে সরাসরি সংযুক্ত হোন', EN: 'Browse and contact verified workers, specialists & contractors nationwide' },
+    subtitle:    { BN: 'কুষ্টিয়া, খুলনা ও ঢাকাসহ ক্রমবর্ধমান নেটওয়ার্কের যাচাইকৃত পেশাদার কর্মী, বিশেষজ্ঞ ও ঠিকাদারদের সাথে সরাসরি সংযুক্ত হোন (এলাকায় না পেলে ১ ক্লিকে কলব্যাক অনুরোধ পাঠান)', EN: 'Browse and contact verified workers, specialists & contractors across our growing network' },
     filterRole:  { BN: 'মূল প্রকার',               EN: 'Filter Profile Class' },
     filterCat:   { BN: 'দক্ষতা বিভাগ',            EN: 'Filter by Skillset' },
     filterArea:  { BN: 'থানা ও এলাকা',             EN: 'Filter by Upazila (Area)' },

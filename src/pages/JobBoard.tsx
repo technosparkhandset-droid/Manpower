@@ -19,9 +19,14 @@ import {
   FileText,
   Zap,
   PackageSearch,
+  Volume2,
+  Clock,
+  Users,
+  GraduationCap,
 } from 'lucide-react';
 import { BANGLADESH_LOCATIONS, DIVISIONS_LIST } from '../data/bangladeshData';
 import { groupCategories, normalizeCategoriesList } from '../data/categoryCatalog';
+import { WORK_SHIFT_OPTIONS, resolveOptionLabel } from '../data/youthCatalog';
 import { JobCardSkeleton } from '../components/common/Skeleton';
 import SearchBarWithHistory from '../components/common/SearchBarWithHistory';
 import GuestTrackerModal from '../components/common/GuestTrackerModal';
@@ -52,6 +57,7 @@ const JobBoard: React.FC = () => {
   const [error, setError] = useState('');
   const [postModalOpen, setPostModalOpen] = useState(false);
   const [trackerOpen, setTrackerOpen] = useState(false);
+  const [previewPhoto, setPreviewPhoto] = useState<string | null>(null);
   const [chatTarget, setChatTarget] = useState<{
     userId: string;
     name: string;
@@ -74,21 +80,36 @@ const JobBoard: React.FC = () => {
 
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
+  const [jobTypeFilter, setJobTypeFilter] = useState<'' | 'daily_gig' | 'apprentice_pair'>(() => {
+    const raw = searchParams.get('jobType');
+    return raw === 'daily_gig' || raw === 'apprentice_pair' ? raw : '';
+  });
+  const [shiftSlotFilter, setShiftSlotFilter] = useState(() => searchParams.get('shiftSlot') || '');
   const [selectedDivision, setSelectedDivision] = useState('');
   const [selectedDistrict, setSelectedDistrict] = useState('');
   const [urgentOnly, setUrgentOnly] = useState(() => searchParams.get('urgent') === '1');
+  const [quickApplyBusyId, setQuickApplyBusyId] = useState('');
+  const [quickApplyNotice, setQuickApplyNotice] = useState<Record<string, string>>({});
 
   const normalizedCats = normalizeCategoriesList(settings.dynamicCategories);
   const groupedCats = groupCategories(normalizedCats);
   const categoryKeys = normalizedCats.map((c) => ({ key: c.key, bn: c.labelBN, en: c.labelEN }));
 
-  // Check ?post=1 in URL to auto-open QuickJobModal
+  // Check ?post=1, ?urgent=1, ?jobType=..., ?shiftSlot=... in URL
   useEffect(() => {
     if (searchParams.get('post') === '1') {
       setPostModalOpen(true);
     }
     if (searchParams.get('urgent') === '1') {
       setUrgentOnly(true);
+    }
+    const urlJobType = searchParams.get('jobType');
+    if (urlJobType === 'daily_gig' || urlJobType === 'apprentice_pair') {
+      setJobTypeFilter(urlJobType);
+    }
+    const urlShift = searchParams.get('shiftSlot');
+    if (urlShift) {
+      setShiftSlotFilter(urlShift);
     }
   }, [searchParams]);
 
@@ -112,6 +133,8 @@ const JobBoard: React.FC = () => {
       setLoading(true);
       const params = new URLSearchParams();
       if (category) params.set('category', category);
+      if (jobTypeFilter) params.set('jobType', jobTypeFilter);
+      if (shiftSlotFilter) params.set('shiftSlot', shiftSlotFilter);
       if (selectedDivision) params.set('division', selectedDivision);
       if (selectedDistrict) params.set('district', selectedDistrict);
       const effectiveSearch = customSearchOverride !== undefined ? customSearchOverride : search;
@@ -139,7 +162,7 @@ const JobBoard: React.FC = () => {
   useEffect(() => {
     fetchJobs();
     fetch('/api/analytics/ping', { method: 'POST' }).catch(() => {});
-  }, [category, selectedDivision, selectedDistrict]);
+  }, [category, selectedDivision, selectedDistrict, jobTypeFilter, shiftSlotFilter]);
 
   const handleJobSearch = (query: string) => {
     setSearch(query);
@@ -149,9 +172,16 @@ const JobBoard: React.FC = () => {
   const handleResetFilters = () => {
     setSearch('');
     setCategory('');
+    setJobTypeFilter('');
+    setShiftSlotFilter('');
     setSelectedDivision('');
     setSelectedDistrict('');
     setUrgentOnly(false);
+    const next = new URLSearchParams(searchParams);
+    next.delete('jobType');
+    next.delete('shiftSlot');
+    next.delete('urgent');
+    setSearchParams(next, { replace: true });
     fetchJobs('');
   };
 
@@ -166,10 +196,58 @@ const JobBoard: React.FC = () => {
 
   const openQuoteModal = (job: Job) => {
     setQuoteTargetJob(job);
-    setQuoteBudget('');
-    setQuoteTimeline(isBN ? 'আজই / কাজ দেখে সময় ঠিক' : 'Today / Flexible');
-    setQuoteMessage('');
+    setQuoteBudget(job.jobType && job.jobType !== 'standard' ? job.budget || '' : '');
+    setQuoteTimeline(job.durationText || (isBN ? 'আজই / কাজ দেখে সময় ঠিক' : 'Today / Flexible'));
+    setQuoteMessage(
+      job.jobType && job.jobType !== 'standard'
+        ? isBN
+          ? 'আগ্রহী — নির্ধারিত শিফট ও রেটে কাজ করতে প্রস্তুত।'
+          : 'Interested — ready to work at the listed shift and rate.'
+        : ''
+    );
     setQuoteFeedback(null);
+  };
+
+  const handleQuickOneClickApply = async (job: Job) => {
+    const savedName = currentUser?.name || localStorage.getItem('guestName') || '';
+    if (!savedName.trim()) {
+      openQuoteModal(job);
+      return;
+    }
+
+    setQuickApplyBusyId(job.id);
+    try {
+      const res = await fetch(`/api/jobs/${job.id}/proposals`, {
+        method: 'POST',
+        headers: getActorHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          workerName: savedName.trim(),
+          proposedBudget: job.budget || (isBN ? 'নির্ধারিত রেট' : 'Listed rate'),
+          estimatedTime:
+            job.durationText ||
+            resolveOptionLabel(WORK_SHIFT_OPTIONS, job.shiftSlot, isBN) ||
+            (isBN ? 'নির্ধারিত শিফট' : 'Listed shift'),
+          message: isBN
+            ? 'আগ্রহী — নির্ধারিত শিফট ও রেটে কাজ করতে প্রস্তুত।'
+            : 'Interested — ready to work at the listed shift and rate.',
+        }),
+      });
+      const data = await res.json();
+      if (data?.success && data.data) {
+        setJobs((prev) => prev.map((j) => (j.id === job.id ? data.data : j)));
+        setExpandedProposals((prev) => ({ ...prev, [job.id]: true }));
+        setQuickApplyNotice((prev) => ({
+          ...prev,
+          [job.id]: isBN ? '১ ক্লিকে আবেদন জমা হয়েছে!' : '1-click application sent!',
+        }));
+      } else {
+        openQuoteModal(job);
+      }
+    } catch {
+      openQuoteModal(job);
+    } finally {
+      setQuickApplyBusyId('');
+    }
   };
 
   const handleSubmitQuote = async (e: React.FormEvent) => {
@@ -268,8 +346,8 @@ const JobBoard: React.FC = () => {
             </h1>
             <p className="text-xs sm:text-sm text-teal-50 font-medium font-bangla">
               {isBN
-                ? 'কুষ্টিয়া সহ সারাদেশের ৬৪ জেলা থেকে সরাসরি পোস্ট করা কাজের বিবরণ দেখুন। লগইন ছাড়াই কাজ পোস্ট করুন এবং সরাসরি কাজের প্রস্তাব পাঠান।'
-                : 'Browse direct local job requirements across Kushtia and 64 districts. Post jobs without login and submit work quotes directly.'}
+                ? 'কুষ্টিয়া, খুলনা ও ঢাকাসহ সারা দেশে ক্রমবর্ধমান নেটওয়ার্কে সরাসরি পোস্ট করা কাজের বিবরণ দেখুন। লগইন ছাড়াই কাজ পোস্ট করুন এবং সরাসরি দর জানুন।'
+                : 'Browse direct local job requirements across Kushtia, Khulna, Dhaka & our growing nationwide network. Post jobs without login and receive quotes directly.'}
             </p>
           </div>
           <div className="mt-4 md:mt-0 relative z-10 flex flex-wrap gap-2.5">
@@ -290,6 +368,31 @@ const JobBoard: React.FC = () => {
               <span>{isBN ? 'আমার জব ট্র্যাক' : 'Track My Job'}</span>
             </button>
           </div>
+        </div>
+
+        {/* Board Mode Switcher: Standard vs Daily Gigs vs Apprentice Pairing */}
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          {[
+            { id: '' as const, bn: 'সকল কাজ', en: 'All Jobs' },
+            { id: 'daily_gig' as const, bn: '⚡ দৈনিক ও কুইক গিগ', en: '⚡ Daily & Quick Gigs' },
+            { id: 'apprentice_pair' as const, bn: '🛠️ হেল্পার / শিক্ষানবিশ পেয়ারিং', en: '🛠️ Helper / Apprentice Pairing' },
+          ].map((tab) => {
+            const active = jobTypeFilter === tab.id;
+            return (
+              <button
+                key={tab.id || 'all'}
+                type="button"
+                onClick={() => setJobTypeFilter(tab.id)}
+                className={`px-4 py-2 rounded-xl text-xs font-extrabold border transition-colors cursor-pointer font-bangla ${
+                  active
+                    ? 'bg-teal-700 text-white border-teal-700 shadow-xs'
+                    : 'bg-white dark:bg-gray-850 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-teal-600'
+                }`}
+              >
+                {isBN ? tab.bn : tab.en}
+              </button>
+            );
+          })}
         </div>
 
         {/* Kushtia Flagship Area Quick Chips */}
@@ -430,6 +533,24 @@ const JobBoard: React.FC = () => {
               </select>
             </div>
 
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-slate-800 dark:text-slate-200 font-bangla">
+                {isBN ? 'শিফট / কাজের সময়' : 'Shift / Time Slot'}
+              </label>
+              <select
+                value={shiftSlotFilter}
+                onChange={(e) => setShiftSlotFilter(e.target.value)}
+                className="w-full px-2.5 py-2 bg-gray-50 dark:bg-slate-900 text-xs font-semibold rounded-xl border border-gray-200 dark:border-gray-700 text-slate-900 dark:text-gray-100 focus:outline-none font-bangla"
+              >
+                <option value="">{isBN ? 'যেকোনো শিফট' : 'All Shifts'}</option>
+                {WORK_SHIFT_OPTIONS.map((shift) => (
+                  <option key={shift.key} value={shift.key}>
+                    {isBN ? shift.bn : shift.en}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <button
               type="button"
               onClick={() => fetchJobs()}
@@ -452,23 +573,35 @@ const JobBoard: React.FC = () => {
                 <span className="text-xs font-bold font-bangla">{error}</span>
               </div>
             ) : (urgentOnly ? jobs.filter((j) => j.isUrgent) : jobs).length === 0 ? (
-              <div className="p-16 text-center bg-white dark:bg-gray-850 rounded-2xl border border-slate-200 dark:border-gray-800">
-                <Briefcase className="w-12 h-12 text-slate-500 dark:text-slate-400 mx-auto mb-4" />
-                <h3 className="text-base font-black text-slate-900 dark:text-white mb-1 font-bangla">
-                  {isBN ? 'কোনো কাজের চাহিদা খুঁজে পাওয়া যায়নি' : 'No Active Job Postings'}
-                </h3>
-                <p className="text-xs text-slate-700 dark:text-slate-300 font-semibold max-w-sm mx-auto mb-4 font-bangla">
-                  {isBN
-                    ? 'আপনার নির্বাচিত এলাকায় এই মুহূর্তে কোনো পোস্ট করা কাজ নেই। নতুন কাজ পোস্ট করতে পারেন।'
-                    : 'Currently there are no jobs matching this division or trade filter.'}
-                </p>
-                <button
-                  type="button"
-                  onClick={handleResetFilters}
-                  className="px-4 py-2 bg-slate-100 dark:bg-gray-800 text-slate-800 dark:text-gray-200 rounded-xl text-xs font-bold hover:bg-slate-200 transition-colors cursor-pointer font-bangla"
-                >
-                  {isBN ? 'সকল ফিল্টার রিসেট' : 'Reset All Filters'}
-                </button>
+              <div className="p-10 sm:p-14 text-center bg-white dark:bg-gray-850 rounded-2xl border border-slate-200 dark:border-gray-800 space-y-4">
+                <Briefcase className="w-11 h-11 text-teal-700 dark:text-teal-400 mx-auto" />
+                <div className="space-y-1.5">
+                  <h3 className="text-base sm:text-lg font-black text-slate-950 dark:text-white font-bangla">
+                    {isBN ? 'এই এলাকায় এখন কোনো খোলা কাজ নেই' : 'No Open Jobs in This Area Right Now'}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 font-semibold max-w-md mx-auto font-bangla leading-relaxed">
+                    {isBN
+                      ? 'নিচে ক্লিক করে ১ মিনিটে কাজ পোস্ট করলে এলাকার যাচাইকৃত কর্মীরা সরাসরি আপনাকে দর জানাবেন (০% ফি)।'
+                      : 'Post your requirement in 1 minute below — verified local pros will send quotes directly at 0% fee.'}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setPostModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold cursor-pointer font-bangla shadow-xs"
+                  >
+                    <PlusCircle className="w-4 h-4 shrink-0" />
+                    <span>{isBN ? 'ফ্রি দর জানুন (১ মিনিটে)' : 'Get Free Quotes (1 Min)'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleResetFilters}
+                    className="px-4 py-2.5 bg-slate-100 dark:bg-gray-800 text-slate-800 dark:text-gray-200 rounded-xl text-xs font-bold hover:bg-slate-200 transition-colors cursor-pointer font-bangla"
+                  >
+                    {isBN ? 'সকল ফিল্টার রিসেট' : 'Reset All Filters'}
+                  </button>
+                </div>
               </div>
             ) : (
               <div className="space-y-4">
@@ -537,9 +670,85 @@ const JobBoard: React.FC = () => {
                         <h2 className="text-base sm:text-lg font-black text-slate-950 dark:text-white mb-2 tracking-tight leading-snug font-bangla">
                           {job.title}
                         </h2>
+                        {(job.jobType === 'daily_gig' || job.jobType === 'apprentice_pair' || job.shiftSlot || job.workersNeeded || job.durationText) && (
+                          <div className="mb-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-bold font-bangla text-teal-800 dark:text-teal-300">
+                            {job.jobType === 'daily_gig' && (
+                              <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400">
+                                <Zap className="w-3.5 h-3.5 shrink-0" />
+                                <span>{isBN ? 'দৈনিক / কুইক গিগ' : 'Daily / Quick Gig'}</span>
+                              </span>
+                            )}
+                            {job.jobType === 'apprentice_pair' && (
+                              <span className="inline-flex items-center gap-1 text-teal-700 dark:text-teal-400">
+                                <GraduationCap className="w-3.5 h-3.5 shrink-0" />
+                                <span>{isBN ? 'হেল্পার / শিক্ষানবিশ পেয়ারিং' : 'Helper / Apprentice Pairing'}</span>
+                              </span>
+                            )}
+                            {job.workersNeeded && (
+                              <>
+                                <span aria-hidden="true" className="text-slate-400">·</span>
+                                <span className="inline-flex items-center gap-1 text-slate-700 dark:text-slate-300 tabular-nums">
+                                  <Users className="w-3.5 h-3.5 shrink-0" />
+                                  <span>
+                                    {isBN
+                                      ? `${toBengaliDigits(job.workersNeeded)} জন প্রয়োজন`
+                                      : `${job.workersNeeded} needed`}
+                                  </span>
+                                </span>
+                              </>
+                            )}
+                            {job.shiftSlot && (
+                              <>
+                                <span aria-hidden="true" className="text-slate-400">·</span>
+                                <span className="inline-flex items-center gap-1 text-slate-700 dark:text-slate-300">
+                                  <Clock className="w-3.5 h-3.5 shrink-0" />
+                                  <span>{resolveOptionLabel(WORK_SHIFT_OPTIONS, job.shiftSlot, isBN)}</span>
+                                </span>
+                              </>
+                            )}
+                            {job.durationText && (
+                              <>
+                                <span aria-hidden="true" className="text-slate-400">·</span>
+                                <span className="text-slate-700 dark:text-slate-300">{job.durationText}</span>
+                              </>
+                            )}
+                          </div>
+                        )}
                         <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 font-medium mb-4 leading-relaxed font-bangla whitespace-pre-line">
                           {job.description}
                         </p>
+                        {job.issuePhoto && (
+                          <div className="mb-4">
+                            <button
+                              type="button"
+                              onClick={() => setPreviewPhoto(job.issuePhoto || null)}
+                              className="group relative inline-flex items-center gap-2.5 p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 hover:border-teal-600 transition-colors cursor-pointer text-left"
+                            >
+                              <img
+                                src={job.issuePhoto}
+                                alt={isBN ? 'সমস্যার ছবি' : 'Issue photo'}
+                                className="w-16 h-16 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                              />
+                              <div className="pr-2">
+                                <span className="block text-xs font-bold text-slate-900 dark:text-white font-bangla">
+                                  {isBN ? 'গ্রাহকের যুক্ত করা সমস্যার ছবি' : 'Customer Issue Photo'}
+                                </span>
+                                <span className="block text-[11px] font-semibold text-teal-700 dark:text-teal-400 font-bangla group-hover:underline">
+                                  {isBN ? 'বড় করে দেখুন →' : 'Click to enlarge →'}
+                                </span>
+                              </div>
+                            </button>
+                          </div>
+                        )}
+                        {job.audioNote && (
+                          <div className="mb-4 p-3 rounded-xl border border-teal-200 dark:border-teal-800/60 bg-teal-50/50 dark:bg-teal-950/20 space-y-1.5">
+                            <div className="flex items-center gap-1.5 text-xs font-bold text-teal-800 dark:text-teal-300 font-bangla">
+                              <Volume2 className="w-4 h-4 shrink-0" />
+                              <span>{isBN ? 'গ্রাহকের ভয়েস বার্তা (সমস্যার বিবরণ)' : 'Customer Voice Note'}</span>
+                            </div>
+                            <audio controls src={job.audioNote} className="w-full h-9 rounded-lg" />
+                          </div>
+                        )}
                       </div>
 
                       <div className="pt-4 border-t border-slate-100 dark:border-gray-800 flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
@@ -564,6 +773,26 @@ const JobBoard: React.FC = () => {
                             </span>
                           </div>
 
+                          {job.status === 'open' && (job.jobType === 'daily_gig' || job.jobType === 'apprentice_pair') && (
+                            <button
+                              type="button"
+                              disabled={quickApplyBusyId === job.id}
+                              onClick={() => handleQuickOneClickApply(job)}
+                              className="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white font-extrabold text-xs rounded-xl inline-flex items-center gap-1.5 cursor-pointer font-bangla transition-colors"
+                            >
+                              <Zap className="w-3.5 h-3.5" />
+                              <span>
+                                {quickApplyBusyId === job.id
+                                  ? isBN
+                                    ? 'আবেদন হচ্ছে...'
+                                    : 'Applying...'
+                                  : isBN
+                                  ? '১ ক্লিকে আবেদন'
+                                  : '1-Click Apply'}
+                              </span>
+                            </button>
+                          )}
+
                           {job.status === 'open' && (
                             <button
                               type="button"
@@ -573,6 +802,12 @@ const JobBoard: React.FC = () => {
                               <Send className="w-3.5 h-3.5" />
                               <span>{isBN ? 'কাজের প্রস্তাব পাঠান' : 'Submit Quote'}</span>
                             </button>
+                          )}
+
+                          {quickApplyNotice[job.id] && (
+                            <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 font-bangla">
+                              {quickApplyNotice[job.id]}
+                            </span>
                           )}
 
                           <button
@@ -877,6 +1112,39 @@ const JobBoard: React.FC = () => {
         isOpen={trackerOpen}
         onClose={() => setTrackerOpen(false)}
       />
+
+      {previewPhoto && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setPreviewPhoto(null)}
+        >
+          <div
+            className="relative max-w-2xl w-full bg-white dark:bg-gray-850 rounded-2xl border border-slate-200 dark:border-slate-700 p-3 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100 dark:border-slate-800">
+              <span className="text-xs font-bold text-slate-900 dark:text-white font-bangla">
+                {isBN ? 'গ্রাহকের আপলোড করা সমস্যার ছবি' : 'Customer Issue Photo'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPreviewPhoto(null)}
+                className="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                aria-label={isBN ? 'বন্ধ করুন' : 'Close'}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <img
+              src={previewPhoto}
+              alt={isBN ? 'সমস্যার ছবি' : 'Issue photo'}
+              className="w-full max-h-[75vh] object-contain rounded-xl bg-slate-100 dark:bg-slate-900"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -24,6 +24,7 @@ const LoginRegister: React.FC = () => {
   const initialMode = searchParams.get('mode') === 'register' ? 'register' : 'login';
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [role, setRole] = useState<'worker' | 'employer'>('worker');
+  const [entryLevelMode, setEntryLevelMode] = useState(false);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -43,6 +44,9 @@ const LoginRegister: React.FC = () => {
   }, [searchParams]);
 
   const finishAuth = (token: string) => {
+    if (mode === 'register' && role === 'worker' && entryLevelMode) {
+      localStorage.setItem('mh_entry_level_onboarding', '1');
+    }
     localStorage.setItem('authToken', token);
     window.dispatchEvent(new Event('auth-changed'));
     navigate('/profile');
@@ -235,22 +239,42 @@ const LoginRegister: React.FC = () => {
               <span className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 font-bangla">
                 {isBN ? 'আপনি কী হিসেবে অ্যাকাউন্ট খুলতে চান?' : 'Select your account role:'}
               </span>
-              <div className="flex gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <button
                   type="button"
-                  onClick={() => setRole('worker')}
-                  className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer font-bangla ${
-                    role === 'worker'
+                  onClick={() => {
+                    setRole('worker');
+                    setEntryLevelMode(false);
+                  }}
+                  className={`py-2 px-2 text-xs font-bold rounded-xl transition-all cursor-pointer font-bangla ${
+                    role === 'worker' && !entryLevelMode
                       ? 'bg-teal-700 text-white shadow-xs'
                       : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
                   }`}
                 >
-                  {isBN ? 'কর্মী / টেকনিশিয়ান' : 'Worker / Technician'}
+                  {isBN ? 'দক্ষ কর্মী / টেকনিশিয়ান' : 'Skilled Worker'}
                 </button>
                 <button
                   type="button"
-                  onClick={() => setRole('employer')}
-                  className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer font-bangla ${
+                  onClick={() => {
+                    setRole('worker');
+                    setEntryLevelMode(true);
+                  }}
+                  className={`py-2 px-2 text-xs font-bold rounded-xl transition-all cursor-pointer font-bangla ${
+                    role === 'worker' && entryLevelMode
+                      ? 'bg-teal-700 text-white shadow-xs'
+                      : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
+                  }`}
+                >
+                  {isBN ? 'পার্ট-টাইম / শিক্ষার্থী ও নতুন' : 'Student / Part-Time'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRole('employer');
+                    setEntryLevelMode(false);
+                  }}
+                  className={`py-2 px-2 text-xs font-bold rounded-xl transition-all cursor-pointer font-bangla ${
                     role === 'employer'
                       ? 'bg-teal-700 text-white shadow-xs'
                       : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
@@ -259,6 +283,13 @@ const LoginRegister: React.FC = () => {
                   {isBN ? 'গ্রাহক / নিয়োগকারী' : 'Customer / Employer'}
                 </button>
               </div>
+              {role === 'worker' && entryLevelMode && (
+                <p className="text-[11px] font-semibold text-teal-800 dark:text-teal-300 font-bangla">
+                  {isBN
+                    ? 'পূর্ব অভিজ্ঞতা ছাড়াই পার্ট-টাইম, ডেলিভারি, ইভেন্ট সাপোর্ট বা শিক্ষানবিশ (হেল্পার) হিসেবে কাজ শুরু করতে পারবেন।'
+                    : 'Start part-time, delivery, event support, or apprentice helper roles with zero prior experience.'}
+                </p>
+              )}
             </div>
           )}
 

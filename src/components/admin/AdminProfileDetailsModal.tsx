@@ -21,6 +21,13 @@ import {
   downloadSingleProfileText,
   openSingleProfilePdfBioData,
 } from '../../utils/adminExports';
+import {
+  EMPLOYMENT_STATUS_OPTIONS,
+  OWN_ASSET_OPTIONS,
+  REFERENCE_RELATION_OPTIONS,
+  WORK_SHIFT_OPTIONS,
+  resolveOptionLabel,
+} from '../../data/youthCatalog';
 
 interface AdminProfileDetailsModalProps {
   profile: any | null;
@@ -36,6 +43,8 @@ interface AdminProfileDetailsModalProps {
       nidVerified: boolean;
       skillVerified: boolean;
       trustedWorker: boolean;
+      referenceVerified: boolean;
+      trainedBadge: boolean;
       adminFeedback: string;
     }
   ) => Promise<void>;
@@ -63,6 +72,8 @@ const AdminProfileDetailsModal: React.FC<AdminProfileDetailsModalProps> = ({
   const [nidVerified, setNidVerified] = useState(false);
   const [skillVerified, setSkillVerified] = useState(false);
   const [trustedWorker, setTrustedWorker] = useState(false);
+  const [referenceVerified, setReferenceVerified] = useState(false);
+  const [trainedBadge, setTrainedBadge] = useState(false);
   const [adminFeedback, setAdminFeedback] = useState('');
   const [savingDecision, setSavingDecision] = useState(false);
 
@@ -79,6 +90,8 @@ const AdminProfileDetailsModal: React.FC<AdminProfileDetailsModalProps> = ({
     setNidVerified(Boolean(profile.verification?.nidVerified));
     setSkillVerified(Boolean(profile.verification?.skillVerified));
     setTrustedWorker(Boolean(profile.verification?.trustedWorker));
+    setReferenceVerified(Boolean(profile.verification?.referenceVerified));
+    setTrainedBadge(Boolean(profile.verification?.trainedBadge));
     setAdminFeedback(profile.adminFeedback || '');
     setResetBoxOpen(false);
     setCustomTempPass('');
@@ -104,6 +117,8 @@ const AdminProfileDetailsModal: React.FC<AdminProfileDetailsModalProps> = ({
         nidVerified,
         skillVerified,
         trustedWorker,
+        referenceVerified,
+        trainedBadge,
         adminFeedback: adminFeedback.trim(),
       });
       onClose();
@@ -232,6 +247,16 @@ const AdminProfileDetailsModal: React.FC<AdminProfileDetailsModalProps> = ({
                     Skill Badge
                   </span>
                 )}
+                {profile.verification?.referenceVerified && (
+                  <span className="text-[10px] px-2 py-0.5 bg-teal-500/15 text-teal-700 dark:text-teal-400 rounded-md font-black uppercase">
+                    Ref Verified
+                  </span>
+                )}
+                {profile.verification?.trainedBadge && (
+                  <span className="text-[10px] px-2 py-0.5 bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 rounded-md font-black uppercase">
+                    Trained Badge
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -358,6 +383,89 @@ const AdminProfileDetailsModal: React.FC<AdminProfileDetailsModalProps> = ({
               </div>
             </div>
 
+            {(profile.employmentStatus ||
+              profile.apprenticeMode ||
+              profile.trainingCenterName ||
+              profile.referenceName ||
+              profile.referencePhone ||
+              (Array.isArray(profile.availableShifts) && profile.availableShifts.length > 0) ||
+              (Array.isArray(profile.ownAssets) && profile.ownAssets.length > 0)) && (
+              <div className="border-t border-gray-200/70 dark:border-gray-800 pt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                {profile.employmentStatus && (
+                  <div>
+                    <span className="text-[10px] text-slate-600 dark:text-slate-400 block font-bold font-bangla">
+                      কর্মসংস্থান অবস্থা
+                    </span>
+                    <span className="font-bangla font-bold text-slate-800 dark:text-slate-200">
+                      {resolveOptionLabel(EMPLOYMENT_STATUS_OPTIONS, profile.employmentStatus, isBN)}
+                    </span>
+                  </div>
+                )}
+                {profile.apprenticeMode && (
+                  <div>
+                    <span className="text-[10px] text-slate-600 dark:text-slate-400 block font-bold font-bangla">
+                      হেল্পার / শিক্ষানবিশ মোড
+                    </span>
+                    <span className="font-bangla font-bold text-teal-700 dark:text-teal-400">
+                      সক্রিয় ({profile.apprenticeDailyWage || 'দৈনিক রেট'})
+                    </span>
+                  </div>
+                )}
+                {Array.isArray(profile.availableShifts) && profile.availableShifts.length > 0 && (
+                  <div>
+                    <span className="text-[10px] text-slate-600 dark:text-slate-400 block font-bold font-bangla">
+                      পছন্দের শিফট
+                    </span>
+                    <span className="font-bangla font-bold text-slate-800 dark:text-slate-200">
+                      {profile.availableShifts
+                        .map((s: string) => resolveOptionLabel(WORK_SHIFT_OPTIONS, s, isBN))
+                        .join(', ')}
+                    </span>
+                  </div>
+                )}
+                {Array.isArray(profile.ownAssets) && profile.ownAssets.length > 0 && (
+                  <div>
+                    <span className="text-[10px] text-slate-600 dark:text-slate-400 block font-bold font-bangla">
+                      নিজস্ব সরঞ্জাম / বাহন
+                    </span>
+                    <span className="font-bangla font-bold text-slate-800 dark:text-slate-200">
+                      {profile.ownAssets
+                        .map((a: string) => resolveOptionLabel(OWN_ASSET_OPTIONS, a, isBN))
+                        .join(', ')}
+                    </span>
+                  </div>
+                )}
+                {profile.trainingCenterName && (
+                  <div className="sm:col-span-2">
+                    <span className="text-[10px] text-slate-600 dark:text-slate-400 block font-bold font-bangla">
+                      প্রশিক্ষণ কেন্দ্র / একাডেমি
+                    </span>
+                    <span className="font-bangla font-bold text-indigo-700 dark:text-indigo-300">
+                      {profile.trainingCenterName}
+                    </span>
+                  </div>
+                )}
+                {(profile.referenceName || profile.referencePhone) && (
+                  <div className="sm:col-span-2 p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                    <span className="text-[10px] text-teal-700 dark:text-teal-400 block font-black uppercase font-bangla">
+                      জরুরি অভিভাবক / স্থানীয় রেফারেন্স (গোপনীয় — শুধু অ্যাডমিনের জন্য)
+                    </span>
+                    <div className="font-bangla font-bold text-slate-900 dark:text-slate-100 mt-0.5">
+                      {profile.referenceName || 'N/A'}
+                      {profile.referenceRelation && (
+                        <span> · {resolveOptionLabel(REFERENCE_RELATION_OPTIONS, profile.referenceRelation, isBN)}</span>
+                      )}
+                      {profile.referencePhone && (
+                        <span className="font-mono ml-2 text-indigo-600 dark:text-indigo-400">
+                          ({profile.referencePhone})
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="border-t border-gray-200/70 dark:border-gray-800 pt-2.5">
               <span className="text-[10px] text-slate-600 dark:text-slate-400 block font-bold font-bangla">
                 কর্মী পরিচিতি (Bio)
@@ -441,7 +549,7 @@ const AdminProfileDetailsModal: React.FC<AdminProfileDetailsModalProps> = ({
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
               <label className="flex items-center gap-2 p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer font-bangla">
                 <input
                   type="checkbox"
@@ -468,6 +576,24 @@ const AdminProfileDetailsModal: React.FC<AdminProfileDetailsModalProps> = ({
                   className="w-4 h-4 accent-teal-600"
                 />
                 <span>বিশ্বস্ত কর্মী ব্যাজ</span>
+              </label>
+              <label className="flex items-center gap-2 p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer font-bangla">
+                <input
+                  type="checkbox"
+                  checked={referenceVerified}
+                  onChange={(e) => setReferenceVerified(e.target.checked)}
+                  className="w-4 h-4 accent-teal-600"
+                />
+                <span>পরিচয় ও রেফারেন্স যাচাইকৃত</span>
+              </label>
+              <label className="flex items-center gap-2 p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer font-bangla">
+                <input
+                  type="checkbox"
+                  checked={trainedBadge}
+                  onChange={(e) => setTrainedBadge(e.target.checked)}
+                  className="w-4 h-4 accent-teal-600"
+                />
+                <span>প্রাথমিক প্রশিক্ষণপ্রাপ্ত (Trained)</span>
               </label>
             </div>
 

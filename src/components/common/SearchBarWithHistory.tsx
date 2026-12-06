@@ -14,6 +14,7 @@ export interface SearchBarWithHistoryProps {
   storageKey?: string;
   variant?: 'hero' | 'compact';
   submitLabel?: React.ReactNode;
+  prefixControl?: React.ReactNode;
   showSubmitButton?: boolean;
   className?: string;
   dropdownClassName?: string;
@@ -56,6 +57,7 @@ const SearchBarWithHistory: React.FC<SearchBarWithHistoryProps> = ({
   storageKey = DEFAULT_SEARCH_HISTORY_KEY,
   variant = 'compact',
   submitLabel,
+  prefixControl,
   showSubmitButton = false,
   className = '',
   dropdownClassName = '',
@@ -180,10 +182,15 @@ const SearchBarWithHistory: React.FC<SearchBarWithHistoryProps> = ({
         role="search"
         className={
           isHero
-            ? 'flex flex-col sm:flex-row gap-2.5 p-2 rounded-2xl bg-white dark:bg-gray-850 border border-slate-200 dark:border-slate-800 shadow-sm focus-within:border-teal-600 dark:focus-within:border-teal-500 transition-colors'
+            ? 'flex flex-col sm:flex-row gap-2 p-2 rounded-2xl bg-white dark:bg-gray-850 border border-slate-200 dark:border-slate-800 shadow-sm focus-within:border-teal-600 dark:focus-within:border-teal-500 transition-colors'
             : 'relative flex items-center'
         }
       >
+        {isHero && prefixControl && (
+          <div className="sm:border-r border-b sm:border-b-0 border-slate-200 dark:border-slate-700 pb-2 sm:pb-0 sm:pr-2 flex items-center shrink-0">
+            {prefixControl}
+          </div>
+        )}
         <div className="flex-1 relative flex items-center">
           <Search
             className={`${

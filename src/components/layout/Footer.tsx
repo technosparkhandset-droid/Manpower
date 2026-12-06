@@ -6,6 +6,7 @@ import { MapPin, Phone, Mail, MessageSquare, Smartphone, X, ArrowRight } from 'l
 import DistrictMapModal from '../home/DistrictMapModal';
 import GuestTrackerModal from '../common/GuestTrackerModal';
 import PWAInstallButton from '../common/PWAInstallButton';
+import { toBengaliDigits } from '../../utils/bnNormalize';
 
 const Footer: React.FC = () => {
   const { t, isBN } = useLanguage();
@@ -15,7 +16,8 @@ const Footer: React.FC = () => {
   const [trackerOpen, setTrackerOpen] = useState(false);
 
   const waDigits = (settings.whatsappNumber || '8801717968098').replace(/\D/g, '');
-  const waDisplay = waDigits.startsWith('880') ? `+88 0${waDigits.slice(3)}` : settings.whatsappNumber;
+  const rawWaDisplay = waDigits.startsWith('880') ? `+88 0${waDigits.slice(3)}` : settings.whatsappNumber;
+  const waDisplay = isBN ? toBengaliDigits(rawWaDisplay) : rawWaDisplay;
 
   const fallbackAreas = [
     { id: 'a1', nameBN: 'কুষ্টিয়া সদর', nameEN: 'Kushtia Sadar', query: 'Kushtia' },
@@ -40,9 +42,9 @@ const Footer: React.FC = () => {
       titleBN: 'গোপনীয়তা নীতি',
       titleEN: 'Privacy Policy',
       bodyBN:
-        'ম্যানপাওয়ার হাব আপনার ব্যক্তিগত ফোন নম্বর, ঠিকানা ও এনআইডি তথ্য সুরক্ষিত রাখে। জনসাধারণের ডিরেক্টরিতে শুধুমাত্র যাচাইকৃত কাজের এলাকা ও দক্ষতা প্রদর্শিত হয়। চ্যাটের মাধ্যমে সরাসরি নম্বর শেয়ার করা ব্লক করা থাকে এবং শুধুমাত্র অ্যাডমিনের অনুমোদিত কল রিকোয়েস্ট বা প্রিমিয়াম মেম্বারদের জন্য যোগাযোগ নম্বর দৃশ্যমান হয়।',
+        'ম্যানপাওয়ার হাব আপনার ব্যক্তিগত ফোন নম্বর, ঠিকানা ও এনআইডি তথ্য সুরক্ষিত রাখে। জনসাধারণের ডিরেক্টরিতে শুধুমাত্র যাচাইকৃত কাজের এলাকা ও দক্ষতা প্রদর্শিত হয়। প্রথমে ইন-অ্যাপ চ্যাটে কথা বলুন — উভয় পক্ষ সম্মত হলে বা অ্যাডমিন-অনুমোদিত কল রিকোয়েস্টের মাধ্যমে কল নম্বর শেয়ার পাবেন (স্প্যাম সুরক্ষার জন্য)।',
       bodyEN:
-        'Manpower Hub safeguards your personal phone number, full address, and verification documents. Direct phone sharing in chat is restricted for user safety and unlocked via admin-approved call requests or verified access.',
+        'Manpower Hub safeguards your personal phone number, full address, and verification documents. Direct phone sharing in chat is restricted to prevent spam — talk via in-app chat first and unlock call numbers once mutually agreed or admin-approved.',
     },
     terms: {
       titleBN: 'ব্যবহারের শর্তাবলি',
@@ -56,9 +58,9 @@ const Footer: React.FC = () => {
       titleBN: 'সেবা ও ফি নীতিমালা',
       titleEN: 'Service & Fee Policy',
       bodyBN:
-        'সাধারণ গ্রাহক ও একক কর্মীদের জন্য প্ল্যাটফর্মে কোনো চার্জ নেই — কাজের পারিশ্রমিক সরাসরি কর্মীকে প্রদান করা হয়। এসক্রো বুকিং বা কর্পোরেট ঠিকাদারি সংক্রান্ত সহায়তার জন্য support@manpowerhub.com এ যোগাযোগ করুন।',
+        'সাধারণ গ্রাহক ও একক কর্মীদের জন্য প্ল্যাটফর্মে কোনো চার্জ নেই — কাজের পারিশ্রমিক সরাসরি কর্মীকে প্রদান করা হয়। নিরাপদ পেমেন্ট বুকিং বা কর্পোরেট ঠিকাদারি সংক্রান্ত সহায়তার জন্য support@manpowerhub.com এ যোগাযোগ করুন।',
       bodyEN:
-        'Individual citizens and workers pay zero platform fee — wages go directly to the worker. For escrow or B2B contracting support, contact support@manpowerhub.com.',
+        'Individual citizens and workers pay zero platform fee — wages go directly to the worker. For protected booking or B2B contracting support, contact support@manpowerhub.com.',
     },
     cookies: {
       titleBN: 'কুকি নীতি',
@@ -322,7 +324,7 @@ const Footer: React.FC = () => {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-800/80 text-xs text-slate-300">
               <span>
                 {isBN
-                  ? 'অনলাইন এসক্রো ও পেমেন্ট মাধ্যম: bKash · Nagad · Rocket · Bank Transfer · Direct Cash'
+                  ? 'অনলাইন পেমেন্ট ও বুকিং মাধ্যম: bKash · Nagad · Rocket · Bank Transfer · Direct Cash'
                   : 'Supported Channels: bKash · Nagad · Rocket · Bank Transfer · Direct Cash'}
               </span>
               <span>{t('footer.copyright')}</span>

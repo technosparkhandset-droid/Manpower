@@ -663,8 +663,8 @@ const MerchantJoin: React.FC = () => {
                   </h2>
                   <p className="text-[11px] text-gray-500 dark:text-gray-400 font-medium leading-relaxed mt-1 font-bangla">
                     {isBN
-                      ? 'কুষ্টিয়া ও সারাদেশের ৬৪ জেলায় গ্রাহকদের কাজের প্রস্তাব, ঠিকাদারি চুক্তি ও রিভিউ পেতে সঠিক তথ্য দিন।'
-                      : 'Register your shop, service center, or contracting business across Kushtia and 64 districts.'}
+                      ? 'কুষ্টিয়া, খুলনা ও ঢাকাসহ সারা দেশে গ্রাহকদের কাজের প্রস্তাব, ঠিকাদারি চুক্তি ও রিভিউ পেতে সঠিক তথ্য দিন।'
+                      : 'Register your shop, service center, or contracting business across Kushtia, Khulna, Dhaka & Bangladesh.'}
                   </p>
                 </div>
 
@@ -966,8 +966,8 @@ const MerchantJoin: React.FC = () => {
               </div>
               <p className="text-xs text-slate-800 dark:text-slate-200 leading-relaxed font-medium font-bangla">
                 {isBN
-                  ? 'কুষ্টিয়া জেলার ৬টি উপজেলা সহ বাংলাদেশের ৬৪ জেলার যেকোনো প্রান্ত থেকে মার্চেন্ট বা ঠিকাদারি টিমের আবেদন করা যাবে।'
-                  : 'Partners and contractors can apply from all 64 districts including all 6 upazilas of Kushtia.'}
+                  ? 'কুষ্টিয়া জেলার ৬টি উপজেলা সহ খুলনা, ঢাকা ও দেশের বিভিন্ন জেলা থেকে মার্চেন্ট বা ঠিকাদারি টিমের আবেদন করা যাবে।'
+                  : 'Partners and contractors can apply from Kushtia (all 6 upazilas), Khulna, Dhaka, and across Bangladesh.'}
               </p>
             </div>
           </div>

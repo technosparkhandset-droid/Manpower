@@ -40,6 +40,7 @@ export interface CmsNavLink {
 export type CategoryGroupKey =
   | 'trades'
   | 'home_logistics'
+  | 'entry_parttime'
   | 'specialists_emergency'
   | 'merchants_b2b';
 
@@ -52,6 +53,7 @@ export interface CmsCategoryItem {
   subCategoriesEN: string[];
   badgeCount?: number;
   featuredOnHero?: boolean;
+  isEntryLevel?: boolean;
 }
 
 export interface CmsAreaItem {
@@ -176,6 +178,12 @@ export type JobCategory =
   | 'security_guard'
   | 'gardener'
   | 'delivery'
+  | 'event_catering'
+  | 'shop_office_support'
+  | 'personal_care_help'
+  | 'education_tutoring'
+  | 'apprentice_helper'
+  | 'digital_micro_work'
   | 'digital_service'
   | 'technical_repair'
   | 'office_support'
@@ -247,6 +255,7 @@ export interface Profile {
   nidPhotoBack?: string;
   role: RoleType | string;
   primaryCategory?: JobCategory | string;
+  subCategories?: string[];
   specialties: string[];
   experienceYears: number;
   rating: number;
@@ -258,10 +267,22 @@ export interface Profile {
     skillVerified: boolean;
     trustedWorker: boolean;
     premiumUser: boolean;
+    referenceVerified?: boolean;
+    trainedBadge?: boolean;
     approved?: boolean;
     phoneVerified?: boolean;
     approvedAt?: string;
   };
+  employmentStatus?: 'student' | 'job_seeker_fulltime' | 'part_time_seeker' | 'experienced_pro' | string;
+  availableShifts?: string[];
+  ownAssets?: string[];
+  preferredWorkTypes?: string[];
+  apprenticeMode?: boolean;
+  apprenticeDailyWage?: string;
+  referenceName?: string;
+  referencePhone?: string;
+  referenceRelation?: string;
+  trainingCenterName?: string;
   profileViews: number;
   dailyViews?: Record<string, number>;
   shareCount?: {
@@ -295,6 +316,8 @@ export interface Profile {
   serviceDetails?: { categoryKey: string; title: string; items: string[] }[];
   workPhotos?: string[];
   beforeAfterSamples?: BeforeAfterSample[];
+  voiceIntroAudio?: string;
+  voiceIntroNote?: string;
   trainingCert?: string;
   adminFeedback?: string;
   reports?: {
@@ -357,10 +380,25 @@ export interface Job {
   contactEmail?: string;
   status: 'open' | 'closed';
   isUrgent?: boolean;
+  jobType?: 'standard' | 'daily_gig' | 'apprentice_pair';
+  shiftSlot?: string;
+  workersNeeded?: number;
+  durationText?: string;
+  issuePhoto?: string;
+  audioNote?: string;
   createdAt: string;
   postedBy?: string;
   isGuest?: boolean;
   proposals?: JobProposal[];
+}
+
+export interface CallbackRequest {
+  id: string;
+  phone: string;
+  area: string;
+  category?: string;
+  status: 'pending' | 'contacted' | 'resolved';
+  createdAt: string;
 }
 
 export interface OutreachLead {
@@ -407,7 +445,9 @@ export interface ChatMessage {
   senderName: string;
   senderRole: string;
   text: string;
-  messageType?: 'text' | 'call_request' | 'booking_notice';
+  imageUrl?: string;
+  audioUrl?: string;
+  messageType?: 'text' | 'call_request' | 'booking_notice' | 'media';
   createdAt: string;
   readBy?: string[];
 }

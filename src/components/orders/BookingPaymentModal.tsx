@@ -10,6 +10,7 @@ import {
   Lock,
   Copy,
   Check,
+  Clock,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
@@ -48,6 +49,7 @@ const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
   const [customerPhone, setCustomerPhone] = useState('');
   const [serviceArea, setServiceArea] = useState(profile.serviceArea || profile.district || '');
   const [notes, setNotes] = useState('');
+  const [preferredSlot, setPreferredSlot] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
   const [senderWalletNumber, setSenderWalletNumber] = useState('');
   const [transactionId, setTransactionId] = useState('');
@@ -64,6 +66,7 @@ const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
       setAmount(
         String(defaultAmount || profile.priceList?.[0]?.priceFrom || profile.startingPrice || 500)
       );
+      setPreferredSlot('');
       setPaymentMethod('cash');
       setError('');
       setCreatedOrder(null);
@@ -113,6 +116,13 @@ const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
       setStoredGuestName(customerName.trim());
     }
 
+    const combinedNotes = [
+      preferredSlot ? (isBN ? `সময়: ${preferredSlot}` : `Time Slot: ${preferredSlot}`) : '',
+      notes.trim(),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
     setSubmitting(true);
     try {
       const res = await fetch('/api/orders', {
@@ -124,7 +134,7 @@ const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
           category: profile.primaryCategory || 'electrician',
           district: profile.district,
           serviceArea: serviceArea.trim(),
-          notes: notes.trim(),
+          notes: combinedNotes,
           amount: Number(amount),
           paymentMethod,
           transactionId: transactionId.trim(),
@@ -169,8 +179,8 @@ const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
             </h2>
             <p className="text-xs text-slate-700 dark:text-slate-300 font-bangla font-medium">
               {isBN
-                ? 'অ্যাডমিন এসক্রো সুরক্ষিত অর্ডার (Pending → Ongoing → Completed)'
-                : 'Admin Escrow Protected Order Lifecycle (Pending → Ongoing → Completed)'}
+                ? 'সুরক্ষিত পেমেন্ট ও বুকিং অর্ডার (Pending → Ongoing → Completed)'
+                : 'Protected Booking Lifecycle (Pending → Ongoing → Completed)'}
             </p>
           </div>
           <button
@@ -191,8 +201,8 @@ const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
               </div>
               <p className="text-xs text-emerald-700 dark:text-emerald-300 font-bangla">
                 {isBN
-                  ? `অর্ডার আইডি: #${createdOrder.id.slice(-6)} · মূল্য: ৳${createdOrder.amount} · এসক্রো: ${createdOrder.escrowStatus}`
-                  : `Order ID: #${createdOrder.id.slice(-6)} · Amount: ৳${createdOrder.amount} · Escrow: ${createdOrder.escrowStatus}`}
+                  ? `অর্ডার আইডি: #${createdOrder.id.slice(-6)} · মূল্য: ৳${createdOrder.amount} · পেমেন্ট: ${createdOrder.escrowStatus}`
+                  : `Order ID: #${createdOrder.id.slice(-6)} · Amount: ৳${createdOrder.amount} · Payment: ${createdOrder.escrowStatus}`}
               </p>
             </div>
             <div className="flex flex-wrap gap-2 justify-end">
@@ -335,7 +345,7 @@ const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-white dark:bg-slate-800 border border-teal-200 dark:border-teal-800">
                   <div className="text-xs font-bangla">
                     <span className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                      {isBN ? 'অ্যাডমিন এসক্রো ওয়ালেট নম্বর (Send Money):' : 'Escrow Wallet Number (Send Money):'}
+                      {isBN ? 'নিরাপদ পেমেন্ট ওয়ালেট নম্বর (Send Money):' : 'Protected Booking Wallet Number (Send Money):'}
                     </span>
                     <span className="text-sm font-extrabold font-mono text-teal-800 dark:text-teal-300 tabular-nums">
                       {escrowWalletNumber}
@@ -359,7 +369,7 @@ const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
                   <span>
                     {isBN
                       ? `উপরের নম্বরে ৳${amount || 0} পাঠিয়ে ট্রানজেকশন আইডি (TxID) লিখুন। কাজ সম্পন্ন হওয়ার পর কর্মীকে টাকা ছাড় করা হবে।`
-                      : `Send ৳${amount || 0} to the Escrow number above and enter your Transaction ID below. Funds remain protected until completion.`}
+                      : `Send ৳${amount || 0} to the wallet number above and enter your Transaction ID below. Funds remain protected until completion.`}
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -387,12 +397,43 @@ const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
               </div>
             )}
 
-            <div>
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 font-bangla">
+                <span className="inline-flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
+                  <span>{isBN ? 'পছন্দের সময় বেছে নিন (১-ট্যাপ)' : 'Choose Preferred Time Slot (1-Tap)'}</span>
+                </span>
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                {[
+                  { bn: 'সকাল ৯–১২', en: '9 AM – 12 PM' },
+                  { bn: 'দুপুর ১২–৪', en: '12 PM – 4 PM' },
+                  { bn: 'বিকাল ৪–৮', en: '4 PM – 8 PM' },
+                  { bn: 'জরুরি — ২ ঘণ্টার মধ্যে', en: 'Urgent — Within 2h' },
+                ].map((slot) => {
+                  const val = isBN ? slot.bn : slot.en;
+                  const active = preferredSlot === val;
+                  return (
+                    <button
+                      key={slot.en}
+                      type="button"
+                      onClick={() => setPreferredSlot((prev) => (prev === val ? '' : val))}
+                      className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold transition-colors cursor-pointer font-bangla text-center ${
+                        active
+                          ? 'bg-teal-700 text-white border-teal-700 shadow-xs'
+                          : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-teal-600'
+                      }`}
+                    >
+                      {val}
+                    </button>
+                  );
+                })}
+              </div>
               <textarea
                 rows={2}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder={isBN ? 'কাজের সময় বা অতিরিক্ত নোট (ঐচ্ছিক)...' : 'Preferred time or notes (optional)...'}
+                placeholder={isBN ? 'বাড়ির নম্বর / অতিরিক্ত নোট (ঐচ্ছিক)...' : 'House details or extra notes (optional)...'}
                 className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white resize-none"
               />
             </div>
@@ -401,8 +442,8 @@ const BookingPaymentModal: React.FC<BookingPaymentModalProps> = ({
               <ShieldCheck className="w-4 h-4 shrink-0" />
               <span>
                 {isBN
-                  ? 'অ্যাডমিন এসক্রো সুরক্ষা: কাজ সম্পন্ন হওয়া পর্যন্ত পেমেন্ট সুরক্ষিত থাকবে।'
-                  : 'Admin Escrow Protection: Payment remains safeguarded until completion.'}
+                  ? 'পেমেন্ট সুরক্ষা গ্যারান্টি: কাজ সম্পন্ন হওয়া পর্যন্ত আপনার পেমেন্ট নিরাপদে সুরক্ষিত থাকবে।'
+                  : 'Payment Protection Guarantee: Funds remain safeguarded until work completion.'}
               </span>
             </div>
 

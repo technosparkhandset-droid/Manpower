@@ -11,7 +11,7 @@ const ShareButtons: React.FC<ShareButtonsProps> = ({ slug, fullName }) => {
   const { t } = useLanguage();
   const [copied, setCopied] = useState(false);
 
-  const profileUrl = `${window.location.origin}/#/workers/${slug}`;
+  const profileUrl = `${window.location.origin}/workers/${slug}`;
 
   const trackShare = async (platform: string) => {
     try {

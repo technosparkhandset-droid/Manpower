@@ -4,6 +4,13 @@ import { DIVISIONS_LIST } from '../../data/bangladeshData';
 import { compressImageFile } from '../../utils/imageCompress';
 import { CategoryGroupMeta } from '../../data/categoryCatalog';
 import { BeforeAfterSample, CmsCategoryItem } from '../../types';
+import {
+  EMPLOYMENT_STATUS_OPTIONS,
+  OWN_ASSET_OPTIONS,
+  PREFERRED_WORK_TYPE_OPTIONS,
+  REFERENCE_RELATION_OPTIONS,
+  WORK_SHIFT_OPTIONS,
+} from '../../data/youthCatalog';
 
 export interface AdminProfileFormState {
   email: string;
@@ -12,6 +19,17 @@ export interface AdminProfileFormState {
   fullName: string;
   role: string;
   primaryCategory: string;
+  subCategories: string[];
+  employmentStatus: string;
+  availableShifts: string[];
+  ownAssets: string[];
+  preferredWorkTypes: string[];
+  apprenticeMode: boolean;
+  apprenticeDailyWage: string;
+  trainingCenterName: string;
+  referenceName: string;
+  referencePhone: string;
+  referenceRelation: string;
   division: string;
   district: string;
   thana: string;
@@ -34,6 +52,8 @@ export interface AdminProfileFormState {
   nidVerified: boolean;
   skillVerified: boolean;
   trustedWorker: boolean;
+  referenceVerified: boolean;
+  trainedBadge: boolean;
   approved: boolean;
   startingPrice: string;
   visitFee: string;
@@ -100,6 +120,26 @@ const AdminProfileEditModal: React.FC<AdminProfileEditModalProps> = ({
   const beforeAfterSamples = Array.isArray(adminProfileForm.beforeAfterSamples)
     ? adminProfileForm.beforeAfterSamples
     : [];
+  const selectedCategoryObj = groupedCategories
+    .flatMap((g) => g.items)
+    .find((c) => c.key === adminProfileForm.primaryCategory);
+  const availableSubCategories: string[] =
+    (isBN ? selectedCategoryObj?.subCategoriesBN : selectedCategoryObj?.subCategoriesEN) ||
+    selectedCategoryObj?.subCategoriesBN ||
+    [];
+
+  const toggleArrayField = (
+    field: 'subCategories' | 'availableShifts' | 'ownAssets' | 'preferredWorkTypes',
+    val: string
+  ) => {
+    setAdminProfileForm((prev) => {
+      const current = Array.isArray(prev[field]) ? prev[field] : [];
+      const next = current.includes(val)
+        ? current.filter((item) => item !== val)
+        : [...current, val];
+      return { ...prev, [field]: next };
+    });
+  };
 
   const handleWorkPhotoFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -789,6 +829,207 @@ const AdminProfileEditModal: React.FC<AdminProfileEditModalProps> = ({
               />
             </div>
 
+            {/* Youth, Part-Time, Shift, Apprentice & Reference Section */}
+            <div className="sm:col-span-2 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-3">
+              <div className="text-[11px] font-black text-teal-800 dark:text-teal-300 font-bangla">
+                পার্ট-টাইম / শিক্ষার্থী, হেল্পার মোড ও রেফারেন্স তথ্য
+              </div>
+
+              {availableSubCategories.length > 0 && (
+                <div>
+                  <label className="block text-[10px] font-black text-slate-600 dark:text-slate-400 mb-1 font-bangla">
+                    সাব-ক্যাটাগরি (কাজের নির্দিষ্ট ক্ষেত্র)
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {availableSubCategories.map((sub) => {
+                      const active = (adminProfileForm.subCategories || []).includes(sub);
+                      return (
+                        <button
+                          key={sub}
+                          type="button"
+                          onClick={() => toggleArrayField('subCategories', sub)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer font-bangla ${
+                            active
+                              ? 'bg-teal-700 text-white border-teal-700'
+                              : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                          }`}
+                        >
+                          {sub}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 mb-1 font-bangla">
+                    বর্তমান অবস্থা (Employment Status)
+                  </label>
+                  <select
+                    value={adminProfileForm.employmentStatus}
+                    onChange={(e) =>
+                      setAdminProfileForm((prev) => ({ ...prev, employmentStatus: e.target.value }))
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bangla"
+                  >
+                    <option value="">নির্বাচন করুন</option>
+                    {EMPLOYMENT_STATUS_OPTIONS.map((opt) => (
+                      <option key={opt.key} value={opt.key}>
+                        {isBN ? opt.bn : opt.en}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-black uppercase text-slate-700 dark:text-slate-300 mb-1 font-bangla">
+                    প্রশিক্ষণ কেন্দ্রের নাম (Training Center)
+                  </label>
+                  <input
+                    type="text"
+                    value={adminProfileForm.trainingCenterName}
+                    onChange={(e) =>
+                      setAdminProfileForm((prev) => ({
+                        ...prev,
+                        trainingCenterName: e.target.value,
+                      }))
+                    }
+                    placeholder="যেমন: যুব উন্নয়ন / টিটিসি"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bangla"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <span className="block text-[10px] font-black text-slate-600 dark:text-slate-400 mb-1 font-bangla">
+                    পছন্দের শিফট
+                  </span>
+                  <div className="space-y-1">
+                    {WORK_SHIFT_OPTIONS.map((opt) => (
+                      <label key={opt.key} className="flex items-center gap-2 text-[11px] font-bold cursor-pointer font-bangla">
+                        <input
+                          type="checkbox"
+                          checked={(adminProfileForm.availableShifts || []).includes(opt.key)}
+                          onChange={() => toggleArrayField('availableShifts', opt.key)}
+                          className="w-3.5 h-3.5 accent-teal-600"
+                        />
+                        <span>{isBN ? opt.bn : opt.en}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <span className="block text-[10px] font-black text-slate-600 dark:text-slate-400 mb-1 font-bangla">
+                    নিজস্ব বাহন / সরঞ্জাম
+                  </span>
+                  <div className="space-y-1">
+                    {OWN_ASSET_OPTIONS.map((opt) => (
+                      <label key={opt.key} className="flex items-center gap-2 text-[11px] font-bold cursor-pointer font-bangla">
+                        <input
+                          type="checkbox"
+                          checked={(adminProfileForm.ownAssets || []).includes(opt.key)}
+                          onChange={() => toggleArrayField('ownAssets', opt.key)}
+                          className="w-3.5 h-3.5 accent-teal-600"
+                        />
+                        <span>{isBN ? opt.bn : opt.en}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <span className="block text-[10px] font-black text-slate-600 dark:text-slate-400 mb-1 font-bangla">
+                  পছন্দের কাজের ধরণ
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {PREFERRED_WORK_TYPE_OPTIONS.map((opt) => (
+                    <label key={opt.key} className="inline-flex items-center gap-1.5 text-[11px] font-bold cursor-pointer font-bangla">
+                      <input
+                        type="checkbox"
+                        checked={(adminProfileForm.preferredWorkTypes || []).includes(opt.key)}
+                        onChange={() => toggleArrayField('preferredWorkTypes', opt.key)}
+                        className="w-3.5 h-3.5 accent-teal-600"
+                      />
+                      <span>{isBN ? opt.bn : opt.en}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <label className="flex items-center gap-2 text-xs font-bold cursor-pointer font-bangla">
+                  <input
+                    type="checkbox"
+                    checked={adminProfileForm.apprenticeMode}
+                    onChange={(e) =>
+                      setAdminProfileForm((prev) => ({
+                        ...prev,
+                        apprenticeMode: e.target.checked,
+                      }))
+                    }
+                    className="w-4 h-4 accent-teal-600"
+                  />
+                  <span>হেল্পার / শিক্ষানবিশ মোড সক্রিয়</span>
+                </label>
+
+                <input
+                  type="text"
+                  value={adminProfileForm.apprenticeDailyWage}
+                  onChange={(e) =>
+                    setAdminProfileForm((prev) => ({
+                      ...prev,
+                      apprenticeDailyWage: e.target.value,
+                    }))
+                  }
+                  placeholder="দৈনিক হেল্পার ভাতা (৳৪০০-৬০০)"
+                  className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bangla"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 border-t border-slate-200 dark:border-slate-800">
+                <input
+                  type="text"
+                  value={adminProfileForm.referenceName}
+                  onChange={(e) =>
+                    setAdminProfileForm((prev) => ({ ...prev, referenceName: e.target.value }))
+                  }
+                  placeholder="অভিভাবক / রেফারেন্স নাম"
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bangla"
+                />
+                <select
+                  value={adminProfileForm.referenceRelation}
+                  onChange={(e) =>
+                    setAdminProfileForm((prev) => ({
+                      ...prev,
+                      referenceRelation: e.target.value,
+                    }))
+                  }
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bangla"
+                >
+                  <option value="">সম্পর্ক</option>
+                  {REFERENCE_RELATION_OPTIONS.map((rel) => (
+                    <option key={rel.key} value={rel.key}>
+                      {isBN ? rel.bn : rel.en}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="tel"
+                  value={adminProfileForm.referencePhone}
+                  onChange={(e) =>
+                    setAdminProfileForm((prev) => ({ ...prev, referencePhone: e.target.value }))
+                  }
+                  placeholder="রেফারেন্স ফোন (গোপনীয়)"
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono"
+                />
+              </div>
+            </div>
+
             {/* Clean Visual Work Photos Gallery (No Base64 Strings Dumped in Textareas) */}
             <div className="sm:col-span-2 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1021,6 +1262,36 @@ const AdminProfileEditModal: React.FC<AdminProfileEditModalProps> = ({
                   className="w-4 h-4 accent-teal-600 rounded"
                 />
                 <span>বিশ্বস্ত কর্মী ব্যাজ (Trusted)</span>
+              </label>
+
+              <label className="flex items-center gap-2 text-[11px] font-bold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={adminProfileForm.referenceVerified}
+                  onChange={(e) =>
+                    setAdminProfileForm((prev) => ({
+                      ...prev,
+                      referenceVerified: e.target.checked,
+                    }))
+                  }
+                  className="w-4 h-4 accent-teal-600 rounded"
+                />
+                <span>পরিচয় ও রেফারেন্স যাচাইকৃত</span>
+              </label>
+
+              <label className="flex items-center gap-2 text-[11px] font-bold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={adminProfileForm.trainedBadge}
+                  onChange={(e) =>
+                    setAdminProfileForm((prev) => ({
+                      ...prev,
+                      trainedBadge: e.target.checked,
+                    }))
+                  }
+                  className="w-4 h-4 accent-teal-600 rounded"
+                />
+                <span>প্রাথমিক প্রশিক্ষণপ্রাপ্ত (Trained)</span>
               </label>
 
               <label className="flex items-center gap-2 text-[11px] font-bold cursor-pointer">

@@ -7,6 +7,10 @@ import {
   Loader2,
   RefreshCw,
   ShieldCheck,
+  FileText,
+  Printer,
+  Download,
+  X,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { getActorHeaders, useRealtime } from '../../context/RealtimeContext';
@@ -20,6 +24,7 @@ const OrdersEscrowPanel: React.FC = () => {
   const [actorId, setActorId] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [slipOrder, setSlipOrder] = useState<ServiceOrder | null>(null);
   const isLoggedIn = Boolean(localStorage.getItem('authToken'));
 
   const loadOrders = async () => {
@@ -76,14 +81,70 @@ const OrdersEscrowPanel: React.FC = () => {
   const escrowLabel = (e: ServiceOrder['escrowStatus']) => {
     switch (e) {
       case 'escrow_held':
-        return isBN ? 'এসক্রোতে সুরক্ষিত (Escrow Held)' : 'Escrow Held';
+        return isBN ? 'নিরাপদ পেমেন্ট হোল্ড (সুরক্ষিত)' : 'Payment Held (Protected)';
       case 'released':
-        return isBN ? 'পেমেন্ট ছাড়কৃত (Released)' : 'Released';
+        return isBN ? 'কাজ শেষে পরিশোধিত' : 'Released';
       case 'refunded':
-        return isBN ? 'রিফান্ডকৃত (Refunded)' : 'Refunded';
+        return isBN ? 'ফেরত দেওয়া হয়েছে' : 'Refunded';
       default:
-        return isBN ? 'ক্যাশ / পেন্ডিং পেমেন্ট' : 'Cash / Unpaid';
+        return isBN ? 'ক্যাশ / কাজ শেষে পেমেন্ট' : 'Cash / Pay After Work';
     }
+  };
+
+  const escapeHtml = (str: string) =>
+    str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+  const handleDownloadSlip = (ord: ServiceOrder) => {
+    const completedDate = new Date(ord.updatedAt || ord.createdAt).toLocaleDateString(
+      isBN ? 'bn-BD' : 'en-US'
+    );
+    const html = `<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8" />
+<title>Manpower Hub Service Slip #${escapeHtml(ord.id.slice(-6))}</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; padding: 32px; color: #0f172a; background: #f8fafc; }
+  .card { max-width: 620px; margin: 0 auto; background: #fff; border: 1px solid #cbd5e1; border-radius: 16px; padding: 28px; }
+  .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0f766e; padding-bottom: 14px; margin-bottom: 18px; }
+  .brand { font-size: 20px; font-weight: 800; color: #0f766e; }
+  .meta { font-size: 13px; color: #475569; }
+  .row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed #e2e8f0; font-size: 14px; }
+  .warranty { margin-top: 18px; padding: 14px; background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 10px; font-size: 13px; color: #115e59; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <div>
+        <div class="brand">ম্যানপাওয়ার হাব — ডিজিটাল সার্ভিস ও ওয়ারেন্টি স্লিপ</div>
+        <div class="meta">অর্ডার আইডি: #${escapeHtml(ord.id.slice(-6))} · তারিখ: ${escapeHtml(completedDate)}</div>
+      </div>
+    </div>
+    <div class="row"><span>সার্ভিস / কাজের নাম</span><strong>${escapeHtml(ord.serviceTitle)}</strong></div>
+    <div class="row"><span>কর্মীর নাম</span><strong>${escapeHtml(ord.artisanName)}</strong></div>
+    <div class="row"><span>গ্রাহকের নাম</span><strong>${escapeHtml(ord.customerName)} (${escapeHtml(ord.customerPhone)})</strong></div>
+    <div class="row"><span>পেমেন্ট মাধ্যম</span><strong>${escapeHtml(ord.paymentMethod.toUpperCase())}</strong></div>
+    <div class="row"><span>পরিশোধিত মূল্য</span><strong>৳${ord.amount}</strong></div>
+    <div class="warranty">
+      <strong>৭–৩০ দিনের সার্ভিস ওয়ারেন্টি গ্যারান্টি:</strong> কাজ সম্পন্ন হওয়ার পর কোনো কারিগরি সমস্যা দেখা দিলে এই রিসিপ্ট ও অর্ডার আইডি (#${escapeHtml(ord.id.slice(-6))}) উল্লেখ করে ম্যানপাওয়ার হাব সাপোর্টে যোগাযোগ করুন।
+    </div>
+  </div>
+</body>
+</html>`;
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `manpower-hub-slip-${ord.id.slice(-6)}.html`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -92,12 +153,12 @@ const OrdersEscrowPanel: React.FC = () => {
         <div>
           <h2 className="text-base sm:text-lg font-bold text-slate-950 dark:text-white font-bangla flex items-center gap-2">
             <PackageCheck className="w-5 h-5 text-teal-600" />
-            <span>{isBN ? 'আমার বুকিং, পেমেন্ট ও অর্ডার ট্র্যাকিং' : 'Bookings & Escrow Tracking'}</span>
+            <span>{isBN ? 'আমার বুকিং, পেমেন্ট ও অর্ডার ট্র্যাকিং' : 'Bookings & Payment Tracking'}</span>
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 font-bangla">
             {isBN
-              ? 'প্রতিটি কাজের অবস্থা (Pending → Ongoing → Completed) এবং অ্যাডমিন এসক্রো সুরক্ষা দেখুন।'
-              : 'Track your service lifecycle (Pending → Ongoing → Completed) and escrow protection.'}
+              ? 'প্রতিটি কাজের অবস্থা (Pending → Ongoing → Completed) এবং পেমেন্ট সুরক্ষা দেখুন।'
+              : 'Track your service lifecycle (Pending → Ongoing → Completed) and payment protection.'}
           </p>
         </div>
         <button
@@ -202,6 +263,22 @@ const OrdersEscrowPanel: React.FC = () => {
                   </p>
                 )}
 
+                {ord.status === 'completed' && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-800">
+                    <span className="text-xs font-bold text-emerald-800 dark:text-emerald-400 font-bangla">
+                      {isBN ? '৭–৩০ দিনের সার্ভিস ওয়ারেন্টি সক্রিয়' : '7–30 Day Service Warranty Active'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSlipOrder(ord)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold cursor-pointer font-bangla shadow-xs"
+                    >
+                      <FileText className="w-3.5 h-3.5 shrink-0" />
+                      <span>{isBN ? 'ডিজিটাল রিসিপ্ট ও ওয়ারেন্টি স্লিপ' : 'Digital Receipt & Warranty Slip'}</span>
+                    </button>
+                  </div>
+                )}
+
                 {/* Action buttons for logged in users */}
                 {isLoggedIn && ord.status !== 'completed' && ord.status !== 'cancelled' && (
                   <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-800">
@@ -230,6 +307,87 @@ const OrdersEscrowPanel: React.FC = () => {
           })
         )}
       </div>
+
+      {/* Digital Service & Warranty Slip Modal */}
+      {slipOrder && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 backdrop-blur-xs p-4 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-lg bg-white dark:bg-gray-850 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden my-auto">
+            <div className="px-6 py-4 bg-teal-700 text-white flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-extrabold font-bangla">
+                  {isBN ? 'ডিজিটাল সার্ভিস ও ওয়ারেন্টি স্লিপ' : 'Digital Service & Warranty Slip'}
+                </h3>
+                <p className="text-xs text-teal-100 font-mono">
+                  #{slipOrder.id.slice(-6)} · {new Date(slipOrder.updatedAt || slipOrder.createdAt).toLocaleDateString(isBN ? 'bn-BD' : 'en-US')}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSlipOrder(null)}
+                className="p-1.5 rounded-lg hover:bg-teal-600 cursor-pointer"
+                aria-label={isBN ? 'বন্ধ করুন' : 'Close'}
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-3 text-xs sm:text-sm font-bangla">
+              <div className="flex justify-between py-2 border-b border-slate-100 dark:border-slate-800">
+                <span className="text-slate-600 dark:text-slate-400">{isBN ? 'সার্ভিস' : 'Service'}</span>
+                <span className="font-bold text-slate-950 dark:text-white text-right">{slipOrder.serviceTitle}</span>
+              </div>
+              <div className="flex justify-between py-2 border-b border-slate-100 dark:border-slate-800">
+                <span className="text-slate-600 dark:text-slate-400">{isBN ? 'কর্মী' : 'Worker'}</span>
+                <span className="font-bold text-slate-950 dark:text-white">{slipOrder.artisanName}</span>
+              </div>
+              <div className="flex justify-between py-2 border-b border-slate-100 dark:border-slate-800">
+                <span className="text-slate-600 dark:text-slate-400">{isBN ? 'গ্রাহক' : 'Customer'}</span>
+                <span className="font-bold text-slate-950 dark:text-white">
+                  {slipOrder.customerName} ({slipOrder.customerPhone})
+                </span>
+              </div>
+              <div className="flex justify-between py-2 border-b border-slate-100 dark:border-slate-800">
+                <span className="text-slate-600 dark:text-slate-400">{isBN ? 'পেমেন্ট' : 'Payment'}</span>
+                <span className="font-bold text-slate-950 dark:text-white tabular-nums">
+                  ৳{slipOrder.amount} ({slipOrder.paymentMethod.toUpperCase()})
+                </span>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-teal-50 dark:bg-teal-950/35 border border-teal-200 dark:border-teal-800 text-xs text-teal-900 dark:text-teal-200 leading-relaxed">
+                <strong className="block mb-0.5">
+                  {isBN ? '৭–৩০ দিনের সার্ভিস গ্যারান্টি:' : '7–30 Day Service Warranty:'}
+                </strong>
+                {isBN
+                  ? 'কাজ সম্পন্ন হওয়ার পর কোনো সমস্যা হলে এই ডিজিটাল স্লিপ ও অর্ডার নম্বর উল্লেখ করে ম্যানপাওয়ার হাব সাপোর্টে যোগাযোগ করুন।'
+                  : 'If any issue recurs after completion, contact Manpower Hub support referencing this digital slip and Order ID.'}
+              </div>
+
+              <div className="pt-2 flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>{isBN ? 'প্রিন্ট / PDF সেভ' : 'Print / Save PDF'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDownloadSlip(slipOrder)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{isBN ? 'স্লিপ ডাউনলোড (.html)' : 'Download Slip'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
